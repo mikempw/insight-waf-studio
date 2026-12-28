@@ -246,10 +246,10 @@ if(args.length===0){
   blockers:[],targetAuthorized:false,operatorCommand:'Launch Studio.cmd'
  }:fixed;
  const {catalog,contract}=await import('../public/change-wizard.mjs');
- const {extendedRow}=await import('../lib/extended-model.mjs');
- const {extendedSamples}=await import('../public/extended-operations.mjs');
+ const {extendedRow}=await import('../lib/scoped-model106.mjs');
+ const {extendedSamples,additionalSamples}=await import('../public/extended-operations.mjs');
  const {requireExtendedQualification}=await import('../lib/extended-qualification.mjs');
- const standalone=extendedSamples.flatMap(command=>{
+ const standalone=[...extendedSamples,...additionalSamples].flatMap(command=>{
   const row=extendedRow(command);
   try{
    requireExtendedQualification([row]);
@@ -282,7 +282,7 @@ if(args.length===0){
   product.status='HOLD';
  }
  const {paired106}=await import('./qualification-106.mjs');
- product.studioTransactions.extendedTrialsVerified=standalone.length===5&&standalone.length===extendedSamples.length;
+ product.studioTransactions.extendedTrialsVerified=standalone.length===10&&extendedSamples.length===5&&additionalSamples.length===5;
  if(!product.studioTransactions.extendedTrialsVerified){
   product.blockers.push('Restore the verified 1.06 single-operation transcript.');
   product.deploymentEnabled=false;

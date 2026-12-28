@@ -203,3 +203,16 @@ test('both paired URL category profiles can review a single entry while conflict
   assert.ok(mixed.changes.every(x=>!x.command&&!!x.preview));
  }
 });
+
+test('schedule activation is restricted to the inverse, including on a complete inventory',()=>{
+ const op=get('Database settings');
+ for(const active of ['asm','apm']){
+  const levels=new Map([['ltm','nominal'],['asm','none'],['apm','none'],['urldb','none']]);
+  levels.set(active,'nominal');
+  const allowed=wizard.prepare([row(op)],levels);
+  assert.equal(allowed.changes[0].command,op.compile(op));
+  const held=wizard.prepare([{...row(op),value:'true'}],levels);
+  assert.equal(held.changes[0].command,null);
+  assert.ok(held.holds.some(h=>h.includes('previously enabled')));
+ }
+});

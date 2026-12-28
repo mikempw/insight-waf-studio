@@ -4,13 +4,13 @@ Studio displays **1.06**. Node, Compose and Helm use **1.0.6**. Both JavaScript 
 
 ## Additional wizard coverage
 
-The [coverage table](TASK-LIMITS-106.md) describes the 36 typed previews, 24 local comparisons and two hardware exclusions. Five of those previews support a single live operation. The [extended trials](MCP-QUALIFICATION.md#additional-106-operations) and [paired transcript](evidence/extended-106-live.json) document the exact scope and the earlier interrupted trials. The previous seven proposals retain their own release evidence.
+The [coverage table](TASK-LIMITS-106.md) describes the 36 typed previews, 24 local comparisons and two hardware exclusions. Ten of those previews support a single live operation. The [extended trials](MCP-QUALIFICATION.md#additional-106-operations) and [paired transcript](evidence/extended-106-live.json) document the exact scope and the earlier interrupted trials. The previous seven proposals retain their own release evidence. The [second campaign](evidence/additional-106-live.json) also requires [paired idle controls](evidence/idle-106-http.json). Test source 9490c2e includes the strict HTTP deadline and the APM partition fix. See [the incident and retest notes](MCP-QUALIFICATION.md#partition-and-settings-retests).
 
 ```sh
 node --test --test-concurrency=1 test/extended*.test.mjs test/*-task-review.test.mjs test/*-operations.test.mjs test/operation-exercise.test.mjs test/fixture106-recovery.test.mjs
 ```
 
-Use the isolated package walkthrough in `test/qa-ui106.py` for each target. It checks the original flows, all 62 additional forms and the five eligible standalone review buttons. It blocks device calls. The MCP trials use two real BIG-IP VEs through a shared lab supervisor.
+Use the isolated package walkthrough in `test/qa-ui106.py` for each target. It checks the original flows, all 62 additional forms and the ten eligible standalone review buttons and the held inverse-only URL update action. It blocks device calls. The MCP trials use two real BIG-IP VEs through a shared lab supervisor.
 
 ## Run Studio
 
@@ -33,7 +33,7 @@ Compare the build digest with [the published offline digest](STUDIO-OFFLINE.md#s
 
 ## Evidence
 
-The [1.06 qualification record](MCP-QUALIFICATION.md#studio-106-paired-trials) describes 60 recorded paired lab trials across three revisions, excluded attempts, recovery and test limits. The original records are in `evidence/studio-106-*.json`. The scope is 17 typed wizard tasks and one pool priority operation on standalone TMOS 17.5.1.6 build 0.0.25. Of the 62 additional tasks, five have now completed the separate single-operation campaign and 57 remain unavailable for deployment. HA, fleet, policy publication, arbitrary commands and startup configuration remain excluded.
+The [1.06 qualification record](MCP-QUALIFICATION.md#studio-106-paired-trials) describes 60 recorded paired lab trials across three revisions, excluded attempts, recovery and test limits. The original records are in `evidence/studio-106-*.json`. The scope is 17 typed wizard tasks and one pool priority operation on standalone TMOS 17.5.1.6 build 0.0.25. Of the 62 additional tasks, ten have now completed the separate single-operation campaigns. [50 VE forms](VE-BACKLOG-106.md) and two vCMP tasks remain outside deployment. HA, fleet, policy publication, arbitrary commands and startup configuration remain excluded.
 
 ## Release checks and follow-up
 

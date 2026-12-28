@@ -2,14 +2,14 @@
 import {readdirSync} from 'node:fs';
 import {binaryName,sqlName} from '../delivery/binary.mjs';
 import {operatorAssets} from './rc88-offline-build.mjs';
-import {extendedSamples} from '../public/extended-operations.mjs';
-import {extendedRow} from '../lib/extended-model.mjs';
+import {extendedSamples,additionalSamples} from '../public/extended-operations.mjs';
+import {extendedRow} from '../lib/scoped-model106.mjs';
 import {requireExtendedQualification} from '../lib/extended-qualification.mjs';
 import {paired106,reports} from './qualification-106.mjs';
 if(!paired106())throw Error('Check the paired 1.06 trial records before packaging');
-for(const change of extendedSamples)requireExtendedQualification([extendedRow(change)]);
+for(const change of [...extendedSamples,...additionalSamples])requireExtendedQualification([extendedRow(change)]);
 const files=`
- TASK-LIMITS-106.md evidence/extended-106-live.json evidence/extended-106-initial.json evidence/extended-106-corrections.json
+ TASK-LIMITS-106.md VE-BACKLOG-106.md evidence/idle-106-http.json evidence/additional-106-live.json evidence/extended-106-live.json evidence/extended-106-initial.json evidence/extended-106-corrections.json
 OPERATOR-1.0.md STUDIO-DEPLOYMENT.md APPLICATIONS.md MCP.md MCP-QUALIFICATION.md studio.mjs studio-mcp.mjs Dockerfile.controller
  lib/controller-store.mjs lib/plan-runtime.mjs evidence/portable-controller.json evidence/mcp-controller.json
  delivery/package.json delivery/package-lock.json delivery/ledger.mjs delivery/workflows.cjs delivery/postgres.mjs delivery/temporal.mjs
@@ -18,7 +18,7 @@ OPERATOR-1.0.md STUDIO-DEPLOYMENT.md APPLICATIONS.md MCP.md MCP-QUALIFICATION.md
  inactive.mjs lab-client.mjs lab-mcp.mjs lab.mjs sandbox.mjs vulnerabilities.mjs
  revisions.mjs compatibility.mjs trusted.mjs replay/examples/live.config.json
  lib/approval-inbox.mjs lib/controller-summary.mjs lib/execution-journal.mjs lib/recovery-proof.mjs
- scripts/studio-plans.mjs lib/plan-journal.mjs lib/plan-mcp.mjs lib/studio-mcp.mjs lib/plan-tools.mjs lib/action-tools.mjs lib/plan-guest.sh lib/plan-times.sh lib/plan-profiles.sh lib/plan-defaults.sh lib/plan-domain.sh lib/plan-monitor.sh lib/plan-interface.sh lib/plan-media.sh lib/verified-plan.mjs lib/extended-model.mjs lib/scoped-model106.mjs lib/empty-model106.mjs lib/settings-model106.mjs lib/empty-inventory106.sh lib/settings-inventory106.sh lib/plan-extensions.sh lib/extended-qualification.mjs
+ scripts/studio-plans.mjs lib/plan-journal.mjs lib/plan-mcp.mjs lib/studio-mcp.mjs lib/plan-tools.mjs lib/action-tools.mjs lib/plan-guest.sh lib/plan-times.sh lib/plan-profiles.sh lib/plan-defaults.sh lib/plan-domain.sh lib/plan-monitor.sh lib/plan-interface.sh lib/plan-media.sh lib/verified-plan.mjs lib/extended-model.mjs lib/scoped-model106.mjs lib/empty-model106.mjs lib/settings-model106.mjs lib/empty-inventory106.sh lib/settings-inventory106.sh lib/plan-extensions.sh lib/extended-qualification.mjs lib/virtual-statistics106.mjs lib/additional-qualification106.mjs
  lib/plan-qualification.mjs lib/wizard-evidence.mjs evidence/wizard-controller.json evidence/temporal-controller.json evidence/live-plans.json
  evidence/wizard-trials.json evidence/paired-waf.json evidence/paired-guards.json
  evidence/waf-lifecycle-first.json evidence/waf-lifecycle-second.json

@@ -2,6 +2,8 @@
 
 The [catalog](public/change-wizard.mjs) has 79 named tasks. Seventeen use the existing Rust and WebAssembly transaction model. Of the 62 additional tasks, 36 now have typed command previews, 24 have local settings comparisons, and two require vCMP hardware. Catalog coverage counts forms. A command preview does not prove acceptance, reversibility or service behavior.
 
+Ten single-operation forms have paired deployment records. See the [remaining 50 VE forms](VE-BACKLOG-106.md) for individual limitations and remedies. The two hardware-only forms are separate.
+
 ## How to check a draft
 
 Choose **Configure a BIG-IP**, open all modules and select a task. On a typed form choose **Use example values**, then **Practice inverse and readback checks offline**. **Run worked example** uses synthetic inputs. **Check draft against listings** compares the current draft with sanitized before and after snippets. Keep keys, credentials, policy exports and full appliance listings out of the examples. Editing inputs clears the result. Neither check submits a command.
@@ -16,9 +18,10 @@ The [first paired survey](evidence/extended-106-initial.json) and [follow-up](ev
 | --- | --- |
 | DNS profile, Chain reference, NTP, Logging, Category | Single-operation model. See the live qualification record separately. A detached profile or empty category cannot establish traffic behavior. |
 | DNS Cache and Resolver, Application service | Both VEs rejected combined rollback with `01020036:3`. The cache types are distinct from system DNS resolver settings. |
-| DNS resolvers | Add/delete was inconclusive. Replacement controls validated. Restoring a populated resolver list still needs a committed test on both targets. |
-| Database settings, Telemetry export | Validation passed on both. A missing or implicit original stanza may prevent exact restoration. |
-| Partition, Traffic group, Device group | Only empty group and partition controls validated. No tenant, trust or device membership change is qualified. |
+| DNS resolvers | One replacement IPv4 resolver. F5BIGIP1 restored an empty list and F5BIGIP2 restored one existing resolver. Name resolution requires separate testing. |
+| Database settings | Disable automatic updates and restore the original enabled status. |
+| Telemetry export | A missing original stanza can prevent exact restoration. Held before first use. |
+| Partition, Traffic group, Device group | Detached empty traffic group, empty sync-only device group or empty partition. Includes APM-generated sandbox recovery. Excludes membership, trust, failover and tenant contents. |
 | Access policy, Access profile | The recorded combined recovery failure `01070295` prevents an inverse preview. Both forms can compare the paired object readback. |
 | Address list, Rule list, Firewall policy, DoS profile, DoS protection | The ASM profile accepted the address-list control. The DoS inverse failed there. Provisioning and dependent rules require separate evidence. |
 | DNS pool, Wide IP, Data center, DNS listener, Link | Require the corresponding DNS or Link Controller allocation, dependent objects, answer checks and recovery of routing behavior. |
@@ -59,3 +62,13 @@ The records cover TMOS 17.5.1.6 build 0.0.25. The [original profiles](HANDOFF-RC
 | Shared security | Bot defense | [The parent-profile command](evidence/extended-106-corrections.json) returned MCPD `01020036:3` on ASM + LTM and failed at staging on APM + LTM. Resolve the parent, then test browser challenges, API exclusions and restoration. |
 | Analytics | Statistics | [Historical telemetry settings](public/task-evidence.mjs) concern export. Define counter scope and sample intervals, then reconcile the readings against known traffic and counter resets. |
 | Application services | Template | [Template creation](evidence/extended-106-corrections.json) was inconclusive on both VEs. The separate `template none` service failed combined validation with `01020036:3`. Pin the template and inputs, compare generated objects and verify ownership and removal. |
+
+## Local comparisons from a source checkout
+
+Use Node 24 and pass UTF-8 JSON on standard input, up to 1 MiB. These commands have no transport or deployment rights.
+
+- `node scripts/review-106.mjs waf-example` replays the fixed detached transparent policy and its inverse through the offline worker. The second historical ASM test used a temporary copy.
+- `node scripts/review-106.mjs waf-draft` compares the Studio builder's compiled JSON with that fixture's name and enforcement mode. The service merge returned blocking mode when transparent mode was requested. Full policy content, traffic, attachment and customer rollback remain unverified.
+- `node scripts/review-106.mjs fixed-rule` takes an object with string fields `commands` and `before`. The only rule body is the fixed HTTP return example. For an offline readback comparison also supply `post`, `restored` and `undo`. See [sanitized inventory examples](test/fixed-rule106.test.mjs). This compares supplied listings without executing Tcl or TMSH.
+
+A held WAF comparison exits with status 2. Invalid input exits with status 1. A completed comparison cannot authorize an appliance action.

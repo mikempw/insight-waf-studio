@@ -1,6 +1,7 @@
 import {renderExercise} from './operation-exercise.mjs';
 import {comparisonFor,taskComparison} from './task-comparison.mjs';
 import {planActions} from './plan-actions.mjs';
+import {surveyReview} from './survey-review106.mjs';
 import {extendedOperation,extendedQualified} from './extended-operations.mjs';
 import {declarationReview} from './declaration-review.mjs';
 import {recordedBatch,editorRows,profileRows,routeRows} from './recorded-batches.mjs';
@@ -74,6 +75,8 @@ function extensionFor(module,task){
  return extendedOperation(module,task);
 }
 function extensionHold(op){
+ const review=surveyReview(op.module,op.task);
+ if(review)return review.outcome+' '+review.remedy;
  if(op.hold)return op.hold;
  if(op.task==='Application service')return 'MCPD rejected the combined inverse with 01020036. Keep the service out of a deployment plan.';
  if(op.kind==='ltm rule')return 'TMSH refused inline iRule creation before MCPD validation. Review the rule as a declaration instead.';
@@ -407,6 +410,8 @@ export function prepare(edits,levels=new Map()){
    if(op){
      try{preview=compileStep(input)}catch(e){holds.push(task+' · '+e.message)}
      if(adapter.mode==='candidate')holds.push(task+' · Preview only. '+extensionHold(op));
+     else if(module==='urldb'&&task==='Database settings'&&value==='true')
+       holds.push('Automatic updates can only be re-enabled by restoring a previously enabled schedule. Choose false to review a new change.');
      else if(preview)command=preview;
      else holds.push('Complete the typed fields for '+task+'.');
      if(preview){
@@ -424,9 +429,9 @@ export function prepare(edits,levels=new Map()){
    if(!op&&!command)holds.push(key+' needs a qualified adapter and recovery check.');
    // The paired VEs provide the URL category namespace through ASM or
    // APM even with the separate URLDB provisioning level set to none.
-   const category=module==='urldb'&&task==='Category'&&levels.get('ltm')==='nominal'&&
+   const scopedDatabase=module==='urldb'&&['Category','Database settings'].includes(task)&&levels.get('ltm')==='nominal'&&
      ['asm','apm'].some(id=>levels.get(id)==='nominal');
-   if(!category&&inventoryLevel&&!['nominal','minimum','dedicated'].includes(inventoryLevel))holds.push('Check provisioning for '+module);
+   if(!scopedDatabase&&inventoryLevel&&!['nominal','minimum','dedicated'].includes(inventoryLevel))holds.push('Check provisioning for '+module);
    if(adapter.mode==='qualified'){
     const other=[...levels].filter(([id,level])=>level!=='none'&&!['ltm','asm','apm'].includes(id));
     if(other.length||['ltm','asm','apm'].some(id=>levels.has(id)&&!['none','nominal'].includes(levels.get(id)))||
@@ -790,6 +795,10 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
        if(c.module==='sys-file')note('The example creates a detached profile using the built-in default certificate and key. Do not attach it to a customer service. Never paste certificate contents or private keys.');
        if(c.module==='sys'&&c.task==='Logging')note('This sends appliance logs to the selected host on port 514. Use a trusted destination on an isolated network.');
        if(c.module==='sys'&&c.task==='NTP')note('Changing the time source can affect authentication and logging. Use a trusted time server.');
+       if(qualified)note('Use an enrolled service that should return the same response before and after this change.');
+       if(c.module==='sys'&&c.task==='DNS resolvers')note('This replaces the resolver list. Use a reachable DNS server. The controller can restore an empty list or one IPv4 resolver. Check name resolution separately.');
+       if(c.module==='urldb'&&c.task==='Database settings')note('Choose false to pause automatic URL database updates. The controller checks that updates are enabled first and restores that setting on rollback.');
+       if(c.module==='auth'&&c.task==='Partition')note('Only a new empty partition with the default route domain is eligible. No user, role or access settings are changed.');
        if(c.module==='cm')note('Only empty groups are covered. Membership, synchronization and failover are excluded.');
        const preview=el('pre');
        preview.className='commandPreview';preview.setAttribute('aria-live','polite');
