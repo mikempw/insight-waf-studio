@@ -17,7 +17,16 @@ export function cleanupProgram(ref,{dirty,prior,journal,side}){
   [dirty,prior,journal,ref.running,ref.boot,ref.saved].every(x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x))&&
   new Set([dirty,prior,ref.running]).size===3&&controllerUndo.length===8);
  return ['set -o pipefail','boot=$(sha256sum /proc/sys/kernel/random/boot_id|cut -c1-64) || exit 70',
-  file('../lib/live-guard.sh'),...['probe','interactive','transport-probe'].map(f=>file('../offline/src/'+f+'.sh')),
+  file('../lib/live-guard.sh'),
+  // Both isolated origins must finish the down-to-up transition
+  // before the transport takes its two matching raw snapshots.
+  `for i in {1..30};do
+   healthy=$(tmsh -q list ltm pool /Common/qa_origin members | awk '$1=="state" && $2=="up" {n++} END{print n+0}') || exit 78
+   [[ $healthy = 2 ]] && break
+   sleep 1
+  done
+  [[ $healthy = 2 ]] || exit 78
+  sleep 20`,...['probe','interactive','transport-probe'].map(f=>file('../offline/src/'+f+'.sh')),
   submitProgram().replace('(( $# == 1 ))','(( $# == 8 ))'),
   'remove=('+controllerUndo.map(s=>"'"+s+"'").join(' ')+')',
   '(', 'format=1', 'keys=""',file('../lib/plan-guest.sh').split('expected=$first')[0],
