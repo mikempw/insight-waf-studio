@@ -80,7 +80,7 @@ try{
    await assert.rejects(call('deploy',{receipt}),/CONSUMED/);
   }else stack.pop();
   const history=db.prepare('SELECT stage FROM history WHERE id=? ORDER BY rowid').all(receipt).map(r=>r.stage);
-  await ep.send({type:'done',status:want,history,proposal:hash(change)});
+  await ep.send({type:'done',status:want,history,replayRejected:action==='deploy',proposal:hash(change)});
  }
 }finally{
  await service.close();

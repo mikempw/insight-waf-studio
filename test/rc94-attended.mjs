@@ -150,7 +150,7 @@ export async function exercise(scope,host,sockets,anchor,step,side){
  const qa=step.startsWith('qa106-')&&qaScope(step.slice(6),grant.platformTrial?.wave);
  if(qa)check(grant.wizardFixture===qa&&grant.platformTrial.platform===step.slice(6)&&grant.platformTrial.side===side);
  const temporal=step.startsWith('temporal-')&&temporalScope(step.slice(9));
- if(temporal)check(grant.wizardFixture===temporal&&grant.platformTrial?.platform===step.slice(9)&&
+ if(temporal)check(!grant.platformTrial?.wave&&grant.wizardFixture===temporal&&grant.platformTrial?.platform===step.slice(9)&&
   grant.platformTrial.side===side&&grant.scope==='workflow94');
  const wizard=wizardScope(step);
  if(wizard)check(grant.wizardFixture===wizard);

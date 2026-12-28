@@ -13,6 +13,7 @@ import {attendedLines,builder} from './temporal-attended.mjs';
 import {fixtureGroups,platforms} from './scope106.mjs';
 import {wizardHttp} from './attended-http.mjs';
 const check=x=>{if(!x)throw Error('QA_UNCONFIRMED')};
+const snapshot=/^17\.5\.1\.6 0\.0\.25 (?:nominal|minimum|dedicated) Standalone(?: [a-f0-9]{64}){3}$/;
 const waves={core:['service'],edges:['interface','ssl','network','priority']};
 export function qaScope(platform,wave){
  return platforms.includes(platform)&&Object.hasOwn(waves,wave)?
@@ -33,7 +34,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
  const groups=waves[wave].filter(g=>(g==='interface')===!!management);
  check(groups.length);
  const make=await builder();
- const records=[],schedule=[];
+ const records=[],schedule=[],retained=[];
  for(const group of groups){
   const groupPlans=fixtureGroups[group].map((change,index)=>{
    const result={group,index,digest:hash(change),samples:[]};
@@ -50,22 +51,26 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
   const safe=b.toString().match(/QA106 [a-z]{1,25} [A-Z_]{2,35}/);
   if(safe)console.error('Qualification step',safe[0]);
  });
- let current,opens,verbs,phases,channel,lines,closed,mode,complete=false;
+ let current,opens,verbs,phases,channel,lines,closed,mode,readiness,complete=false;
  const send=value=>app.stdin.write(JSON.stringify(value)+'\n');
  async function frame(end){
-  let i=0;
+  let i=0,terminal;
   const {plan,change}=current;
   while(true){
    const {value:line,done}=await lines.next();
    if(done)break;
    check(line.length<=45000000);
+   if(i===0)check(line.startsWith('PTY ')&&snapshot.test(line.slice(4)));
+   if(i===1)check(/^INFO [a-f0-9]{64} [a-f0-9]{64}$/.test(line));
    if(line.startsWith('PTY ')){
     const snap=line.slice(4);
     if(!plan.original)plan.original=snap;
     check(snap===(mode==='rollback'?plan.changed:plan.original));
    }
    if(line.startsWith('INFO ')){
-    const untouched=line.split(' ')[2];
+    const [,boot,untouched]=line.split(' ');
+    if(!plan.boot)plan.boot=boot;
+    check(boot===plan.boot);
     check(/^[0-9a-f]{64}$/.test(untouched));
     if(!plan.untouched)plan.untouched=untouched;
     check(untouched===plan.untouched);
@@ -76,18 +81,21 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
     check(undo===plan.undo);
    }
    if(line.startsWith('APPLIED ')){
-    check(mode==='deploy'&&!plan.changed);
+    check(mode==='deploy'&&!plan.changed&&snapshot.test(line.slice(8)));
     plan.changed=line.slice(8);
     check(plan.changed!==plan.original);
    }
+   if(['RETAINED','RESTORED','CLOSED'].includes(line))terminal=line;
    i++;
    send({line});
-   if(!end&&['READY','REVERSIBLE','MONITOR_FAILED','INVENTORY_FAILED'].includes(line))return;
+   if(!end&&['READY','REVERSIBLE','MONITOR_FAILED','INVENTORY_FAILED'].includes(line)){readiness=line;return}
   }
   const [code]=await closed;
   channel=null;
   send({closed:code});
   check(end&&code===0);
+  if(terminal==='RETAINED'){check(mode==='deploy');retained.push(current)}
+  if(terminal==='RESTORED'&&mode==='rollback')check(retained.pop()?.plan===plan);
  }
  send({platform,target:ref.target});
  try{
@@ -132,6 +140,10 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
      throw Error('QA_RECOVERED_FAILURE');
     }
     check(channel&&verb===r.verb&&n===({CLOSE:1,APPLY:2,RETAIN:3,RESTORE:3})[verb]);
+    check(mode===({CLOSE:'review',APPLY:'deploy',RETAIN:'deploy',RESTORE:'rollback'})[verb]);
+    check(readiness===(verb==='RETAIN'?'REVERSIBLE':'READY'));
+    if(verb!=='RESTORE')check(current.result.samples.every((value,i)=>value===(management?'MANAGEMENT':
+     (i===2&&current.result.group==='priority'?'B':'A').repeat(16))));
     channel.stdin.write(verb+'\n');
     await frame(verb!=='APPLY');
    }else if(r.type==='probe'){
@@ -148,8 +160,11 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
     if(action==='rollback'){
      if(result.group==='service'&&result.index<2)history.push('COVERED','RETAINED');
      history.push('RESTORING','RESTORED');
-     result.history=history;
-    }else result.replayRejected=true;
+     result.history=r.history;
+    }else{
+     check(r.replayRejected===true);
+     result.replayRejected=r.replayRejected;
+    }
     check(r.status===history.at(-1)&&same(r.history,history));
     current=null;
    }else if(r.type==='complete'){
@@ -158,12 +173,35 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
     app.stdin.end();
    }else check(false);
   }
-  check((await exit)[0]===0&&complete);
+  check((await exit)[0]===0&&complete&&!retained.length);
   return records;
  }finally{
   if(channel){channel.stdin.end();await closed}
   app.stdin.end();
   if(app.exitCode===null&&app.signalCode===null)app.kill();
   await exit;
+  // Clean only confirmed retained QA fixtures, in reverse order, within
+  // this reservation. The normal rollback program requires a matching
+  // post-image, boot, untouched projection and validated inverse. Never
+  // retry a rollback after sending its verb without acknowledgement.
+  if(!complete&&retained.length&&!(mode==='rollback'&&verbs?.length===0)){
+   for(const p of retained.reverse()){
+    await confirm();
+    stage('fixture-restore-'+p.result.group+'-'+p.result.index);
+    const rollback=openGuest(guest,make('rollback',p.plan,p.rows));
+    const ended=once(rollback,'close');
+    const stream=createInterface({input:rollback.stdout})[Symbol.asyncIterator]();
+    const next=async()=>(await stream.next()).value;
+    try{
+     check(await next()==='PTY '+p.plan.changed);
+     check(await next()==='INFO '+p.plan.boot+' '+p.plan.untouched);
+     check(decodeInventory(await next()).length>0);
+     check(await next()==='READY');
+     await confirm();
+     rollback.stdin.end('RESTORE\n');
+     check(await next()==='RESTORED'&&(await stream.next()).done&&(await ended)[0]===0);
+    }finally{rollback.stdin.end();await ended}
+   }
+  }
  }
 }
