@@ -132,3 +132,21 @@ test('paired mixed live transactions restore state and preserve sentinel traffic
   traffic(r,'AAAA');
  }
 });
+
+test('paired browser live transactions restore state and preserve sentinel traffic',async()=>{
+ const rows=evidence('browser',5,'1a3afc14d7eb2a555e8fc8b9566bf9e4058679956698f9a189939500538d1582');
+ paired(rows);
+ const proposal=(await import('./scope106.mjs')).fixtureGroups.service[0].split('\n')[0];
+ for(const {wave,batches} of rows){
+  assert.equal(wave,'browser');
+  assert.equal(batches.length,1);
+  const [r]=batches;
+  assert.equal(r.group,wave);
+  assert.equal(r.index,0);
+  assert.equal(r.digest,createHash('sha256').update(proposal).digest('hex'));
+  assert.deepEqual(r.history,['REVIEWED','DISPATCHING','RETAINED','RESTORING','RESTORED']);
+  assert.deepEqual(r.delivery,['RETAINED','RESTORED']);
+  assert.equal(r.signOut,true);
+  traffic(r,'AAAA');
+ }
+});
