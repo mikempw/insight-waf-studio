@@ -21,15 +21,29 @@ inventory(){
 }
 # Bind all other objects even for creates with appliance-assigned defaults.
 other(){
- local result media=${2:-raw}
+ local result media=${2:-raw} category=none
+ if [[ ${extension_kind:-} = 'sys url-db url-category' ]]; then
+  category=$(tmsh -q list sys provision level | awk '
+   /^sys provision / {module=$3}
+   $1=="level" && $2!="none" {if($2!="nominal") exit 1; active[module]++; n++}
+   END {if(n!=2||active["ltm"]!=1)exit 1
+    if(active["apm"]==1)print "apm";else if(active["asm"]==1)print "asm";else exit 1}') || return 1
+ fi
  result=$(tmsh -q -c 'cd /; list recursive' |
  { if [[ $format = 2 ]]; then studio_domain_listing "$1" "$keys" | stable_virtual_time; else cat; fi; } |
- { if [[ $media = active ]]; then studio_media_listing "$interface_refs"; else cat; fi; } | awk -v keys="$keys" '
+ { if [[ $media = active ]]; then studio_media_listing "$interface_refs"; else cat; fi; } | awk -v keys="$keys" -v profile="$category" -v phase="$1" -v object="${extension_name:-}" '
  BEGIN {n=split(keys,k,"|"); for(i=1;i<=n;i++) touched[k[i]]=1}
  /^[^[:space:]}]/ {
   key=$0
   sub(/ \{.*$/,"",key)
   if(match(key,/ [a-zA-Z0-9_-][a-zA-Z0-9_.-]*\//)) key=substr(key,1,RSTART) "/" substr(key,RSTART+1)
+  # APM creates exactly two empty classification entries with this name.
+  # Refuse a preexisting entry or an entry with any additional properties.
+  if (profile!="none" && (key=="ltm classification category " object || key=="ltm classification url-category " object)) {
+   if(phase!="changed" || profile!="apm" || $0!="ltm classification " $3 " " substr(object,2) " { }")exit 1
+   generated[$3]++
+   next
+  }
   skip=(key in touched)
   # Preserve every other property on singletons. Match only a top-level
   # server list and its nested lines, including the empty-list form.
@@ -52,7 +66,10 @@ other(){
  inside && /^        / {next}
  inside {exit 1}
  !skip {print}
- END {if(inside)exit 1}
+ END {
+  if(inside)exit 1
+  if(profile=="apm" && phase=="changed" && (generated["category"]!=1 || generated["url-category"]!=1))exit 1
+ }
  /^}/ {skip=0}' | digest) || return 1
  printf '%s\n' "$result"
 }

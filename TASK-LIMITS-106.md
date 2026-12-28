@@ -1,6 +1,33 @@
-# Studio 1.06 remaining wizard tasks
+# Studio 1.06 wizard coverage
 
-These 26 [wizard tasks](public/change-wizard.mjs) lack a typed operation or review form. Two require vCMP hardware and are outside the VE-only scope. The other 24 have gaps in configuration, recovery or service evidence. This count excludes typed candidates, including the [review-only APM pair](public/access-operations.mjs). A typed form alone does not establish live deployment support.
+The [catalog](public/change-wizard.mjs) has 79 named tasks. Seventeen use the existing Rust and WebAssembly transaction model. Of the 62 additional tasks, 36 now have typed command previews, 24 have local settings comparisons, and two require vCMP hardware. Catalog coverage counts forms. A command preview does not prove acceptance, reversibility or service behavior.
+
+## How to check a draft
+
+Choose **Configure a BIG-IP**, open all modules and select a task. On a typed form choose **Use example values**, then **Practice inverse and readback checks offline**. **Run worked example** uses synthetic inputs. **Check draft against listings** compares the current draft with sanitized before and after snippets. Keep keys, credentials, policy exports and full appliance listings out of the examples. Editing inputs clears the result. Neither check submits a command.
+
+On a comparison form, open **Compare settings and review recovery**. Replace the example JSON with sanitized settings and choose **Compare settings**. Review the changes, blockers, warnings and recovery requirements. The result is local to this tab. These comparisons cannot issue deployment receipts. The WAF builder can separately inspect the active draft.
+
+## Command previews
+
+The [first paired survey](evidence/extended-106-initial.json) and [follow-up](evidence/extended-106-corrections.json) contain 41 examples per VE. They tested discarded TMSH transactions. A staging failure or inconclusive result means that the test did not establish an MCPD verdict. Combined validation checks the forward commands with their inverses in one transaction. It does not establish restoration after a commit.
+
+| Forms | Current boundary |
+| --- | --- |
+| DNS profile, Chain reference, NTP, Logging, Category | Single-operation model. See the live qualification record separately. A detached profile or empty category cannot establish traffic behavior. |
+| DNS Cache and Resolver, Application service | Both VEs rejected combined rollback with `01020036:3`. The cache types are distinct from system DNS resolver settings. |
+| DNS resolvers | Add/delete was inconclusive. Replacement controls validated. Restoring a populated resolver list still needs a committed test on both targets. |
+| Database settings, Telemetry export | Validation passed on both. A missing or implicit original stanza may prevent exact restoration. |
+| Partition, Traffic group, Device group | Only empty group and partition controls validated. No tenant, trust or device membership change is qualified. |
+| Access policy, Access profile | The recorded combined recovery failure `01070295` prevents an inverse preview. Both forms can compare the paired object readback. |
+| Address list, Rule list, Firewall policy, DoS profile, DoS protection | The ASM profile accepted the address-list control. The DoS inverse failed there. Provisioning and dependent rules require separate evidence. |
+| DNS pool, Wide IP, Data center, DNS listener, Link | Require the corresponding DNS or Link Controller allocation, dependent objects, answer checks and recovery of routing behavior. |
+| iRule, Rule reference, Rule attachment | Fixed rule examples only. Inline rule staging failed. No arbitrary Tcl or activation proof. |
+| Analytics profile, Logging profile, URL filter, Protection profile, Enforcement policy, LSN pool, Translation settings | Module-specific dependencies, effective behavior and paired restoration remain open. Logging profile is a security profile, distinct from system remote logging. |
+
+## Comparison and hardware limits
+
+The 24 [local comparisons](public/task-comparison.mjs) below cover selected settings and recovery requirements. Both vCMP entries are excluded from VE qualification.
 
 The records cover TMOS 17.5.1.6 build 0.0.25. The [original profiles](HANDOFF-RC94.md#paired-results) were ASM + LTM and APM + LTM. [Separate provisioning groups](RC29.md#apm-session-enforcement-and-module-coverage-steps-5-and-6) allowed additional checks. SWG and URL database provisioning together failed with `01071ad3`. Switching profiles requires checking the resulting modules and restoring the original state. A discarded transaction cannot demonstrate either.
 

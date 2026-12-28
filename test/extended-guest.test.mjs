@@ -10,9 +10,18 @@ const bash=process.platform==='win32'?join(process.env.ProgramFiles||'','Git','b
 const skip=!existsSync(bash)&&'requires Bash';
 const guest=readFileSync(new URL('../lib/plan-guest.sh',import.meta.url),'utf8').replaceAll('\r\n','\n');
 const project=guest.slice(guest.indexOf('other(){'),guest.indexOf('untouched_after(){'));
-function other(keys,inventory){
- const script='set -o pipefail\nformat=1\ntmsh(){ printf "%s" "$inventory"; }\ndigest(){ cat; }\n'+project+'\nother original';
- const result=spawnSync(bash,['--noprofile','--norc','-c',script],{env:{...process.env,keys,inventory},encoding:'utf8',timeout:20000});
+function other(keys,inventory,phase="original",profile="none"){
+ const script=`set -o pipefail
+format=1
+tmsh(){
+ if [[ $* = '-q list sys provision level' ]]; then
+  printf 'sys provision ltm {\\n    level nominal\\n}\\nsys provision %s {\\n    level nominal\\n}\\n' "$profile"
+ else printf "%s" "$inventory"; fi
+}
+digest(){ cat; }
+${project}
+other "$phase"`;
+ const result=spawnSync(bash,['--noprofile','--norc','-c',script],{env:{...process.env,keys,inventory,phase,profile,extension_kind:profile==='none'?'':'sys url-db url-category',extension_name:'/Common/qa_category'},encoding:'utf8',timeout:20000});
  assert.equal(result.status,0,result.stderr);
  return result.stdout;
 }
@@ -47,4 +56,21 @@ test('live model requires a complete inventory, a single change and exact readba
  assert.throws(()=>readback(rows,base,plan.undo));
  assert.throws(()=>readback(rows,post.replace('from Common/dns','from Common/wrong'),plan.undo));
  assert.throws(()=>readback(rows,post,plan.undo.replace('studio_dns','other')));
+});
+
+test('APM alone generates an exact empty classification pair for a new URL category',{skip},()=>{
+ const key='sys url-db url-category /Common/qa_category';
+ const a='ltm classification category Common/qa_category { }\n';
+ const b='ltm classification url-category Common/qa_category { }\n';
+ const service='sys ntp { }\n';
+ const edited='sys url-db url-category Common/qa_category {\n    display-name qa\n}\n';
+ const before=other(key,service,'original','apm');
+ assert.equal(other(key,a+b+service+edited,'changed','apm'),before);
+ assert.equal(other(key,service+edited,'changed','asm'),before);
+ assert.notEqual(other(key,a+b+service+edited+a.replace('qa_category','other'),'changed','apm'),before);
+ for(const invalid of [a,b,a+a,a+b+b,a+b.replace('{ }','{ extra on }')]){
+  assert.throws(()=>other(key,invalid+service+edited,'changed','apm'));
+ }
+ assert.throws(()=>other(key,a+b+service,'original','apm'));
+ assert.throws(()=>other(key,a+b+service+edited,'changed','asm'));
 });
