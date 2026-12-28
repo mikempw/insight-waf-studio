@@ -56,3 +56,46 @@ test('reduced scope keeps each reverse command tied to its original level',()=>{
   }));
  }
 });
+
+import reduced from '../evidence/reduced-107.json' with {type:'json'};
+import {combinedProgram} from './module106-provision.mjs';
+import {combinedSurveyProgram,combinedVectors} from './module106-survey.mjs';
+import {trialProfile} from './profile107.mjs';
+import {extendedRow,extendedUndo} from '../lib/scoped-model106.mjs';
+import {requireExtendedQualification} from '../lib/extended-qualification.mjs';
+test('only the paired reduced profile can be proposed on the disposable copies',()=>{
+ assert.equal(reduced.scope,reducedScope());
+ assert.equal(reduced.managementRestored&&reduced.baselineMatched,true);
+ assert.deepEqual(reduced.results.map(r=>r.modules),originals);
+ assert.equal(trialProfile,alternatives.noswg);
+ for(const [i,row] of reduced.results.entries()){
+  assert.equal(row.status,'DISCARDED');
+  assert.equal(row.validationOnly,true);
+  assert.equal(row.productionApproved,false);
+  assert.deepEqual(row.checks,reducedVectors(row.modules).map(([id])=>
+   i&&alternatives[id].split(',').includes('swg')?{id,forward:'REJECTED 01071008:3',combined:'SKIPPED'}:
+    {id,forward:'CLEAN',combined:'CLEAN'}));
+  const v='4'.repeat(64);
+  const ref={name:'F5BIGIP'+(i+1),modules:row.modules,boot:v,saved:v,running:v,config:v,point:v,target:v};
+  assert.throws(()=>combinedProgram(ref));
+  const clone={...ref,disposableCopy:true};
+  const script=combinedProgram(clone);
+  assert.doesNotMatch(script,/modify sys provision swg/);
+  assert.throws(()=>combinedSurveyProgram(clone));
+  const probe=combinedSurveyProgram({...clone,modules:trialProfile});
+  assert.equal(probe.match(/^probe_pair /gm).length,12);
+  assert.doesNotMatch(probe,/submit cli transaction(?! validate-only)|\bcommit\w*\b/);
+ }
+});
+test('six proposals and duplicate controls stay outside the deployed evidence set',()=>{
+ const controls=combinedVectors();
+ assert.equal(controls.length,12);
+ for(let i=0;i<controls.length;i+=2){
+  const [id,[create],[remove]]=controls[i];
+  assert.deepEqual(controls[i+1],[id+'-collision',[create,create],[remove,remove]]);
+  const row=extendedRow(create);
+  assert.ok(['protection','carrier'].includes(row?.family),id);
+  assert.ok(extendedUndo(row,remove));
+  assert.throws(()=>requireExtendedQualification([row]),/EXTENDED_UNQUALIFIED/);
+ }
+});

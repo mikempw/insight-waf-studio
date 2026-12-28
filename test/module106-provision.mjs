@@ -14,7 +14,7 @@ import {openGuest} from '../lib/plan-runtime.mjs';
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8').replaceAll('\r\n','\n');
 const check=(ok,code='MODULE_COPY_SCOPE')=>{if(!ok)throw Error(code)};
 const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
-import {candidates,provisioningVectors} from './profile107.mjs';
+import {trialProfile,reducedVectors} from './profile107.mjs';
 const requested='afm,asm,avr,gtm,ltm';
 const families='afm apm asm avr cgnat dos fps gtm ilx lc ltm pem sslo swg urldb'.split(' ');
 const consumed=new Set();
@@ -28,7 +28,7 @@ function scope(ref,combined=false){
  const current=ref.modules.split(',');
  const levels=families.map(m=>m+' '+(current.includes(m)?'nominal':'none')).join('\n');
  if(combined){
-  const [,forward,inverse]=provisioningVectors(ref.modules).find(([id])=>id==='combined');
+  const [,forward,inverse]=reducedVectors(ref.modules).find(([id])=>id==='noswg');
   return {forward,inverse,levels};
  }
  const changes=ref.name==='F5BIGIP2'?['apm','asm','afm','avr','gtm']:['afm','avr','gtm'];
@@ -156,7 +156,7 @@ async function apply(guest,confirm,reference,combined){
   const [code]=await closed;
   if(code!==0)console.error('Module copy exit',code,submitted?'after dispatch':'before dispatch');
  }
- return {result:'REQUESTED',version:'17.5.1.6',build:'0.0.25',prior:ref.modules,requested:combined?candidates.combined:requested,
+ return {result:'REQUESTED',version:'17.5.1.6',build:'0.0.25',prior:ref.modules,requested:combined?trialProfile:requested,
   forward:hash(forward.join('\n')),inverse:hash(inverse.join('\n')),validatedAndDiscarded:3,
   provisioningVerified:false,rollbackVerified:false,productionApproved:false,deploymentEnabled:false};
 }

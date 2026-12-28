@@ -1,0 +1,105 @@
+{
+  "version": "1.07",
+  "source": "4bed67e2c113f8febd0e0a65fe3ffb02c864af73",
+  "grant": "2abfb14beb6e96b4146a5b6ce32f36060f3220879caa788f6307833479a8830e",
+  "trial": "a237cb328a0fd0cc0b703ec16494dce9f0391e7ab46e7e0f92b48747a0c8996e",
+  "scope": "f3e2be63bc74afca90585f24a1b20802864277f5e83f3409b584e932e848d3bd",
+  "managementRestored": true,
+  "baselineMatched": true,
+  "results": [
+    {
+      "result": "OBSERVED",
+      "status": "DISCARDED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "asm,ltm",
+      "validationOnly": true,
+      "productionApproved": false,
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "noswg",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "noasm",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "security",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "small",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "app",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "network",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "policy",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        }
+      ]
+    },
+    {
+      "result": "OBSERVED",
+      "status": "DISCARDED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "apm,ltm",
+      "validationOnly": true,
+      "productionApproved": false,
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "noswg",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "noasm",
+          "forward": "REJECTED 01071008:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "security",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "small",
+          "forward": "REJECTED 01071008:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "app",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "network",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "policy",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        }
+      ]
+    }
+  ]
+}

@@ -25,6 +25,7 @@ const reduced=Object.freeze({
  policy:'apm,asm,fps,ltm'
 });
 export const alternatives=reduced;
+export const trialProfile=alternatives.noswg;
 export function provisioningVectors(modules){
  if(arguments.length!==1)throw Error('PROFILE_107');
  return build(modules,profiles);

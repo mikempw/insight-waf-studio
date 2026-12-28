@@ -7,7 +7,7 @@ import {createInterface} from 'node:readline';
 import {extendedOperation} from '../public/extended-operations.mjs';
 import {hash} from '../lib/live-verify.mjs';
 import {openGuest} from '../lib/plan-runtime.mjs';
-import {capacityScope,provisioningVectors,originals,candidates,reducedVectors,reducedScope} from './profile107.mjs';
+import {capacityScope,provisioningVectors,originals,trialProfile,reducedVectors,reducedScope} from './profile107.mjs';
 import {validatedProbe} from './rc91-transient-trial.mjs';
 
 const modules='afm,asm,avr,gtm,ltm';
@@ -75,9 +75,9 @@ const controls=combinedRows.flatMap(([id,forward,inverse])=>[
  [id,forward,inverse],[id+'-collision',[...forward,...forward],[...inverse,...inverse]]
 ]);
 export const combinedVectors=()=>structuredClone(controls);
-export const combinedSurveyScope=()=>hash(JSON.stringify([capacityScope(),controls]));
+export const combinedSurveyScope=()=>hash(JSON.stringify([reducedScope(),trialProfile,controls]));
 export function combinedSurveyProgram(ref){
- check(arguments.length===1&&ref?.disposableCopy===true&&ref.modules===candidates.combined&&
+ check(arguments.length===1&&ref?.disposableCopy===true&&ref.modules===trialProfile&&
   [ref.boot,ref.saved,ref.running,ref.point,ref.config,ref.target].every(hex));
  return program(ref,controls,false);
 }

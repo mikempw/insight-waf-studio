@@ -4,7 +4,7 @@ import {isDeepStrictEqual as same} from 'node:util';
 import {posix} from 'node:path';
 import {hash} from '../lib/live-verify.mjs';
 import {qaScope} from './qa106.mjs';
-import {candidates} from './profile107.mjs';
+import {trialProfile} from './profile107.mjs';
 const check=x=>{if(!x)throw Error('MODULE_SCOPE')};
 const digest=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 export const qualifiedProfile='afm,asm,avr,gtm,ltm';
@@ -39,11 +39,11 @@ export function moduleWorkerTarget(grant,side,step){
 }
 export function combinedScope(side,step,ref,fixtures){
  check(['1','2'].includes(side)&&['combined-provision','combined-survey'].includes(step)&&digest(fixtures));
- return hash(JSON.stringify(['107/module-copy',side,step,ref,candidates.combined,fixtures]));
+ return hash(JSON.stringify(['107/module-copy',side,step,ref,trialProfile,fixtures]));
 }
 export function combinedTarget(grant,side,step,fixtures){
  check(!Object.hasOwn(grant,'moduleWorker'));
- return target(grant,side,step,combinedScope(side,step,grant.moduleTrial,fixtures),candidates.combined);
+ return target(grant,side,step,combinedScope(side,step,grant.moduleTrial,fixtures),trialProfile);
 }
 function target(grant,side,step,fixture,after=qualifiedProfile){
  const index=+side-1;

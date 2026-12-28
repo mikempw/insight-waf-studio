@@ -7,6 +7,8 @@ extended_inventory(){
   'gtm datacenter'|'gtm pool a'|'gtm wideip a') gtm_inventory "$extension_kind" "$extension_name" ;;
   'security firewall address-list'|'security firewall rule-list'|'security firewall policy') afm_inventory "$extension_kind" "$extension_name" ;;
   'ltm profile analytics'|'security log profile') profiles_inventory "$extension_kind" "$extension_name" ;;
+  'ltm lsn-pool'|'pem policy'|'security anti-fraud profile') carrier_inventory "$extension_kind" "$extension_name" ;;
+  'apm url-filter'|'security bot-defense profile') protection_inventory "$extension_kind" "$extension_name" ;;
   'sys dns'|'sys url-db download-schedule urldb') settings_inventory "$extension_kind" "$extension_name" ;;
   'auth partition'|'cm device-group'|'cm traffic-group') empty_inventory "$extension_kind" "$extension_name" ;;
   'sys ntp') tmsh -q list sys ntp servers ;;

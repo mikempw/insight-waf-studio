@@ -1,8 +1,9 @@
 // Local policy projections only. Never send policy exports, credentials or
 // signature definitions to a device or include them in the review record.
 import {check} from './policy.mjs';
-import {documentOf,edit,object} from './document.mjs';
+import {documentOf,edit,object,parse} from './document.mjs';
 import {signatureID} from './coverage.mjs';
+import {boundMergeRecovery,boundRecovery} from './rollback-evidence.mjs';
 
 const policy='WAF policy',attachment='Policy attachment',signature='Signature settings';
 const settings=['enabled','performStaging','alarm','block'];
@@ -71,6 +72,184 @@ export const reviews=Object.freeze([
  taskReview(signature,{policy:'customer-portal',signatureId:200000001,setting:'performStaging',before:true,after:false})
 ]);
 
+// A release projection deliberately excludes credentials, policy content and
+// signature definitions. It cannot prove the origin of a supplied reading.
+const version='17.5.1.6',build='0.0.25',modules='asm,ltm';
+const limits={productionApproved:false,deploymentEnabled:false,rollbackVerified:false,
+ nativeVerified:false,policyContentVerified:false,trafficVerified:false,liveTargetChecked:false};
+const modeFlag=mode=>mode==='blocking'?'enabled':'disabled';
+const equal=(a,b)=>a===b||(Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&
+ b.every((x,i)=>equal(a[i],x)))||(object(a)&&object(b)&&Object.keys(a).length===Object.keys(b).length&&
+ Object.keys(b).every(k=>Object.hasOwn(a,k)&&equal(a[k],b[k])));
+
+function project(task,original,change,value){
+ const state=structuredClone(original);
+ if(task===policy){
+  state.enforcementMode=value;
+  state.blockingMode=modeFlag(value);
+ }else if(task===signature)state.rule[change.setting]=value;
+ else state.listener.wafPolicy=value;
+ return state;
+}
+function imported(state){
+ const {policy,enforcementMode,rule}=state;
+ return {status:'COMPLETED',warningCount:0,policy,enforcementMode,...(rule?{rule:structuredClone(rule)}:{})};
+}
+export function wafReleaseExample(task){
+ const spec=reviews.find(r=>r.task===task);
+ check(spec,'Choose an available WAF review task.');
+ const change=structuredClone(spec.example);
+ const mode=task===policy?change.before:'blocking';
+ const original={policy:task===attachment?change.after.slice(8):change.policy,
+  enforcementMode:mode,blockingMode:modeFlag(mode),active:true,isModified:false};
+ if(task===attachment)original.listener={virtualServer:change.virtualServer,listenerPolicy:change.listenerPolicy,
+  profiles:[...change.profiles],wafPolicy:change.before,published:true,attached:true,rule:'qa_default',strategy:'first-match'};
+ if(task===signature){
+  original.installed={signatureId:change.signatureId,revision:'1',isUserDefined:false};
+  original.rule={signatureId:change.signatureId,revision:'1',inPolicy:true,enabled:true,performStaging:true,
+   alarm:true,block:true};
+  original.attackSignatureBlock=true;
+ }
+ const applied=project(task,original,change,change.after);
+ return {version,build,modules,change,original,...(task===attachment?{}:{imported:imported(applied)}),
+  applied,rollbackFrom:structuredClone(applied),...(task===attachment?{}:{rollbackImported:imported(original)}),
+  restored:structuredClone(original)};
+}
+
+export function verifyWafRelease(task,input){
+ const attach=task===attachment;
+ fields(input,['version','build','modules','change','original','applied','rollbackFrom','restored',
+  ...(attach?[]:['imported','rollbackImported'])]);
+ const {change,original,applied,rollbackFrom,restored}=input;
+ const report=review(task,change),{blockers,warnings}=report;
+ const requireMatch=(ok,message)=>{if(!ok)blockers.push(message)};
+ requireMatch(input.version===version&&input.build===build&&input.modules===modules,
+  'The reference covers TMOS 17.5.1.6 build 0.0.25 with ASM and LTM. Confirm the target profile.');
+ const expectedName=attach?change.after.slice(8):change.policy;
+ const stateFields=['policy','enforcementMode','blockingMode','active','isModified',
+  ...(attach?['listener']:task===signature?['installed','rule','attackSignatureBlock']:[])];
+ for(const [phase,state] of [['Original',original],['Applied',applied],['Before recovery',rollbackFrom],['Restored',restored]]){
+  fields(state,stateFields);
+  requireMatch(name(state.policy)&&state.policy===expectedName,phase+' policy identity differs. Check the policy name and partition.');
+  requireMatch(modes.includes(state.enforcementMode)&&state.blockingMode===modeFlag(state.enforcementMode),
+   phase+' JSON enforcement mode and TMSH blocking mode disagree. Read both again.');
+  requireMatch(state.active===true&&state.isModified===false,phase+' policy must be active with no unapplied edits.');
+  if(attach){
+   const l=state.listener;
+   fields(l,['virtualServer','listenerPolicy','profiles','wafPolicy','published','attached','rule','strategy']);
+   requireMatch(l.virtualServer===change.virtualServer&&l.listenerPolicy===change.listenerPolicy&&equal(l.profiles,change.profiles),
+    phase+' virtual server, listener policy or profiles differ from the attachment plan.');
+   requireMatch(l.attached===true&&l.published===true&&l.rule==='qa_default'&&l.strategy==='first-match',
+    phase+' requires the published listener policy and modeled first-match default rule. Check attachment and rule order.');
+  }else if(task===signature){
+   const {installed,rule}=state;
+   fields(installed,['signatureId','revision','isUserDefined']);
+   fields(rule,['signatureId','revision','inPolicy',...settings]);
+   const id=report.target.signatureId;
+   requireMatch(signatureID(installed.signatureId)===id&&signatureID(rule.signatureId)===id&&
+    installed.isUserDefined===false&&typeof installed.revision==='string'&&/^[1-9]\d{0,14}$/.test(installed.revision)&&
+    installed.revision===rule.revision,phase+' needs the installed vendor signature and matching policy revision.');
+   requireMatch(rule.inPolicy===true&&settings.every(k=>typeof rule[k]==='boolean'),
+    phase+' needs explicit effective signature membership, staging and action flags. Resolve inherited settings first.');
+   requireMatch(state.enforcementMode==='blocking'&&state.attackSignatureBlock===true,
+    phase+' requires blocking mode and a blocking attack signature violation.');
+  }
+ }
+ const expected=project(task,original,change,change.after);
+ requireMatch(equal(original,project(task,original,change,change.before)),
+  'The original value differs from the proposal. Refresh the starting policy or association.');
+ if(!attach){
+  for(const [phase,observed,target] of [['Forward',input.imported,expected],['Recovery',input.rollbackImported,original]]){
+   const wanted=imported(target);
+   fields(observed,Object.keys(wanted));
+   requireMatch(equal(observed,wanted),phase+' import must complete without warnings and export the intended settings.');
+  }
+ }
+ requireMatch(equal(applied,expected),'Applied settings differ from the requested change. Stop and inspect the exported mode, policy and effective settings.');
+ if(attach){
+  requireMatch(change.before===null,'An existing WAF binding needs its own policy and recovery check. Only a new association is modeled.');
+  requireMatch(applied.enforcementMode==='blocking',
+   'Fixture 44 requested disabled enforcement but both VEs read back enabled. Hold transparent service merges and check the actual listener.');
+ }
+ if(task===signature)requireMatch(applied.rule.enabled&&applied.rule.performStaging===false&&applied.rule.block&&applied.rule.alarm,
+  'The applied override must be enabled, out of staging, alarming and blocking for this protection check.');
+ requireMatch(equal(rollbackFrom,applied),'The state changed after application. Do not run the inverse against a different state.');
+ requireMatch(equal(restored,original)&&equal(project(task,rollbackFrom,change,change.before),original),
+  'Recovery must reverse only the requested change and restore every supplied original field.');
+ warnings.push('Local comparison of supplied fields only. Check the full policy, installed inventory and allowed and blocked traffic on a matching sandbox.');
+ return {...report,status:blockers.length?'BLOCK':'REVIEW',localReleaseMatched:blockers.length===0,
+  localRestoreCompared:true,...limits};
+}
+
+// Replay only the fixed, empty-baseline commands from the two recorded
+// WAF lifecycles. No user input or policy export enters the worker.
+const base='sys global-settings { hostname lab.example.invalid }\n';
+const policyObject='asm policy /Common/qa_guard';
+const setup=[
+ 'ltm profile server-ssl /Common/qa_guard_tls { defaults-from /Common/serverssl }',
+ policyObject+' { active policy-type security blocking-mode enabled policy-builder disabled encoding utf-8 }',
+ 'ltm policy /Common/qa_enforce { controls { asm } requires { http } rules { qa_default { actions { 0 { asm enable policy /Common/qa_guard } } } } strategy /Common/first-match }',
+ 'ltm node /Common/qa_a { address 192.0.2.81 }',
+ 'ltm node /Common/qa_b { address 192.0.2.82 }',
+ 'ltm pool /Common/qa_pool { members { /Common/qa_a:8443 { address 192.0.2.81 } /Common/qa_b:8443 { address 192.0.2.82 } } monitor /Common/https load-balancing-mode round-robin }',
+ 'ltm virtual /Common/qa_service { destination /Common/198.51.100.91:80 ip-protocol tcp pool /Common/qa_pool profiles { /Common/websecurity { } /Common/tcp { } /Common/http { } /Common/qa_guard_tls { context serverside } } persist { /Common/cookie { default yes } } policies { /Common/qa_enforce { } } source-address-translation { type automap } }'
+].join('\n')+'\n';
+const cleanup=['ltm virtual /Common/qa_service','ltm policy /Common/qa_enforce',policyObject,
+ 'ltm pool /Common/qa_pool','ltm profile server-ssl /Common/qa_guard_tls','ltm node /Common/qa_a','ltm node /Common/qa_b'];
+const proposals={
+ 32:'812cfb5d59a4510e758468b1792752bfdb59bc63db0b630e942faf6956150509',
+ 44:'7f79c00b46c9c71c5bda55c85d7c90b06652edced49b90aee77aa56f7631bcbb',
+ create:'9428286631d0d8df255bf28b8a2544a8287ddeefede8320dd9fe47c7661db33f'
+};
+function runLocal(worker,data){
+ return new Promise((resolve,reject)=>{
+  const done=value=>{
+   clearTimeout(timer);
+   if(value)resolve(value);
+   else reject(Error('Local WAF replay did not finish. No deployment is authorized.'));
+  };
+  const timer=setTimeout(()=>done(null),15000);
+  worker.onmessage=e=>done(e.data);
+  worker.onerror=worker.onmessageerror=()=>done(null);
+  try{worker.postMessage({base,network:'',strict:true,...data})}catch{done(null)}
+ });
+}
+async function replay(worker,fixture){
+ const detached=fixture==='create';
+ const change=detached?'create '+policyObject+' active policy-type security blocking-mode disabled policy-builder disabled encoding utf-8':
+  fixture===44?setup.replace('blocking-mode enabled','blocking-mode disabled'):setup;
+ const objects=detached?[policyObject]:cleanup;
+ const inverse=objects.map(key=>'delete '+key).join('\n');
+ const generated=await runLocal(worker,{mode:detached?7:1,change,target:version});
+ const bound=detached?boundRecovery:boundMergeRecovery;
+ check(generated.target_version===version&&generated.baseline_objects===1&&generated.result_objects===objects.length+1&&
+  generated.change_report?.sha256?.proposal===proposals[fixture]&&await bound(generated,base,change),
+  'The generated inverse did not match the fixed WAF example.');
+ const supplied=await runLocal(worker,{mode:detached?8:9,change,target:version+'\n'+inverse});
+ const expected=structuredClone(generated);
+ expected.rollback_gate.source=expected.change_report.rollback.gate.source='supplied';
+ expected.change_report.rollback.manual='PASS';
+ expected.change_report.rollback.residual_count=0;
+ expected.change_report.sha256.rollback=detached?'2746f662a19d706d4ddaffe05e1b8c434e1251b31df896510413157710e10c49':
+  'f693d449d5ac6eaae7d15ccaa993c10e6ec4de81fd300ac2850cbba546ffdf37';
+ expected.manual_rollback={status:'PASS',coverage:generated.coverage,matches_baseline:true,residual_objects:[],
+  steps:objects.map((object,i)=>({action:'delete',line:i+1,object,status:'STAGED',step:i+1}))};
+ check(equal(expected,supplied),'The recorded WAF inverse did not restore every modeled object.');
+ const requested=fixture===32?'blocking':'transparent',observed=detached?'transparent':'blocking';
+ return {fixture,change,inverse,requested,observed,modeledRollback:true,
+  status:requested===observed?'REVIEW':'BLOCK',...limits};
+}
+
+export async function replayWafLifecycle(){
+ check(!arguments.length,'Only the fixed WAF examples can be replayed.');
+ const worker=new Worker('/offline-worker.js');
+ try{
+  const records=[];
+  for(const fixture of [32,44,'create',32])records.push(await replay(worker,fixture));
+  return {version,build,modules,records,source:'Recorded first VE and disposable second VE copy',...limits};
+ }finally{worker.terminate()}
+}
+
 function findSignature(p,id){
  check(Array.isArray(p.signatures),'Open a JSON policy with inline signature overrides.');
  const ids=new Set();
@@ -110,6 +289,56 @@ export function reviewWafDraft(task,input,doc){
  return {report:{...report,localRestoreCompared:true},candidate};
 }
 
+function releasePanel({task,el,content}){
+ const panel=el('details'),input=el('textarea'),entry=el('label','Sanitized release observations (JSON)');
+ const compare=el('button','Check release and recovery'),report=el('div');
+ panel.className='planVerify';
+ input.value=JSON.stringify(wafReleaseExample(task),null,2);
+ input.rows=12;input.maxLength=65536;input.spellcheck=false;input.autocomplete='off';
+ entry.append(input);
+ report.setAttribute?.('aria-live','polite');
+ input.oninput=()=>report.replaceChildren();
+ compare.type='button';
+ compare.onclick=()=>{
+  report.replaceChildren();
+  try{
+   check(input.value.length<=65536,'Use at most 65,536 characters.');
+   const result=verifyWafRelease(task,parse(input.value));
+   const headline=el('strong',result.localReleaseMatched?'Supplied fields match through recovery. Review required.':'Resolve the release blockers');
+   if(!result.localReleaseMatched)headline.className='bad';
+   report.append(headline,...[...result.blockers,...result.warnings,...result.restore].map(line=>el('p',line)));
+  }catch(e){report.append(el('p',e.message))}
+ };
+ panel.append(el('summary','Check WAF release and recovery locally'),
+  el('p','The example is synthetic. Replace the fields with sanitized observations. Keep credentials and exports out. No changes are sent or saved.'),
+  el('p','Compare the original, applied and restored states. Use rollbackFrom for the state immediately before undo.'),
+  entry,compare,report);
+ if(task!==signature){
+  const replayButton=el('button','Replay recorded WAF examples offline'),result=el('div');
+  result.setAttribute?.('aria-live','polite');
+  replayButton.type='button';
+  replayButton.onclick=async()=>{
+   if(replayButton.disabled)return;
+   replayButton.disabled=true;
+   result.replaceChildren(el('p','Checking both modeled inverses for each fixed example…'));
+   try{
+    const history=await replayWafLifecycle();
+    result.replaceChildren(el('p',history.source+' · TMOS '+version+' build '+build+' · ASM and LTM'),
+     el('p','The offline engine restored the modeled baseline. Fixture 44 is blocked because both recorded exports showed blocking after a transparent request. The detached create does not fix the service merge.'));
+    for(const row of history.records){
+     const detail=el('details');
+     detail.append(el('summary',String(row.fixture)+' · '+row.status+' · requested '+row.requested+' · recorded '+row.observed),
+      el('h4','Fixed proposal'),el('pre',row.change),el('h4','Recorded inverse'),el('pre',row.inverse));
+     result.append(detail);
+    }
+   }catch{result.replaceChildren(el('p','Local replay failed. Keep this change on hold.'))}
+   finally{replayButton.disabled=false}
+  };
+  panel.append(el('p','Replay fixed lab commands separately. This cannot verify your policy, signature settings, traffic or live rollback.'),replayButton,result);
+ }
+ content.append(panel);
+}
+
 // Optional wizard panel. Supply canEdit from the existing replay/workspace
 // guard to allow an explicit draft edit. Otherwise the panel stays read-only.
 export function renderWafReview({content,el,$,work,dialog,task,download,canEdit,openEditor}){
@@ -117,6 +346,7 @@ export function renderWafReview({content,el,$,work,dialog,task,download,canEdit,
  const panel=el('details'),inputs=el('div'),output=el('div');
  panel.append(el('summary','Review the active policy draft'),inputs,output);
  content.append(panel);
+ releasePanel({task,el,content});
  const button=(label,fn)=>{
   const b=el('button',label);
   b.type='button';

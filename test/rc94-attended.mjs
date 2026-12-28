@@ -33,7 +33,7 @@ export function trialCode(){
   'attended-matrix.mjs','ve-corpus.mjs','../offline/src/probe.sh','attended-wizard.mjs','attended-service-recovery.mjs','attended-self.mjs','attended-http.mjs','attended-idle.mjs','interface-recovery.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
   'profile107.mjs','module106-provision.mjs','module106-survey.mjs','module106-grant.mjs','module106-exercise.mjs',
   '../lib/gtm-model106.mjs','../lib/gtm-inventory106.sh','../lib/afm-model106.mjs','../lib/afm-inventory106.sh',
-  '../lib/profiles-model106.mjs','../lib/profiles-inventory106.sh',
+  '../lib/profiles-model106.mjs','../lib/profiles-inventory106.sh','../lib/carrier107.mjs','../lib/carrier107.sh','../lib/protection107.mjs','../lib/protection107.sh',
   'rc94-isolate.py','extended106-trial.mjs','stage106-cases.mjs','irule106-diagnostics.mjs','../lib/fixed-rule106.mjs','module106-diagnostics.mjs','fixture106-recovery.mjs','cut106.mjs','cut106-child.mjs','cut106-container.mjs','qa106-fixtures.mjs',
   'negative106.mjs','negative106-child.mjs','negative106-container.mjs','rc91-transient-trial.mjs',
   'drift106.mjs','drift106-child.mjs','drift106-container.mjs','ui106-child.mjs','ui106-browser.mjs','ui-live106.py',
