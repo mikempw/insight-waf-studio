@@ -18,7 +18,8 @@ function sample(module,task){
  const op=extendedOperation(module,task);
  return op.compile(op);
 }
-const fixtureGroups={...fixedGroups,
+import {combinedGroups,combinedWave} from './combined107-exercise.mjs';
+const fixtureGroups={...fixedGroups,...combinedGroups,
  global:['Data center','DNS pool','Wide IP'].map(task=>sample('gtm',task)),
  firewall:['Address list','Rule list','Firewall policy'].map(task=>sample('afm',task)),
  reports:[sample('avr','Analytics profile'),sample('security','Logging profile')],
@@ -27,7 +28,7 @@ import {wizardHttp} from './attended-http.mjs';
 import {setTimeout as delay} from 'node:timers/promises';
 const check=x=>{if(!x)throw Error('QA_UNCONFIRMED')};
 const snapshot=/^17\.5\.1\.6 0\.0\.25 (?:nominal|minimum|dedicated) Standalone(?: [a-f0-9]{64}){3}$/;
-const waves={global:['global'],firewall:['firewall'],reports:['reports'],names:['names'],empty:['empty'],extended:['extended'],settings:['settings'],mixed:['mixed'],browser:['browser'],core:['service'],edges:['interface','ssl','network','priority']};
+const waves={...Object.fromEntries(Object.keys(combinedGroups).map(w=>[w,[w]])),global:['global'],firewall:['firewall'],reports:['reports'],names:['names'],empty:['empty'],extended:['extended'],settings:['settings'],mixed:['mixed'],browser:['browser'],core:['service'],edges:['interface','ssl','network','priority']};
 export function qaScope(platform,wave){
  return platforms.includes(platform)&&Object.hasOwn(waves,wave)?
   hash(JSON.stringify([platform,wave,waves[wave].map(g=>fixtureGroups[g])])):null;
@@ -36,7 +37,7 @@ function launch({node,folder,storage,platform,child,wave},phase){
  const file=wave==='browser'?'ui106-child.mjs':'qa106-child.mjs';
  // Three dependent commits and three inverse receipts include a full
  // clone identity check at each handoff. Bound this worker separately.
- const limit=['global','firewall','reports'].includes(wave)?650000:402000;
+ const limit=combinedWave(wave)||['global','firewall','reports'].includes(wave)?650000:402000;
  const opts={stdio:['pipe','pipe','pipe'],timeout:limit,windowsHide:true};
  const win=platform==='win32';
  check(child.endsWith('/'+file)&&node.endsWith(win?'/node.exe':'/node'));
@@ -74,7 +75,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
    records.push(result);
    return {change,rows:compileProposal(change),result,plan:{format:2,change}};
   });
-  if(['extended','settings','names','empty','reports'].includes(group)){
+  if(combinedWave(group)||['extended','settings','names','empty','reports'].includes(group)){
    for(const p of groupPlans)schedule.push({...p,action:'deploy'},{...p,action:'rollback'});
    continue;
   }
@@ -82,7 +83,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
   for(const p of groupPlans.reverse())schedule.push({...p,action:'rollback'});
  }
  await confirm();
- if(['names','empty','global','firewall','reports'].includes(wave)){
+ if(combinedWave(wave)||['names','empty','global','firewall','reports'].includes(wave)){
   // Keep cold controls separate. No header-dependent diagnostic may
   // substitute for the ordinary service path, or vice versa.
   const first=statistics(guest),samples={};

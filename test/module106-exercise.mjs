@@ -8,7 +8,8 @@ import {isDeepStrictEqual as same} from 'node:util';
 import {hash} from '../lib/live-verify.mjs';
 import {setup,change,undo} from './rc49-service.mjs';
 import {qualifiedProfile,moduleWorkerScope} from './module106-grant.mjs';
-import {exercise106} from './qa106.mjs';
+import * as qa from './qa106.mjs';
+import {combinedProfile,combinedWorkerScope,combinedBatchScope,combinedBatches} from './combined107-exercise.mjs';
 
 const check=(x,code='MODULE_EXERCISE_SCOPE')=>{if(!x)throw Error(code)};
 const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
@@ -38,23 +39,34 @@ function program(ref){
   " tmsh -q list sys provision level | awk '",
   '  $1=="sys" && $2=="provision" {m=$3;next}',
   '  $1=="level" && $2!="none" {if($2!="nominal" || NF!=2 || seen[m]++)exit 1;print m}',
-  " ' | LC_ALL=C sort | paste -sd, | grep -Fxq "+qualifiedProfile,
+  " ' | LC_ALL=C sort | paste -sd, | grep -Fxq "+ref.modules,
   '}',
   'module_copy || exit 82'
  ].join('\n');
  const fixture=source.replace(oldActions,'').replace(anchor,()=>guard+'\n'+anchor);
- return ['modules='+qualifiedProfile,fixture,'sleep 20','same "$old" && module_copy || exit 86',
+ return ['modules='+ref.modules,fixture,'sleep 20','same "$old" && module_copy || exit 86',
   'echo STARTED','IFS= read -r -t 770 -u 3 ack && [[ "$ack" = CLOSE ]] && same "$old" && module_copy || exit 90',
   ''].join('\n');
 }
 
 export async function moduleExercise(guest,client,confirm,ref,stage,spec){
- check(arguments.length===6&&typeof confirm==='function'&&typeof stage==='function');
+ check(arguments.length===6);
+ return exercise(guest,client,confirm,ref,stage,spec,false);
+}
+export async function combinedExercise(guest,client,confirm,ref,stage,spec){
+ check(arguments.length===6);
+ return exercise(guest,client,confirm,ref,stage,spec,true);
+}
+async function exercise(guest,client,confirm,ref,stage,spec,combined){
+ check(typeof confirm==='function'&&typeof stage==='function');
  const [args,origin,copy,trial]=structuredClone([guest,client,ref,spec]);
- check(copy?.disposableCopy===true&&copy.modules===qualifiedProfile&&
+ check(copy?.disposableCopy===true&&copy.modules===(combined?combinedProfile:qualifiedProfile)&&
   [copy.running,copy.boot,copy.saved,copy.config,copy.point,copy.target].every(hex)&&
-  ['1','2'].includes(trial?.side)&&copy.name==='F5BIGIP'+trial.side&&
-  hex(moduleWorkerScope(trial.side,'module-qa-'+trial.platform,copy,trial)));
+  ['1','2'].includes(trial?.side)&&copy.name==='F5BIGIP'+trial.side);
+ if(combined){
+  check(hex(combinedWorkerScope(trial.side,'combined-qa-'+trial.platform,copy,trial))&&
+   qa.qaScope(trial.platform,trial.wave)===combinedBatchScope(trial.platform,trial.wave));
+ }else check(hex(moduleWorkerScope(trial.side,'module-qa-'+trial.platform,copy,trial)));
  const host=transport(args);
  check(hash(host)===copy.target&&transport(origin)!==host&&origin[4]!==args[4]);
  let active=true;
@@ -76,14 +88,15 @@ export async function moduleExercise(guest,client,confirm,ref,stage,spec){
    first.split(' ')[5]===copy.running,'MODULE_EXERCISE_BASELINE');
   check(await next()==='STARTED','MODULE_EXERCISE_SETUP');
   await authorize();
-  const batches=await exercise106(trial,args,origin,authorize,copy,stage);
+  const batches=await qa.exercise106(trial,args,origin,authorize,copy,stage);
   check(Array.isArray(batches)&&batches.length>0,'MODULE_EXERCISE_EMPTY');
+  if(combined)combinedBatches(trial.wave,batches);
   await authorize();
   stage('closing');
   child.stdin.end('CLOSE\n');
   const restored=await next(),end=await lines.next(),[code]=await closed;
   check(restored==='RESTORED'&&end.done&&code===0,'FIXTURE_CLOSE_FAILED');
-  return {version:'17.5.1.6',build:'0.0.25',modules:qualifiedProfile,platform:trial.platform,wave:trial.wave,
+  return {version:'17.5.1.6',build:'0.0.25',modules:copy.modules,platform:trial.platform,wave:trial.wave,
    batches,cleanup:true,productionApproved:false,status:'OBSERVED'};
  }finally{
   if(!child.stdin.writableEnded)child.stdin.end();
