@@ -1,6 +1,6 @@
 // The supervisor chooses every action. The worker never submits scripts,
 // credentials, device selectors, fixture names or rollback instructions.
-import {spawn} from 'node:child_process';
+import {spawn,spawnSync} from 'node:child_process';
 import {once} from 'node:events';
 import {createInterface} from 'node:readline';
 import {isDeepStrictEqual as same} from 'node:util';
@@ -13,13 +13,13 @@ import {attendedLines,builder} from './temporal-attended.mjs';
 import {fixtureGroups as fixedGroups,platforms} from './scope106.mjs';
 import {mixedBatch} from './qa106-fixtures.mjs';
 import {launchBrowser} from './ui106-browser.mjs';
-import {extendedSamples} from '../public/extended-operations.mjs';
-const fixtureGroups={...fixedGroups,extended:extendedSamples.slice(0,2),settings:extendedSamples.slice(2),mixed:[mixedBatch],browser:[fixedGroups.service[0].split('\n')[0]]};
+import {extendedSamples,additionalSamples} from '../public/extended-operations.mjs';
+const fixtureGroups={...fixedGroups,names:additionalSamples.slice(0,2),empty:additionalSamples.slice(2),extended:extendedSamples.slice(0,2),settings:extendedSamples.slice(2),mixed:[mixedBatch],browser:[fixedGroups.service[0].split('\n')[0]]};
 import {wizardHttp} from './attended-http.mjs';
 import {setTimeout as delay} from 'node:timers/promises';
 const check=x=>{if(!x)throw Error('QA_UNCONFIRMED')};
 const snapshot=/^17\.5\.1\.6 0\.0\.25 (?:nominal|minimum|dedicated) Standalone(?: [a-f0-9]{64}){3}$/;
-const waves={extended:['extended'],settings:['settings'],mixed:['mixed'],browser:['browser'],core:['service'],edges:['interface','ssl','network','priority']};
+const waves={names:['names'],empty:['empty'],extended:['extended'],settings:['settings'],mixed:['mixed'],browser:['browser'],core:['service'],edges:['interface','ssl','network','priority']};
 export function qaScope(platform,wave){
  return platforms.includes(platform)&&Object.hasOwn(waves,wave)?
   hash(JSON.stringify([platform,wave,waves[wave].map(g=>fixtureGroups[g])])):null;
@@ -35,6 +35,16 @@ function launch({node,folder,storage,platform,child,wave},phase){
  if(!win)privatePaths(dir,[],true);
  return spawn(node,[win?'../'+file:child,win?dir[5].toUpperCase()+':'+dir.slice(6):dir],{...opts,cwd:folder});
 }
+// Optional diagnostics for the isolated, synthetic TMM service only.
+// Emit numeric counters, never arbitrary device output. They cannot replace
+// an observed HTTP response or authorize any operation.
+function statistics(guest){
+ const r=spawnSync('/usr/bin/ssh',[...guest,'tmsh -q show ltm virtual /Common/qa_vip raw field-fmt'],
+  {encoding:'utf8',timeout:10000,maxBuffer:65536,stdio:['ignore','pipe','ignore']});
+ const rows=(r.stdout||'').split('\n').map(s=>s.trim()).filter(line=>
+  /^(?:ltm virtual (?:\/Common\/)?qa_vip \{|(?:clientside\.(?:tot|cur)-conns|tot-requests|reset-stats-time) +[0-9]{1,20})$/.test(line));
+ console.error('Qualification step counters',r.status,rows.slice(0,5).join(' '));
+}
 export async function exercise106(spec,guest,client,confirm,ref,stage,management){
  const {platform,wave}=spec;
  check(qaScope(platform,wave));
@@ -48,7 +58,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
    records.push(result);
    return {change,rows:compileProposal(change),result,plan:{format:2,change}};
   });
-  if(group==='extended'||group==='settings'){
+  if(['extended','settings','names','empty'].includes(group)){
    for(const p of groupPlans)schedule.push({...p,action:'deploy'},{...p,action:'rollback'});
    continue;
   }
@@ -56,7 +66,21 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
   for(const p of groupPlans.reverse())schedule.push({...p,action:'rollback'});
  }
  await confirm();
- if(wave==='settings'||wave==='extended'){
+ if(wave==='names'||wave==='empty'){
+  // Keep cold controls separate. No header-dependent diagnostic may
+  // substitute for the ordinary service path, or vice versa.
+  statistics(guest);
+  for(const traced of [false,true]){
+   await delay(25000);
+   await confirm();
+   const observed=wizardHttp(client,stage,traced);
+   stage((traced?'traced-':'plain-')+observed);
+   if(observed!=='A'.repeat(16))throw Error('SERVICE');
+  }
+  await delay(5000);
+  await confirm();
+  statistics(guest);
+ }else if(wave==='settings'||wave==='extended'){
   // Count both complete no-change samples. Never retry, suppress or
   // reinterpret a timeout as success. No operator is started on failure.
   for(const seconds of [0,25]){
@@ -104,10 +128,10 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
     if(!plan.undo)plan.undo=undo;
     check(undo===plan.undo);
    }
-   if(mode==='deploy'&&i===4&&current.result.group==='settings'&&line){
+   if(mode==='deploy'&&i===4&&['settings','empty','names'].includes(current.result.group)&&line){
     // Report the structure of the synthetic readback without any device
     // values, profile contents, addresses or deployment credentials.
-    const tokens=new Set(['servers','remote-servers','qa_studio','host','remote-port','local-ip','none','514','{','}','display-name','qa']);
+    const tokens=new Set(['servers','remote-servers','qa_studio','host','remote-port','local-ip','none','514','{','}','display-name','qa','status','false','true','name-servers','default-route-domain','type','sync-only','description']);
     const [row]=current.rows;
     const listing=decodeInventory(line);
     const key=row.key.replace(' /Common/',' Common/');

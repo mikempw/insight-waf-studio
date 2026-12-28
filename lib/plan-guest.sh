@@ -50,15 +50,18 @@ other(){
   field=""
   if (skip && key=="sys ntp") field="servers"
   if (skip && key=="sys syslog") field="remote-servers"
+  if (skip && key=="sys dns") field="name-servers"
+  if (skip && key=="sys url-db download-schedule /Common/urldb") field="status"
   if (field!="") {
    skip=0
    # TMOS prints an empty singleton on one line and a populated one
    # across several. Normalize just the exact empty representation.
-   if ($0==key " { }") {print key " {";print "}";next}
+   if ($0~/ \{ \}$/) {sub(/ \}$/, "", $0);print;print "}";next}
   }
  }
  field!="" && $0 ~ ("^    " field " ") {
-  if ($0 ~ /\{$/) inside=1
+  if (field=="status") {if ($0 !~ /^    status (true|false)$/) exit 1}
+  else if ($0 ~ /\{$/) inside=1
   else if ($0 !~ / (none|\{ [^{}]* \})$/) exit 1
   next
  }

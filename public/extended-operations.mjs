@@ -19,6 +19,14 @@ export const extendedSamples=Object.freeze(samples.map(([module,task,value])=>{
  const op=extendedOperation(module,task);
  return op.compile({...op,value:value??op.value});
 }));
+// Separate cohort. These samples carry no authority to deploy.
+export const additionalSamples=Object.freeze([
+ ['sys','DNS resolvers','198.18.78.4'],['urldb','Database settings'],
+ ['cm','Traffic group'],['cm','Device group'],['auth','Partition']
+].map(([module,task,value])=>{
+ const op=extendedOperation(module,task);
+ return op.compile({...op,value:value??op.value});
+}));
 // A preview cannot authorize a deployment. The controller independently
 // checks all six appliance observations and recomputes the inverse.
 export const extendedQualified=(module,task)=>samples.some(([m,t])=>module===m&&task===t);

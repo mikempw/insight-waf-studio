@@ -111,23 +111,47 @@ def isolate(stack,port,bridge,side):
         run('ip','-n',ns,'addr','add',addr+'/29','dev','eth0')
 
 backend="""
-import http.server,threading,time,sys
+import http.server,threading,time,os,queue
+# The client and the origin use separate SSH channels. The controller may
+# block while collecting the 16 samples. Never block an origin handler on
+# its stderr channel. Only optional numeric trace events may be dropped.
+traces=queue.Queue(maxsize=128)
+def drain():
+    while True:
+        sample,elapsed,phase=traces.get()
+        try:
+            # Single short write with no shared Python stream buffer.
+            os.write(2,('ST94ORIGIN %d %d %s\\n'%(sample,elapsed,phase)).encode('ascii'))
+        except OSError:
+            pass
+        finally:
+            traces.task_done()
+
+def trace(sample,start,phase):
+    elapsed=int(time.monotonic()*1000000)-start
+    if 0<=elapsed<1000000000:
+        try:
+            traces.put_nowait((sample,elapsed,phase))
+        except queue.Full:
+            pass
+
 class Origin(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         sample=self.headers.get('X-Studio-Sample','')
         start=self.headers.get('X-Studio-Start','')
-        trace=sample.isdecimal() and start.isdecimal() and len(sample)<=2 and len(start)<=18
-        if trace:
-            elapsed=int(time.monotonic()*1000000)-int(start)
-            print('ST94ORIGIN',int(sample),elapsed,'received',file=sys.stderr,flush=True)
+        timed=(len(sample)<=2 and sample.isascii() and sample.isdecimal() and 1<=int(sample)<=16
+               and len(start)<=18 and start.isascii() and start.isdecimal())
+        if timed:
+            trace(int(sample),int(start),'received')
         self.send_response(200)
         self.send_header('Content-Length','1')
         self.end_headers()
         self.wfile.write(self.server.label)
-        if trace:
-            print('ST94ORIGIN',int(sample),int(time.monotonic()*1000000)-int(start),'sent',file=sys.stderr,flush=True)
+        if timed:
+            trace(int(sample),int(start),'sent')
     def log_message(self,*args):
         pass
+threading.Thread(target=drain,daemon=True).start()
 servers=[]
 for addr,label in [('198.18.78.4',b'A'),('198.18.78.5',b'B')]:
     s=http.server.ThreadingHTTPServer((addr,8443),Origin)

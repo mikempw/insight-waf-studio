@@ -204,6 +204,7 @@ const router=create({
 function detached(task,kind,objectLabel,valueLabel,edit,value){
  return create({module:'cm',task,kind,object:'/Common/qa_group',objectLabel,valueLabel,edit,value,
   validate:row=>check(row.value===value&&
+   !(kind==='cm device-group'&&/^\/Common\/(?:gtm|datasync-device-.*-dg)$/i.test(row.object))&&
    !/^\/Common\/(?:traffic-group-(?:local-only|1)|device_trust_group|datasync-global-dg)$/i.test(row.object),
    'Choose a new detached group name and keep the fixed settings.'),
   inspect:()=>{},
