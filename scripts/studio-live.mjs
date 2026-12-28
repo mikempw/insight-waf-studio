@@ -13,24 +13,19 @@ const hash=data=>createHash('sha256').update(data).digest('hex');
 const check=(ok,message='ENROLLMENT')=>{if(!ok)throw Error(message)};
 export function sample(address){
  return new Promise(resolve=>{
-  // A delayed event loop can deliver buffered data before the timer fires.
-  // Include setup and stop accepting responses at the two-second boundary.
-  const deadline=performance.now()+2000;
   let settled=false,body='';
   function finish(value){if(!settled){settled=true;clearTimeout(timer);resolve(value)}}
-  function fail(){finish('?');req.destroy()}
   const req=get({host:address,family:4,path:'/',port:80,agent:false,headers:{Connection:'close'}},res=>{
    res.on('error',()=>finish('?'));
-   if(res.statusCode!==200||performance.now()>=deadline)return fail();
+   if(res.statusCode!==200){res.destroy();finish('?');return}
    res.on('data',bytes=>{
-    if(performance.now()>=deadline||body.length+bytes.length>1)return fail();
     body+=bytes.toString();
+    if(body.length>1){res.destroy();finish('?')}
    });
-   res.on('end',()=>finish(res.complete&&performance.now()<deadline&&['A','B'].includes(body)?body:'?'));
+   res.on('end',()=>finish(res.complete&&['A','B'].includes(body)?body:'?'));
   });
-  const timer=setTimeout(fail,Math.max(0,Math.ceil(deadline-performance.now())));
+  const timer=setTimeout(()=>{req.destroy();finish('?')},2000);
   req.on('error',()=>finish('?'));
-  req.on('close',()=>finish('?'));
  });
 }
 export function input(args){

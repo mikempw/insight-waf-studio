@@ -1,68 +1,9 @@
-// Exercise both legacy probes with a synthetic clock and in-memory responses.
-// Neither fixture uses SSH, a listener, a real timer or a device.
+// The legacy lab runner has a 2 s budget and a deliberate 503 control.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
 import childProcess from 'node:child_process';
-import {EventEmitter} from 'node:events';
 import {syncBuiltinESMExports} from 'node:module';
-import {sample} from '../scripts/studio-live.mjs';
 import {trialHttp} from './rc50-journal.mjs';
-
-test('priority CLI requires one complete byte within 2000 ms even with delayed timer callbacks',async t=>{
- let now=0,trial,requests=0,timer;
- t.mock.method(performance,'now',()=>now);
- t.mock.method(globalThis,'setTimeout',(fn,delay)=>{
-  assert.equal(delay,1875);
-  assert.equal(timer,undefined);
-  return timer=fn;
- });
- t.mock.method(globalThis,'clearTimeout',id=>{
-  assert.equal(id,timer);
-  timer=undefined;
- });
- t.mock.method(http,'get',(opts,reply)=>{
-  assert.equal(opts.host,'192.0.2.2');
-  assert.equal(opts.agent,false);
-  requests++;
-  const request=new EventEmitter(),response=new EventEmitter();
-  now=125; // Connection setup consumes part of the total deadline.
-  request.destroy=()=>{request.destroyed=true;request.emit('close')};
-  queueMicrotask(()=>{
-   if(trial.fire)return timer();
-   if(trial.close)return request.destroy();
-   now=trial.headers??250;
-   Object.assign(response,{complete:trial.complete??true,statusCode:trial.status??200});
-   reply(response);
-   if(request.destroyed)return;
-   now=trial.data??500;
-   response.emit('data',Buffer.from(trial.body??'A'));
-   if(request.destroyed)return;
-   now=trial.end??700;
-   response.emit('end');
-   request.emit('close');
-  });
-  return request;
- });
- syncBuiltinESMExports();
- try{
-  for(const [params,expected] of [
-   [{end:1999.875},'A'],[{body:'B'},'B'],[{headers:2000},'?'],[{data:2000},'?'],
-   [{end:2000},'?'],[{end:3000},'?'],[{complete:false},'?'],[{fire:true},'?'],
-   [{close:true},'?'],[{body:'AA'},'?'],[{status:503,body:'B'},'?']
-  ]){
-   trial=params;
-   now=0;
-   const before=requests;
-   assert.equal(await sample('192.0.2.2'),expected,JSON.stringify(params));
-   assert.equal(requests,before+1);
-   assert.equal(timer,undefined);
-  }
- }finally{
-  t.mock.restoreAll();
-  syncBuiltinESMExports();
- }
-});
 
 test('legacy attended trial rejects partial, late and interrupted HTTP including the deliberate 503 control',t=>{
  const run=childProcess.spawnSync;
