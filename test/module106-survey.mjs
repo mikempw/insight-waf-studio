@@ -165,22 +165,30 @@ async function run(guest,confirm,ref,script,fixtures){
  const child=openGuest(guest,script),closed=once(child,'close');
  const out=createInterface({input:child.stdout})[Symbol.asyncIterator]();
  const next=async()=> (await out.next()).value;
+ let phase='initial';
  const checks=[];
  const verdict=s=>typeof s==='string'&&/^(?:CLEAN|STAGE|INCONCLUSIVE|REJECTED 01[0-9a-fA-F]{6}:3)$/.test(s);
  try{
   const first=await next();
   check(first?.startsWith(expected)&&/^[a-f0-9]{64} [a-f0-9]{64}$/.test(first.slice(expected.length)));
   for(const [id] of fixtures){
+   phase=id;
    check(await confirm()!==false);
    child.stdin.write('CHECK '+id+'\n');
    const [name,forward,combined,...extra]=(await next()||'').split('|');
    check(name===id&&!extra.length&&verdict(forward)&&(forward==='CLEAN'?verdict(combined):combined==='SKIPPED'));
    checks.push({id,forward,combined});
   }
+  phase='close';
   child.stdin.end();
   check(await next()==='UNCHANGED'&&(await out.next()).done&&(await closed)[0]===0);
   return {result:'OBSERVED',status:'DISCARDED',version:'17.5.1.6',build:'0.0.25',modules:ref.modules,
    validationOnly:true,productionApproved:false,cleanup:true,checks};
+ }catch(error){
+  if(!child.stdin.writableEnded)child.stdin.end();
+  const [status]=await closed;
+  console.error('Survey incomplete',phase,Number.isInteger(status)?status:'interrupted',checks.length);
+  throw error;
  }finally{
   if(!child.stdin.writableEnded)child.stdin.end();
   await closed;
