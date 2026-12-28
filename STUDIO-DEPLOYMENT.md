@@ -5,7 +5,7 @@ Choose one controller for each target and keep its journal with it. Windows x64,
 ## Start Studio
 
 - **Windows** — Extract the entire Windows ZIP to a trusted local directory and open **Launch Studio.cmd**. The ZIP includes Node and the native verifier. Windows OpenSSH Client, Windows PowerShell and a private NTFS profile are required. Leave the console open while working. Use a standard account with an ASCII profile path.
-- **Linux** — Extract the Linux operator archive. As a non-root user with Node 24, OpenSSH and a private home directory, run `node studio.mjs` in `Studio-Operator-1.0`. Both dependency trees are bundled.
+- **Linux** — Extract the Linux operator archive. As a non-root user with Node 24, OpenSSH and a private home directory, run `node studio.mjs` in `Studio-Operator-1.06`. Both dependency trees are bundled.
 - **Docker on Linux** — From the clean extracted Linux operator directory, build and run the following commands with an existing SSH agent accessible to UID 1000. Use a dedicated persistent volume and keep its contents private. The controller binds only to loopback in the host network namespace. Ordinary port publishing cannot reach a container's loopback.
 
 ```sh
@@ -19,7 +19,7 @@ Open [Studio on this computer](http://127.0.0.1:8090/). Sign in with the local t
 
 ## Temporal delivery in Studio
 
-Every connected 1.0 package includes the Temporal worker, SDK 1.28.0, Temporal Server 1.33.0, matching schema tool and PostgreSQL 17.12. No second installer or cloud account is required. After signing in, open **Deployment status**, then **Check deployment status**. Look for **Temporal delivery** and **Worker ready**. Refresh after startup. The worker runs a real, device-free workflow on startup. Status also checks the service connection. This does not establish BIG-IP reachability.
+Every connected 1.06 package includes the Temporal worker, SDK 1.28.0, Temporal Server 1.33.0, matching schema tool and PostgreSQL 17.12. No second installer or cloud account is required. After signing in, open **Deployment status**, then **Check deployment status**. Look for **Temporal delivery** and **Worker ready**. Refresh after startup. The worker runs a real, device-free workflow on startup. Status also checks the service connection. This does not establish BIG-IP reachability.
 
 - **Windows** runs the packaged Windows service process under the signed-in account. Linux and Docker are unnecessary.
 - **Linux** runs its own Linux process and persistent store. Keep the controller running after closing the browser.
@@ -119,7 +119,7 @@ Copy-Item "$f\build\release\examples\studio-review.exe" offline/bin/windows-x86_
 
 The [portable transport exercise](evidence/portable-controller.json) repeated the discarded TLS review and committed three-object rollback on both sandbox VEs from Linux. Native Windows tests covered Rust and WASM, the OpenSSH configuration, permissions and browser setup. A network-isolated Docker test exercised authenticated enrollment, journal access and invalid request refusal. Neither packaged environment has separately repeated the live appliance exercise.
 
-## What the 1.0 controller checks
+## What the 1.06 controller checks
 
 The [paired wizard record](evidence/wizard-controller.json) binds the adapter to both live test profiles. See [qualification notes](MCP-QUALIFICATION.md) for the exercised inputs, actual service probes and earlier recovery incidents. The operator checks the evidence digest and the installed verifier before it accepts a review. It still requires a new review on the enrolled target.
 

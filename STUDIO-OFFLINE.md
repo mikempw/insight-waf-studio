@@ -1,10 +1,10 @@
-# Insight BIG-IP Studio Offline · 1.0
+# Insight BIG-IP Studio Offline · 1.06
 
 This build is for local configuration preparation and review on a trusted workstation. It has no HTTP API, device connector service, Git service, credential store or deployment endpoint. It serves only the bundled editor and verification assets over IPv4 loopback. It does not contact a BIG-IP, including during a dry run.
 
 ## Start the offline editor
 
-Run `node Studio-Offline-1.0.mjs 8081` and open http://127.0.0.1:8081. Windows and WSL with Node 24.18.0 reproduced SHA-256 `f2860d9aefc6ef32c4cfdc64de01535b78ea55c500064ff691020db09da7c91b`. The generic build command below reproduces this file.
+Run `node Studio-Offline-1.06.mjs 8081` and open http://127.0.0.1:8081. Windows and WSL with Node 24.18.0 reproduced SHA-256 `f3c93d95bd34ffe41b73f661a0b19e38a5390afb84dcbf057eb755825550aedc`. The generic build command below reproduces this file.
 
 Select **Offline validation** to see the paired MCPD results and the separate warning corrections. These are recorded observations. The standalone editor has no connection to the controller or to the appliances.
 
@@ -203,7 +203,7 @@ For a recorded SNAT or persistence refusal, open **Compare a lab alternative** a
 Use Node.js 24. The standalone file needs no npm installation, registry access, Docker, WSL, administrative privileges or appliance credentials. Check its SHA-256 against the digest from a trusted build. Start it from a terminal.
 
 ~~~sh
-node Studio-Offline-1.0.mjs 8081
+node Studio-Offline-1.06.mjs 8081
 ~~~
 
 Open [Studio Offline](http://127.0.0.1:8081/). Leave the terminal open. Stop it with Ctrl+C. To use another port, pass the number as the last argument. Keep the same browser profile, host and port for browser-saved drafts. The connected Studio installation is separate. Its sessions and data do not migrate automatically.
@@ -229,11 +229,11 @@ The [native evidence](RC88-NATIVE.md) compares 3,162 forward observations agains
 Run at the repository root with Node 24.18.0. Use a new output path. Store the artifact outside the repository. The builder checks an explicit asset list and normalizes line endings. The startup digest checks asset integrity. It does not authenticate the publisher.
 
 ~~~sh
-node scripts/rc88-offline-build.mjs ../Studio-Offline-1.0.mjs
+node scripts/rc88-offline-build.mjs ../Studio-Offline-1.06.mjs
 node --test test/rc88-offline-distribution.test.mjs test/rc88-unseen-offline.test.mjs
 ~~~
 
-Compare the builder's SHA-256 with the [Studio 1.0 digest](#start-the-offline-editor). From the repository root, run `node ../Studio-Offline-1.0.mjs 8081` and open another terminal for the checks.
+Compare the builder's SHA-256 with the [Studio 1.06 digest](#start-the-offline-editor). From the repository root, run `node ../Studio-Offline-1.06.mjs 8081` and open another terminal for the checks.
 
 With the package running on port 8081, Python Playwright installed and BROWSER pointing to Chrome, run the three browser suites below. In PowerShell set `$env:STUDIO_OFFLINE_TEST='1'` instead of the export command.
 

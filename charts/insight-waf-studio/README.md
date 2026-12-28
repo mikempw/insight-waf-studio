@@ -1,4 +1,4 @@
-# Install RC.60 with Helm
+# Install Studio 1.06 with Helm
 
 This chart installs one Studio writer and optionally one Replay controller. Use Kubernetes 1.29+ or compatible K3s, Helm 3, private image storage, a CNI enforcing NetworkPolicy, DNS and persistent storage with SQLite-compatible filesystem locking and directory sync. The default is ReadWriteOncePod on compatible CSI storage. For a lab using a single-node local provisioner select ReadWriteOnce after verifying placement and backups. Keep one replica and the Recreate strategy.
 
@@ -12,8 +12,8 @@ From the repository root build the image for your Linux nodes. Replace the examp
 
 ```sh
 export IMAGE=registry.example.test/insight-waf-studio
-docker build -t "$IMAGE:1.0.0-rc.82" .
-docker push "$IMAGE:1.0.0-rc.82"
+docker build -t "$IMAGE:1.0.6" .
+docker push "$IMAGE:1.0.6"
 kubectl create namespace insight
 umask 077
 mkdir -p private/rc12

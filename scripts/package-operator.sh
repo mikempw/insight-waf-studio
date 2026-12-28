@@ -26,5 +26,5 @@ set -o noclobber
 epoch=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct)}
 [[ "$epoch" =~ ^[0-9]+$ ]] || { echo 'Provide the source commit timestamp as SOURCE_DATE_EPOCH.' >&2;exit 2; }
 tar --format=gnu --sort=name --mtime="@$epoch" --owner=0 --group=0 --numeric-owner --mode='u+rwX,go+rX,go-w' \
- --transform='flags=r;s,^,Studio-Operator-1.0/,' -cf - "${files[@]}" -C "$stage" node_modules delivery/node_modules | gzip -n >"$1"
+ --transform='flags=r;s,^,Studio-Operator-1.06/,' -cf - "${files[@]}" -C "$stage" node_modules delivery/node_modules | gzip -n >"$1"
 sha256sum "$1"
