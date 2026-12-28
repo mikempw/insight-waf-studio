@@ -115,3 +115,20 @@ test('stale approval stops before dispatch, both verified changes roll back unde
   traffic(r,'AAAAAAAAA');
  }
 });
+
+test('paired mixed live transactions restore state and preserve sentinel traffic',async()=>{
+ const rows=evidence('mixed',4,'5729cdbaa8af502fc040241e28dc58c326c025a36539e6dd5c491c84a066f1a2');
+ paired(rows);
+ const proposal=(await import('./qa106-fixtures.mjs')).mixedBatch;
+ for(const {wave,batches} of rows){
+  assert.equal(wave,'mixed');
+  assert.equal(batches.length,1);
+  const [r]=batches;
+  assert.equal(r.group,wave);
+  assert.equal(r.index,0);
+  assert.equal(r.digest,createHash('sha256').update(proposal).digest('hex'));
+  assert.deepEqual(r.history,['REVIEWED','DISPATCHING','RETAINED','RESTORING','RESTORED']);
+  assert.equal(r.replayRejected,true);
+  traffic(r,'AAAA');
+ }
+});
