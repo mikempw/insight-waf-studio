@@ -30,7 +30,7 @@ export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
   'attended-waf-recovery.mjs','attended-waf-copy.mjs','attended-waf-explicit.mjs','attended-waf-export.sh','attended-waf.mjs','attended-waf.sh','rc46-lab.sh','rc34-asm.mjs','rc30-asm-services.mjs',
   'attended-matrix.mjs','ve-corpus.mjs','../offline/src/probe.sh','attended-wizard.mjs','attended-service-recovery.mjs','attended-self.mjs','attended-http.mjs','attended-idle.mjs','interface-recovery.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
-  'cut106.mjs','cut106-child.mjs','cut106-container.mjs','qa106-fixtures.mjs',
+  'fixture106-recovery.mjs','cut106.mjs','cut106-child.mjs','cut106-container.mjs','qa106-fixtures.mjs',
   'negative106.mjs','negative106-child.mjs','negative106-container.mjs','rc91-transient-trial.mjs',
   'drift106.mjs','drift106-child.mjs','drift106-container.mjs','ui106-child.mjs','ui106-browser.mjs','ui-live106.py',
   'qa106.mjs','qa106-child.mjs','qa106-container.mjs','scope106.mjs',
@@ -165,7 +165,7 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   grant.platformTrial.side===side&&grant.scope==='workflow94');
  const wizard=wizardScope(step);
  if(wizard)check(grant.wizardFixture===wizard);
- check(scope==='workflow94'&&(qa||temporal||wizard||['clean','lost-ack','qualify','plans','cleanup-plans','cleanup-service','cleanup-interface','inventory','service-plan'].includes(step)));
+ check(scope==='workflow94'&&(qa||temporal||wizard||['clean','lost-ack','qualify','plans','cleanup-plans','cleanup-service','cleanup-fixture','cleanup-interface','inventory','service-plan'].includes(step)));
  const ref=grant.references[index],key=step+side;
  const requestId='trial-'+intent.slice(0,24)+'-'+key;
  const epoch=sha(requestId+ref.boot);
@@ -179,6 +179,15 @@ export async function exercise(scope,host,sockets,anchor,step,side){
    interfaceRecovery(guest,async()=>{check(current());await confirm()},ref,file),grant.cleanup.dirty);
   check(ok&&current());
   const result={result:'OBSERVED',cleanup:true,status:'CLEANUP_ONLY',productionApproved:false};
+  record(key+'-result',result);
+  return result;
+ }
+ if(step==='cleanup-fixture'){
+  check(grant.wizardFixture==='qa106-scheduled-drift'&&side==='1'&&grant.cleanup.side===side);
+  const {cleanupFixture}=await import('./fixture106-recovery.mjs');
+  const result=await isolated(links[index],index,ref,(guest,client,confirm)=>
+   cleanupFixture(guest,client,async()=>{check(current());await confirm()},grant,root),grant.cleanup.dirty);
+  check(current());
   record(key+'-result',result);
   return result;
  }
