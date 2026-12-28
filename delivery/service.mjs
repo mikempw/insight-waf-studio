@@ -21,28 +21,42 @@ function secureOptions(address,dir){
  return {address,tls:{serverRootCACertificate:readFileSync(join(dir,'ca.pem')),
   clientCertPair:{crt:readFileSync(join(dir,'client.pem')),key:readFileSync(join(dir,'client.key'))}}};
 }
-export async function startService({home,readStage,external,onFailure=()=>{}}){
+export async function startService({home,readStage,external,onFailure=()=>{},signal}){
  privatePaths(home);
  const lock=join(home,'owner.sqlite');
  if(!present(lock))writePrivate(lock,'');
  privatePaths(home,['owner.sqlite']);
  const lease=new DatabaseSync(lock);
- let db,guardian,connection,native,worker,running,failed=false,closing=false;
+ let db,guardian,exited,connection,native,worker,running,failed=false,closing=false,ready=false;
+ const disconnect=()=>{if(guardian?.connected)guardian.disconnect()};
+ const abortStartup=()=>{if(!ready)disconnect()};
  const fail=()=>{if(!closing&&!failed){failed=true;onFailure()}};
  async function close(){
   if(closing)return;
   closing=true;
-  if(worker?.getState()==='RUNNING')worker.shutdown();
-  await running?.catch(()=>{});
-  await native?.close().catch(()=>{});
-  await connection?.close().catch(()=>{});
-  if(guardian?.connected){
-   const exited=once(guardian,'exit');
-   guardian.disconnect();await exited;
+  // A startup probe has no authority to write. If the SDK cannot drain
+  // it, release this guardian before the launcher's shutdown deadline.
+  // A ready worker must instead finish its active transaction normally.
+  const timer=ready?null:setTimeout(disconnect,12000);
+  try{
+   if(worker?.getState()==='RUNNING')worker.shutdown();
+   const drain=async()=>{
+    await running?.catch(()=>{});
+    await native?.close();
+    await connection?.close();
+   };
+   if(ready)await drain();
+   else await bounded(drain(),20000);
+  }finally{
+   clearTimeout(timer);
+   disconnect();
+   const exit=await exited;
+   db?.close();lease.close();
+   if(exit&&exit[0]!==0)throw Error('DELIVERY_SHUTDOWN');
   }
-  db?.close();lease.close();
  }
  try{
+  signal?.throwIfAborted();
   lease.exec('BEGIN EXCLUSIVE');
   const binding=join(home,'local-store.json');
   if(!external&&present(binding)){
@@ -65,9 +79,12 @@ export async function startService({home,readStage,external,onFailure=()=>{}}){
   }else{
    const env=Object.fromEntries(['SystemRoot','WINDIR','TEMP','TMP','TMPDIR','HOME','USERPROFILE','PATH'].filter(k=>process.env[k]).map(k=>[k,process.env[k]]));
    guardian=fork(new URL('./sidecar.mjs',import.meta.url),[],{env,execArgv:[],cwd:home,silent:true,windowsHide:true});
+   exited=once(guardian,'exit');
+   exited.catch(fail);
    guardian.once('exit',fail);
+   signal?.addEventListener('abort',abortStartup,{once:true});
    const [reply]=await bounded(Promise.race([once(guardian,'message'),
-    once(guardian,'exit').then(()=>{throw Error('TEMPORAL_START')})]),120000);
+    exited.then(()=>{throw Error('TEMPORAL_START')})]),120000);
    if(failed||!Number.isInteger(reply.port)||reply.port<1024||reply.port>65535)
     throw Error(reply.error==='DATABASE'?'TEMPORAL_DATABASE':'TEMPORAL_START');
    const identity=readFileSync(join(home,'postgres','identity'),'utf8');
@@ -113,7 +130,17 @@ export async function startService({home,readStage,external,onFailure=()=>{}}){
     const handle=await connection.withDeadline(Date.now()+15000,()=>client.workflow.start('studioDeliveryV1',{
      workflowId:request.id,taskQueue:jobs.queue,workflowIdReusePolicy:'REJECT_DUPLICATE'}));
     const deadline=Date.now()+(action==='check'?50000:660000);
-    const outcome=await connection.withDeadline(deadline,()=>handle.result());
+    let outcome;
+    try{outcome=await connection.withDeadline(deadline,()=>handle.result())}
+    catch(error){
+     if(action==='check'&&!external&&!ready&&!failed&&!signal?.aborted&&
+        !interrupted.length&&!request.result&&Date.now()>=deadline-250){
+      const failure=Error('DELIVERY_COLD_START');
+      failure.binding=readFileSync(binding,'utf8');
+      throw failure;
+     }
+     throw error;
+    }
     if(request.error)throw request.error;
     if(!request.result||request.result.status!==outcome)throw Error('DELIVERY_UNCONFIRMED');
     return request.result;
@@ -126,7 +153,7 @@ export async function startService({home,readStage,external,onFailure=()=>{}}){
   for(let attempt=1;;attempt++){
    try{await submit('check',null,async()=>({status:'CHECKED'}));break}
    catch(error){
-    if(failed||closing||attempt>=4||Date.now()>=readyBy)throw error;
+    if(error.message==='DELIVERY_COLD_START'||failed||closing||signal?.aborted||attempt>=4||Date.now()>=readyBy)throw error;
     await delay(1000*attempt);
    }
   }
@@ -145,6 +172,9 @@ export async function startService({home,readStage,external,onFailure=()=>{}}){
    await confirmRecovery(id);
    db.prepare('DELETE FROM unresolved_activity WHERE id=?').run(id);
   }
+  signal?.throwIfAborted();
+  ready=true;
   return {submit,close,healthy,latest:jobs.latest,confirmRecovery};
  }catch(error){await close();throw error}
+ finally{signal?.removeEventListener('abort',abortStartup)}
 }

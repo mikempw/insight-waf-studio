@@ -1,0 +1,257 @@
+"""Real browser and controller with a disposable home. No VE access or live writes."""
+import argparse
+from http.client import HTTPConnection
+import os
+from pathlib import Path
+from queue import Queue
+import re
+import secrets
+import subprocess
+import threading
+import time
+from playwright.sync_api import sync_playwright, expect
+
+launcher = Path(__file__).with_name("qa-ui106-launch.mjs").resolve()
+
+
+def controller(args):
+    port = str(args.port)
+    package = args.package
+    wsl = os.name == "nt" and args.runtime != "windows"
+    if args.runtime == "windows":
+        if os.name != "nt":
+            raise ValueError("Run the Windows package with Windows Python")
+        base = Path(package).resolve()
+        command = [str(base / "node.exe"), str(launcher), port]
+        read_token = lambda path: Path(path).read_text()
+    else:
+        script = str(launcher)
+        if wsl:
+            script = subprocess.check_output(["wsl", "-e", "wslpath", "-u", script], text=True).strip()
+        prefix = ["wsl", "-e"] if wsl else []
+        base = None
+        if args.runtime == "linux":
+            if not package.startswith("/"):
+                raise ValueError("Supply the absolute Linux package path")
+            if wsl:
+                prefix = ["wsl", "--cd", package, "-e"]
+            else:
+                base = package
+            command = [*prefix, args.node, script, port]
+            read_token = lambda path: subprocess.check_output([*prefix, "cat", "--", path], text=True)
+        else:
+            if not re.fullmatch(r"insight-(?:studio-)?controller:[a-zA-Z0-9_.-]+", package):
+                raise ValueError("Supply a local Studio controller image tag")
+            if wsl and args.wsl_docker_root:
+                prefix = ["wsl", "-u", "root", "-e"]
+            docker = [*prefix, "docker"]
+            name = "studio-ui106-" + secrets.token_hex(6)
+            command = [*docker, "run", "--rm", "--pull", "never", "--name", name, "--init", "-i",
+                       "--network", "host", "--user", "1000:1000", "--cap-drop", "ALL",
+                       "--security-opt", "no-new-privileges", "--tmpfs", "/tmp:rw,nosuid,nodev,mode=1777,size=512m",
+                       "-v", script + ":/qa/launch.mjs:ro", package, "node", "/qa/launch.mjs", port]
+            read_token = lambda path: subprocess.check_output([*docker, "exec", name, "cat", "--", path], text=True)
+    proc = subprocess.Popen(command, cwd=base, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                            text=True, encoding="utf-8", errors="replace")
+    output = Queue()
+
+    def drain():
+        for line in proc.stdout:
+            output.put(line.rstrip())
+        output.put("EOF")
+
+    threading.Thread(target=drain, daemon=True).start()
+    return proc, output, read_token
+
+
+def sign_in(page, token):
+    expect(page).to_have_title("Insight · BIG-IP Studio 1.06")
+    page.click("#access")
+    expect(page.locator("#token")).to_be_visible()
+    try:
+        page.locator("#token").fill(token)
+    except Exception:
+        raise RuntimeError("Could not enter disposable token") from None
+    page.click("#connect")
+    expect(page.locator("#login")).to_be_hidden()
+    expect(page.locator("#access")).to_have_text("Sign out")
+    expect(page.locator("#token")).to_have_value("")
+
+
+def walkthrough(args, token):
+    url = "http://127.0.0.1:" + str(args.port) + "/"
+    failures = []
+    requests = []
+    fault = None
+
+    def allow(route):
+        nonlocal fault
+        req = route.request
+        if req.url.startswith(url):
+            path = req.url[len(url):]
+            if req.method == "GET" and not path.startswith("api/"):
+                route.continue_()
+                return
+            if req.method == "POST" and path in ("api/session", "api/state", "api/logout", "api/deployment/status"):
+                requests.append(path)
+                if path == "api/deployment/status" and fault:
+                    injected, fault = fault, None
+                    if injected == "disconnect":
+                        route.abort("connectionreset")
+                    else:
+                        route.fulfill(status=503, json={"error": "Check failed (TEMPORAL_UNAVAILABLE)"})
+                    return
+                route.continue_()
+                return
+        failures.append("unexpected request")
+        route.abort()
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv("BROWSER"), args=["--no-proxy-server"])
+        page = browser.new_page(viewport={"width": 1440, "height": 1050}, service_workers="block")
+        page.set_default_timeout(10000)
+        page.on("pageerror", lambda _: failures.append("script error"))
+        page.route("**/*", allow)
+        page.goto(url)
+        sign_in(page, token)
+        print("PASS disposable administrator sign-in", flush=True)
+        flow = page.locator("#changeFlow")
+        app = page.locator("#applicationDialog")
+
+        def click(dialog, label):
+            dialog.get_by_role("button", name=label, exact=True).click()
+
+        def shot(name):
+            if args.screenshots:
+                target = Path(args.screenshots) / (args.runtime + "-" + name + ".png")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                page.screenshot(path=target, animations="disabled", caret="hide")
+
+        page.click("#configure")
+        click(flow, "Try a sample change")
+        expect(flow).to_contain_text("Practice only")
+        click(flow, "Review change")
+        expect(flow).to_contain_text("sample-bigip.conf")
+        expect(flow).to_contain_text("modify ltm node /Common/example-node connection-limit 50")
+        click(flow, "Verify offline")
+        expect(flow).to_contain_text("connection-limit 20")
+        shot("node")
+        click(flow, "Approval")
+        expect(flow.get_by_role("button", name="Export for signed review")).to_have_count(0)
+        click(flow, "Approve simulation")
+        expect(flow.get_by_role("button", name="Execute changes")).to_be_disabled()
+        click(flow, "Finish")
+        print("PASS node verification, exact inverse, simulation approval and disabled execution", flush=True)
+
+        page.click("#startApp")
+        app.get_by_label("Application name", exact=True).fill("store")
+        click(app, "Continue to connectivity")
+        app.get_by_label("Virtual server IPv4", exact=True).fill("192.0.2.10")
+        app.get_by_label("Backend 1 IPv4", exact=True).fill("192.0.2.21")
+        for label in ("security", "delivery", "verify"):
+            click(app, "Continue to " + label)
+        click(app, "Verify offline")
+        expect(app).to_contain_text("SINGLE_BACKEND")
+        expect(app.get_by_role("button", name="Review simulation")).to_have_count(0)
+        click(app, "Fix redundancy")
+        expect(app.get_by_label("Backend 1 IPv4", exact=True)).to_have_value("192.0.2.21")
+        app.get_by_label("Backend 2 IPv4", exact=True).fill("192.0.2.22")
+        for label in ("security", "delivery", "verify"):
+            click(app, "Continue to " + label)
+        click(app, "Verify offline")
+        expect(app).to_contain_text("Offline review passed")
+        expect(app).to_contain_text("Restored in model")
+        click(app, "Review simulation")
+        expect(app).to_contain_text("Verified rollback")
+        expect(app).to_contain_text("delete ltm node /Common/store-node")
+        shot("rollback")
+        click(app, "Approve simulation")
+        expect(app).to_contain_text("Simulation complete")
+        click(app, "Finish")
+        print("PASS application remediation and modeled rollback", flush=True)
+
+        click(page, "Deployment status")
+        click(app, "Check deployment status")
+        deadline = time.monotonic() + 160
+        while True:
+            expect(app).to_contain_text("Set up live deployment")
+            if "Bundled local service · Worker ready" in app.inner_text():
+                break
+            if "Starting worker" not in app.inner_text() or time.monotonic() >= deadline:
+                raise RuntimeError("Bundled worker did not become ready")
+            page.wait_for_timeout(1400)
+            click(app, "Refresh delivery status")
+        shot("worker")
+        for reason, guidance in [("disconnect", "Check controller enrollment"), ("unavailable", "Check the Temporal worker")]:
+            fault = reason
+            click(app, "Refresh delivery status")
+            expect(app).to_contain_text("Deployment needs attention")
+            expect(app).to_contain_text(guidance)
+            assert fault is None
+            expect(app.get_by_role("button", name="Enroll this BIG-IP")).to_have_count(0)
+            click(app, "Check deployment status")
+            expect(app).to_contain_text("Worker ready")
+        click(app, "Back to Studio")
+        page.on("dialog", lambda d: d.accept())
+        page.click("#access")
+        expect(page.locator("#access")).to_have_text("Sign in")
+        assert requests[0:2] == ["api/session", "api/state"] and requests[-1] == "api/logout"
+        assert requests.count("api/deployment/status") >= 5
+        assert not failures, failures
+        print("PASS worker ready, simulated network reset and service errors, refresh, sign-out", flush=True)
+        browser.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("runtime", choices=("windows", "linux", "docker"))
+    parser.add_argument("package", help="Extracted package directory or local image tag")
+    parser.add_argument("--port", type=int, required=True)
+    parser.add_argument("--node", default="node", help="Node 24 path for Linux")
+    parser.add_argument("--wsl-docker-root", action="store_true", help="Use the WSL root Docker client, keeping the container unprivileged")
+    parser.add_argument("--screenshots", help="Optional synthetic screenshots directory")
+    args = parser.parse_args()
+    if not 18000 <= args.port <= 60000 or not __debug__:
+        parser.error("Use a dedicated port between 18000 and 60000 and enable Python assertions")
+    proc, lines, read_token = controller(args)
+    try:
+        line = lines.get(timeout=35)
+        prefix = "Sign in with the local Studio token from "
+        if not line.startswith(prefix):
+            raise RuntimeError("Controller did not start")
+        path = line[len(prefix):]
+        if not re.search(r"[/\\]studio-ui106-[a-zA-Z0-9]+[/\\]private[/\\]\.insight-studio-controller[/\\]operator\.token$", path):
+            raise RuntimeError("Controller did not select a disposable home")
+        if "http://localhost:" + str(args.port) + " " not in lines.get(timeout=25):
+            raise RuntimeError("Controller did not bind the test port")
+        token = read_token(path).strip()
+        if not re.fullmatch(r"[a-f0-9]{64}", token):
+            raise RuntimeError("Invalid disposable controller token")
+        # WSL can start forwarding loopback ports just after the Linux socket
+        # begins listening. Retry only this read-only readiness probe.
+        for attempt in range(40):
+            check = HTTPConnection("127.0.0.1", args.port, timeout=1)
+            try:
+                check.request("GET", "/readyz")
+                if check.getresponse().status == 200:
+                    break
+            except OSError:
+                pass
+            finally:
+                check.close()
+            time.sleep(.25)
+        else:
+            raise RuntimeError("Disposable controller loopback port unavailable")
+        walkthrough(args, token)
+    finally:
+        if proc.poll() is None:
+            proc.stdin.write("STOP\n")
+            proc.stdin.close()
+        outcome = proc.wait(timeout=60)
+        if outcome != 0:
+            raise RuntimeError("Controller failed to start or cleanly shut down, exit " + str(outcome))
+        print("PASS disposable controller shutdown and cleanup", flush=True)
+
+
+if __name__ == "__main__":
+    main()

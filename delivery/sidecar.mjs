@@ -18,9 +18,19 @@ function stop(error=false){
  stopping=true;
  finish();
 }
+// The parent can disappear before Node delivers 'disconnect'. An unhandled
+// IPC write error would terminate the guardian before either child is closed.
+function notify(message){
+ if(!process.connected)return stop(true);
+ try{process.send(message,error=>{if(error)stop(true)})}
+ catch{stop(true)}
+}
 process.once('disconnect',()=>stop());
-process.once('SIGTERM',()=>stop());
-process.once('SIGINT',()=>stop());
+// Keep the handlers installed during shutdown. A terminal or WSL session
+// can signal the whole process group again while PostgreSQL is stopping.
+process.on('SIGTERM',()=>stop());
+process.on('SIGINT',()=>stop());
+if(process.platform!=='win32')process.on('SIGHUP',()=>stop());
 try{
  if(!process.connected)stop();
  if(!stopping){
@@ -32,13 +42,13 @@ try{
   server.exited.then(()=>stop(true),()=>stop(true));
  }
  if(!stopping&&process.connected){
-  process.send({port:server.port});
+  notify({port:server.port});
   booting=false;
   await done;
  }
 }catch(error){
  // Never relay logs, connection strings, process arguments or certificate material.
- if(process.connected)process.send({error:pg?'SERVER':'DATABASE'});
+ notify({error:pg?'SERVER':'DATABASE'});
  stop(true);
 }finally{
  try{await server?.close()}catch{failed=true}
