@@ -120,7 +120,12 @@ unchanged(){
  guard_submission && levels && actual=$(sha256sum /config/bigip.conf /config/bigip_base.conf | digest) &&
   [[ "$actual" = "$saved" ]]
 }
-[[ $mode = PTY && $first = "17.5.1.6 0.0.25 nominal Standalone $running "* ]] && unchanged || exit 80
+[[ $mode = PTY ]] || exit 90
+[[ $first = "17.5.1.6 0.0.25 nominal Standalone $running "* ]] || exit 91
+guard_submission || exit 92
+levels || exit 93
+[[ $(sha256sum /config/bigip.conf /config/bigip_base.conf | digest) = "$saved" ]] || exit 94
+unchanged || exit 80
 discard(){
  local result
  result=$(interactive_check "$@") || [[ $result = STAGE ]] || exit 81
