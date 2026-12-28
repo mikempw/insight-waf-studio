@@ -22,17 +22,21 @@ const rows=Object.values(groups).flat().map(extendedRow);
 const direct=['REVIEWED','DISPATCHING','RETAINED','RESTORING','RESTORED'];
 const covered=['REVIEWED','DISPATCHING','RETAINED','COVERED','RETAINED','RESTORING','RESTORED'];
 function synthetic(){
+ const source='19f9b0a659880b8d41f6b035b190e9f7bc6f45b2';
+ const supervisors=[{source,trial:hash('synthetic first'),count:7},
+  {source:'b'.repeat(40),trial:hash('synthetic second'),count:11}];
  const trials=[];
- for(const slot of [2,1])for(const platform of ['linux','docker','win32'])for(const [wave,list] of Object.entries(groups)){
+ for(const slot of [1,2])for(const platform of ['linux','win32','docker'])for(const wave of ['firewall','global','reports']){
+  const list=groups[wave];
   const started=1000*trials.length+1;
   const batches=list.map((cmd,index)=>({group:wave,index,digest:hash(cmd),samples:Array(4).fill('A'.repeat(16)),
    history:[...(index<list.length-1&&wave!=='reports'?covered:direct)],replayRejected:true}));
-  trials.push({slot,disposableCopy:true,grant:hash('synthetic grant '+started),trial:hash('synthetic build'),
+  trials.push({slot,disposableCopy:true,grant:hash('synthetic grant '+started),trial:supervisors[trials.length<7?0:1].trial,
    started,finished:started+500,managementRestored:true,baselineMatched:true,
    result:{result:'OBSERVED',status:'OBSERVED',version:'17.5.1.6',build:'0.0.25',modules:'afm,asm,avr,gtm,ltm',
     platform,wave,batches,cleanup:true,productionApproved:false}});
  }
- return {version:'1.06',source:'a'.repeat(40),stage:8,trials};
+ return {version:'1.06',source,stage:8,supervisors,trials};
 }
 
 test('The eight typed shapes independently match the three ordered QA scopes on both slots',()=>{
@@ -57,11 +61,39 @@ test('The eight typed shapes independently match the three ordered QA scopes on 
   assert.equal(matches(record,input),false);
 });
 
-test('Stage 8 requires exactly one serialized, restored run per slot, platform and wave on a common build',()=>{
+test('The supervisor transition is fixed to the original seven slot 1 combinations and eleven later runs',()=>{
+ for(const mutate of [
+  t=>delete t.supervisors,t=>t.supervisors.pop(),t=>t.supervisors.push(t.supervisors[0]),
+  t=>t.supervisors.reverse(),t=>t.supervisors[0].extra=true,t=>t.supervisors[1].extra=true,
+  t=>t.supervisors[0].source='c'.repeat(40),t=>t.source=t.supervisors[0].source='c'.repeat(40),
+  t=>t.supervisors[1].source=t.source,t=>t.supervisors[1].source=null,
+  t=>t.supervisors[1].source='Z'.repeat(40),t=>t.supervisors[0].trial=1,
+  t=>t.supervisors[1].trial=t.supervisors[0].trial,t=>t.supervisors[1].trial='bad',
+  t=>t.supervisors[0].count='7',t=>t.supervisors[1].count=10,
+  t=>{t.supervisors[0].count=8;t.supervisors[1].count=10;t.trials[7].trial=t.supervisors[0].trial},
+  t=>t.trials[6].trial=t.supervisors[1].trial,t=>t.trials[7].trial=t.supervisors[0].trial,
+  t=>t.trials[0].grant=t.supervisors[1].trial,t=>t.trials[7].grant=t.trials[6].grant,
+  t=>t.trials[7].started=t.trials[6].finished
+ ]){
+  const record=synthetic();
+  mutate(record);
+  assert.equal(matches(record,[rows[0]]),false,String(mutate));
+ }
+ // Preserve all 18 distinct triples, specimen hashes, times and valid
+ // supervisor counts while swapping only the lab work across the boundary.
+ for(let i=0;i<7;i++)for(let j=7;j<18;j++){
+  const record=synthetic(),a=record.trials[i],b=record.trials[j];
+  [a.slot,b.slot]=[b.slot,a.slot];
+  [a.result,b.result]=[b.result,a.result];
+  assert.equal(matches(record,[rows[0]]),false);
+ }
+});
+
+test('Stage 8 requires exactly one serialized, restored run per slot, platform and wave',()=>{
  for(const mutate of [
   t=>t.version='1.0',t=>t.stage=7,t=>t.source='missing',t=>t.validationOnly=true,
   t=>t.trials.pop(),t=>t.trials.push(t.trials[0]),t=>t.trials.reverse(),
-  t=>t.trials[0].slot=1,t=>t.trials[9].slot='1',t=>t.trials[9].slot=3,t=>t.trials[0].disposableCopy=false,
+  t=>t.trials[0].slot=2,t=>t.trials[9].slot='1',t=>t.trials[9].slot=3,t=>t.trials[0].disposableCopy=false,
   t=>t.trials[0].result=t.trials[3].result,t=>t.trials[1].result=t.trials[0].result,
   t=>t.trials[9].grant=t.trials[0].grant,t=>t.trials[10].grant=t.trials[0].trial,
   t=>t.trials[13].trial=hash('another build'),t=>t.trials[0].grant='missing',

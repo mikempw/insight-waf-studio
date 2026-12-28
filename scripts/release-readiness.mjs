@@ -247,9 +247,9 @@ if(args.length===0){
  }:fixed;
  const {catalog,contract}=await import('../public/change-wizard.mjs');
  const {extendedRow}=await import('../lib/scoped-model106.mjs');
- const {extendedSamples,additionalSamples}=await import('../public/extended-operations.mjs');
+ const {extendedSamples,additionalSamples,moduleSamples}=await import('../public/extended-operations.mjs');
  const {requireExtendedQualification}=await import('../lib/extended-qualification.mjs');
- const standalone=[...extendedSamples,...additionalSamples].flatMap(command=>{
+ const standalone=[...extendedSamples,...additionalSamples,...moduleSamples].flatMap(command=>{
   const row=extendedRow(command);
   try{
    requireExtendedQualification([row]);
@@ -262,6 +262,8 @@ if(args.length===0){
   tasks:catalog.flatMap(([id,,...tasks])=>tasks.filter(task=>contract(id,task).validation!=='intent only')
    .map(task=>({module:id,task}))).concat({module:'ltm',task:'Pool member priority'},standalone),
   singleOperationOnly:standalone,
+  moduleProfile:{active:['afm','asm','avr','gtm','ltm'],level:'nominal',operations:standalone.slice(10),
+   limitation:'Single object per review. Test application behavior and all remote dependencies independently.'},
   workflow:'Sign in on the enrolled controller and select Check on enrolled BIG-IP. See STUDIO-DEPLOYMENT.md.',
   exclusions:['Arbitrary TMSH','Merges','Policy publication','HA or fleet','Startup configuration']
  };
@@ -282,7 +284,8 @@ if(args.length===0){
   product.status='HOLD';
  }
  const {paired106}=await import('./qualification-106.mjs');
- product.studioTransactions.extendedTrialsVerified=standalone.length===10&&extendedSamples.length===5&&additionalSamples.length===5;
+ product.studioTransactions.extendedTrialsVerified=standalone.length===18&&extendedSamples.length===5&&additionalSamples.length===5&&
+  moduleSamples.length===8&&new Set(standalone.map(r=>r.module+'/'+r.task)).size===18;
  if(!product.studioTransactions.extendedTrialsVerified){
   product.blockers.push('Restore the verified 1.06 single-operation transcript.');
   product.deploymentEnabled=false;

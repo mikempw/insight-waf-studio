@@ -1,7 +1,7 @@
 // Recorded lab findings for example configurations on TMOS 17.5.1.6.
 // The 1.06 surveys discarded all transactions. These summaries never inspect
 // a draft, issue a command or decide whether a device may be changed.
-import {extendedQualified} from './extended-operations.mjs';
+import {extendedQualified,moduleScoped} from './extended-operations.mjs';
 
 const entries=new Map();
 function note(module,task,outcome,remedy){
@@ -84,8 +84,28 @@ note('sys','DNS resolvers','The add and delete test was inconclusive. Both VEs v
 note('urldb','Database settings','Both VEs validated disabling downloads and the combined inverse in discarded transactions.',
  'Confirm the schedule is enabled first. Check licensing and verify the original schedule and update behavior after restoration.');
 
-export function surveyReview(module,task){
- if(typeof module!=='string'||typeof task!=='string'||module.includes('/')||task.includes('/')||
-    extendedQualified(module,task))return null;
+// Preserve the earlier two-profile findings for diagnostics. Eligibility
+// on a different profile never changes a recorded staging outcome.
+export function originalSurveyReview(module,task){
+ if(typeof module!=='string'||typeof task!=='string'||module.includes('/')||task.includes('/'))return null;
  return entries.get(module+'/'+task)??null;
+}
+
+export const moduleRequirement='Requires a Standalone BIG-IP on TMOS 17.5.1.6 build 0.0.25. Only AFM, ASM, AVR, GTM and LTM may be active, all at nominal level.';
+const moduleNotes=new Map([
+ ['gtm/Data center','Create an empty site. Server links and site failover need separate testing.'],
+ ['gtm/DNS pool','Create one fallback IPv4 pool. Test DNS answers independently. Remove any Wide IP reference before undoing the pool.'],
+ ['gtm/Wide IP','Choose an existing fallback IPv4 pool. Review the Wide IP separately and roll it back before the pool. Check DNS answers independently.'],
+ ['afm/Address list','Create a single-address list. Remove any referencing rules before undoing it.'],
+ ['afm/Rule list','Use the existing single-address list. Roll back any referencing policy before removing the rule list.'],
+ ['afm/Firewall policy','Use the existing rule list and its address list. Verify traffic enforcement separately. Remove the detached policy first.'],
+ ['avr/Analytics profile','Create a detached profile inheriting /Common/analytics. Check event collection and reporting separately.'],
+ ['security/Logging profile','Create a detached security logging profile. Verify event delivery separately. This does not configure system syslog.']
+]);
+export function moduleGuidance(module,task){
+ return moduleScoped(module,task)?moduleNotes.get(module+'/'+task):null;
+}
+
+export function surveyReview(module,task){
+ return extendedQualified(module,task)?null:originalSurveyReview(module,task);
 }

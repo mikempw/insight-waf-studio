@@ -7,7 +7,7 @@ import visibility from './rc91-ve-provision-check.json' with {type:'json'};
 import {examples as a} from '../public/operation-examples-a.mjs';
 import {examples as b} from '../public/operation-examples-b.mjs';
 import {extendedOperation,extendedQualified} from '../public/extended-operations.mjs';
-import {surveyReview} from '../public/survey-review106.mjs';
+import {surveyReview,originalSurveyReview,moduleGuidance,moduleRequirement} from '../public/survey-review106.mjs';
 
 function captured(report,id){
  return report.results.map(row=>{
@@ -21,7 +21,21 @@ const clean=['CLEAN','CLEAN'],stage=['STAGE','SKIPPED'];
 function verify(report,id,asm,apm=asm){
  assert.deepEqual(captured(report,id),[['asm,ltm',...asm],['apm,ltm',...apm]]);
 }
-const outcome=(m,t)=>surveyReview(m,t).outcome;
+// The old receipt is still checked after promotion to a different profile.
+const outcome=(m,t)=>originalSurveyReview(m,t).outcome;
+test('only the eight separate module forms show the five-module guidance',()=>{
+ const covered=[...a,...b].filter(({module:m,task:t})=>moduleGuidance(m,t));
+ assert.equal(covered.length,8);
+ assert.match(moduleRequirement,/Standalone.*17\.5\.1\.6 build 0\.0\.25.*AFM, ASM, AVR, GTM and LTM.*nominal/);
+ for(const {module:m,task:t} of covered){
+  assert.equal(extendedQualified(m,t),true);
+  assert.equal(surveyReview(m,t),null);
+  assert.ok(originalSurveyReview(m,t));
+  assert.match(moduleGuidance(m,t),/^[A-Z].{30,230}\.$/);
+ }
+ assert.equal(moduleGuidance('sys','Logging'),null);
+ assert.equal(moduleGuidance('gtm','DNS listener'),null);
+});
 
 test('all remaining typed examples have bounded offline guidance and no authorization fields',()=>{
  const rows=[...a,...b];

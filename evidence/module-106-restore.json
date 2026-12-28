@@ -1,0 +1,35 @@
+{
+  "version": "1.06",
+  "copies": [
+    {
+      "slot": 1,
+      "originalGiB": 123,
+      "originalModules": "asm,ltm",
+      "originalUnwrittenDuringTest": true,
+      "originalBooted": true,
+      "originalLayoutRestored": true,
+      "cloneRemoved": true,
+      "temporarySnapshotRemoved": true,
+      "managementRestored": true,
+      "savedMatched": true,
+      "runningMatched": false,
+      "ready": true,
+      "configurationLoaded": true
+    },
+    {
+      "slot": 2,
+      "originalGiB": 114,
+      "originalModules": "apm,ltm",
+      "originalUnwrittenDuringTest": true,
+      "originalBooted": true,
+      "originalLayoutRestored": true,
+      "cloneRemoved": true,
+      "temporarySnapshotRemoved": true,
+      "managementRestored": true,
+      "savedMatched": true,
+      "runningMatched": false,
+      "ready": true,
+      "configurationLoaded": true
+    }
+  ]
+}

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
 import * as wizard from '../public/change-wizard.mjs';
-import {extendedOperation,extendedQualified} from '../public/extended-operations.mjs';
+import {extendedOperation,extendedQualified,moduleSamples,moduleProfile,moduleScoped} from '../public/extended-operations.mjs';
 
 const forms=wizard.catalog.flatMap(([module,,...tasks])=>tasks.map(task=>extendedOperation(module,task)).filter(Boolean));
 const row=({module,task,object,value,address})=>({module,task,object,value,address});
@@ -39,6 +39,45 @@ test('typed forms retain the original offline model boundary and never trust sup
    assert.ok(disabled.holds.some(reason=>reason.includes('provisioning')));
   }
  }
+});
+
+test('module proposals require the exact active set when inventory is supplied',()=>{
+ const expected=[
+  ['gtm','Data center'],['gtm','DNS pool'],['gtm','Wide IP'],
+  ['afm','Address list'],['afm','Rule list'],['afm','Firewall policy'],
+  ['avr','Analytics profile'],['security','Logging profile']
+ ];
+ assert.deepEqual(moduleProfile,['afm','asm','avr','gtm','ltm']);
+ assert.ok(Object.isFrozen(moduleSamples)&&Object.isFrozen(moduleProfile));
+ const ops=expected.map(([m,t])=>extendedOperation(m,t));
+ assert.deepEqual(moduleSamples,ops.map(op=>op.compile(op)));
+ assert.equal(forms.filter(op=>moduleScoped(op.module,op.task)).length,8);
+ assert.equal(forms.filter(op=>extendedQualified(op.module,op.task)).length,18);
+ const good=new Map(moduleProfile.map(id=>[id,'nominal'])).set('apm','none');
+ for(const op of ops){
+  const edit=row(op);
+  const eligible=wizard.prepare([edit],good);
+  assert.deepEqual(eligible.holds,[]);
+  assert.equal(eligible.changes[0].command,op.compile(op));
+  assert.equal(eligible.changes[0].adapter.apply,false);
+  const invalid=[new Map(good).set('apm','nominal'),new Map(good).set('pem','minimum')];
+  for(const id of moduleProfile){
+   const missing=new Map(good);missing.delete(id);invalid.push(missing);
+   for(const value of ['none','minimum','dedicated','unspecified'])invalid.push(new Map(good).set(id,value));
+  }
+  const text=moduleProfile.map(k=>'sys provision '+k+' { level nominal }').join('\n');
+  invalid.push(wizard.provision('sys provision asm { level none }\n'+text));
+  for(const levels of invalid){
+   const held=wizard.prepare([edit],levels);
+   assert.equal(held.changes[0].command,null);
+   assert.equal(held.changes[0].preview,op.compile(op));
+   assert.ok(held.holds.some(reason=>reason.includes('Standalone')&&reason.includes('17.5.1.6')));
+  }
+ }
+ assert.ok(wizard.prepare(ops.slice(1,3).map(row),good).holds.some(s=>s.includes('single-change')));
+ assert.ok(wizard.prepare(ops.slice(3,6).map(row),good).holds.some(s=>s.includes('single-change')));
+ for(const task of ['NTP','Logging','Category','Database settings'])
+  assert.equal(wizard.prepare([row(get(task))],good).changes[0].command,null);
 });
 
 test('typed dependency order, ambiguous targets and transaction size are visible before review',()=>{
@@ -127,6 +166,8 @@ test('all extended forms render, retain example fields, and reach exactly their 
   ui.click('Add to change plan');
   ui.review();
   assert.ok(ui.all().some(n=>n.tag==='pre'&&n.textContent===command));
+  if(moduleScoped(op.module,op.task))
+   assert.ok(ui.all().some(n=>n.textContent.includes('Standalone BIG-IP on TMOS 17.5.1.6 build 0.0.25')));
   assert.equal(!!ui.button('Check on enrolled BIG-IP'),extendedQualified(op.module,op.task));
   for(const title of ['Verify offline','Review rollback','Check on trusted VE','Approve simulation','Execute changes'])
    assert.equal(ui.button(title),undefined,title);
@@ -154,7 +195,7 @@ test('only a qualified form in the current single-device revision can request en
  // Isolated UI fixture. The real qualification registry is never modified.
  const page=new URL('../public/change-wizard.mjs?test-view',import.meta.url);
  const registry=new URL('../public/extended-operations.mjs',import.meta.url);
- const source='export {extendedOperation} from '+JSON.stringify(registry.href)+
+ const source='export {extendedOperation,moduleProfile,moduleScoped} from '+JSON.stringify(registry.href)+
   '; export const extendedQualified=(module,task)=>module==="sys"&&task==="NTP";';
  const loader=registerHooks({resolve(name,ctx,next){
   if(ctx.parentURL===page.href&&name==='./extended-operations.mjs')

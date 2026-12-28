@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import {registerHooks} from 'node:module';
 import {createHash,randomUUID} from 'node:crypto';
-import {extendedSamples,additionalSamples} from '../public/extended-operations.mjs';
+import {extendedSamples,additionalSamples,moduleSamples} from '../public/extended-operations.mjs';
 
 const service='192.0.2.11';
 const hash=body=>createHash('sha256').update(body).digest('hex');
@@ -112,7 +112,7 @@ test('bad responses fail the first sample and never retry',async t=>{
 test('all extended reviews and deployments require unchanged service; retained rollback stays available',async t=>{
  const s=await fixture(t);
  s.policy.after=B;
- for(const change of [...extendedSamples,...additionalSamples]){
+ for(const change of [...extendedSamples,...additionalSamples,...moduleSamples]){
   s.change=change;
   for(const op of ['review','deploy'])await assert.rejects(s.run(op),{message:'EXTENDED_SERVICE_POLICY'});
  }

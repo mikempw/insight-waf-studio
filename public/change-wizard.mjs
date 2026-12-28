@@ -1,8 +1,8 @@
 import {renderExercise} from './operation-exercise.mjs';
 import {comparisonFor,taskComparison} from './task-comparison.mjs';
 import {planActions} from './plan-actions.mjs';
-import {surveyReview} from './survey-review106.mjs';
-import {extendedOperation,extendedQualified} from './extended-operations.mjs';
+import {surveyReview,moduleRequirement,moduleGuidance} from './survey-review106.mjs';
+import {extendedOperation,extendedQualified,moduleScoped,moduleProfile} from './extended-operations.mjs';
 import {declarationReview} from './declaration-review.mjs';
 import {recordedBatch,editorRows,profileRows,routeRows} from './recorded-batches.mjs';
 import {generatedRecovery,boundRecovery,combinedConstraint} from './rollback-evidence.mjs';
@@ -41,7 +41,7 @@ export function provision(text){
  for(const m of text.matchAll(/(?:^|\n)\s*(?:sys\s+)?provision\s+(?:\/Common\/)?([\w.-]+)\s*\{([^{}]*)\}/gi)){
    const key=m[1].toLowerCase();
    if(key.length>40||found.size>=100)continue;
-   found.set(key,m[2].match(/\blevel\s+(\w+)/)?.[1]||'unspecified');
+   found.set(key,found.has(key)?'ambiguous':m[2].match(/\blevel\s+(\w+)/)?.[1]||'unspecified');
  }
  return found;
 }
@@ -384,7 +384,7 @@ export function contract(module,task){
   // Keep the original Rust/WASM model scope separate from typed previews.
   return {version:1,module,task,extension:true,mode:qualified?'qualified':'candidate',
    fields:[op.objectLabel,op.valueLabel,...(op.addressLabel?[op.addressLabel]:[])],
-   reviewDependencies:[...new Set([...(prerequisites.get(module)||[]),...(op.requires||[])])].filter(id=>id!==module),
+   reviewDependencies:[...new Set([...(prerequisites.get(module)||[]),...(moduleScoped(module,task)?moduleProfile:op.requires||[])])].filter(id=>id!==module),
    validation:'intent only',modelTargets:[],qualifiedVersions:[],apply:false,mcp:[],
    rollback:qualified?'Requires enrolled target review of the exact inverse':'Rollback unverified'};
  }
@@ -432,7 +432,13 @@ export function prepare(edits,levels=new Map()){
    const scopedDatabase=module==='urldb'&&['Category','Database settings'].includes(task)&&levels.get('ltm')==='nominal'&&
      ['asm','apm'].some(id=>levels.get(id)==='nominal');
    if(!scopedDatabase&&inventoryLevel&&!['nominal','minimum','dedicated'].includes(inventoryLevel))holds.push('Check provisioning for '+module);
-   if(adapter.mode==='qualified'){
+   if(adapter.mode==='qualified'&&moduleScoped(module,task)){
+    // A missing optional pasted inventory still permits a fresh controller
+    // review. A supplied inventory must agree with every required level.
+    if(levels.size&&(moduleProfile.some(id=>levels.get(id)!=='nominal')||
+      [...levels].some(([id,level])=>!moduleProfile.includes(id)&&level!=='none')))
+     holds.push('Check provisioning. '+moduleRequirement);
+   }else if(adapter.mode==='qualified'){
     const other=[...levels].filter(([id,level])=>level!=='none'&&!['ltm','asm','apm'].includes(id));
     if(other.length||['ltm','asm','apm'].some(id=>levels.has(id)&&!['none','nominal'].includes(levels.get(id)))||
       (levels.has('ltm')&&levels.get('ltm')!=='nominal')||
@@ -795,7 +801,10 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
        const qualified=extendedQualified(c.module,c.task);
        note(qualified?'Use Single device for a fresh review on an enrolled controller. This preview does not verify deployment or rollback.':
         'Candidate preview only. '+extensionHold(op));
-       if(op.requires?.length)note('Required provisioning · '+op.requires.join(', ')+' at nominal level.');
+       if(qualified&&moduleScoped(c.module,c.task)){
+         note(moduleRequirement);
+         note(moduleGuidance(c.module,c.task));
+       }else if(op.requires?.length)note('Required provisioning · '+op.requires.join(', ')+' at nominal level.');
        if(c.module==='sys-file')note('The example creates a detached profile using the built-in default certificate and key. Do not attach it to a customer service. Never paste certificate contents or private keys.');
        if(c.module==='sys'&&c.task==='Logging')note('This sends appliance logs to the selected host on port 514. Use a trusted destination on an isolated network.');
        if(c.module==='sys'&&c.task==='NTP')note('Changing the time source can affect authentication and logging. Use a trusted time server.');
@@ -962,6 +971,7 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
      if(step===5){
        heading.textContent=extended?'Review proposed commands':holds.length?'Resolve plan issues':offline?'Review and verify your change':'Review before trusted verification';
        if(extended){
+         if(changes.some(x=>moduleScoped(x.module,x.task)))note(moduleRequirement);
          note('No verification has run. The offline engine cannot verify this entire plan or its rollback.');
          if(!holds.length&&!live)note('Use Single device with an enrolled controller and no repository to request a live review.');
        }else if(!holds.length)note(offline?'Verify offline checks the proposed commands against the built-in TMOS 17.5.1.6 model. No file or connection is required.':'Confirm the proposed changes, then inspect the configured lab device.');

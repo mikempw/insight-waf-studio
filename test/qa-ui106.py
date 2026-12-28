@@ -34,6 +34,27 @@ def additional_evidence(node, base):
     return output == "qualified"
 
 
+def module_evidence(node, base):
+    # Check the complete packaged transcript, independent of wizard visibility.
+    check = """
+      import {existsSync} from 'node:fs'
+      if (existsSync('evidence/module-106-live.json')) {
+        const {moduleSamples} = await import('./public/extended-operations.mjs')
+        const {extendedRow} = await import('./lib/scoped-model106.mjs')
+        const {requireModuleQualification} = await import('./lib/module-qualification106.mjs')
+        if (new Set(moduleSamples).size !== 8 || moduleSamples.length !== 8 ||
+            !moduleSamples.every(cmd => requireModuleQualification([extendedRow(cmd)]) === true))
+          throw Error('Incomplete module qualification')
+        console.log('qualified')
+      } else console.log('held')
+    """
+    output = subprocess.check_output([*node, "--input-type=module", "-e", check], cwd=base,
+                                     text=True, timeout=45).strip()
+    if output not in ("held", "qualified"):
+        raise RuntimeError("Could not confirm packaged module evidence")
+    return output == "qualified"
+
+
 def controller(args):
     port = str(args.port)
     package = args.package
@@ -76,6 +97,7 @@ def controller(args):
                        "-v", script + ":/qa/launch.mjs:ro", package, "node", "/qa/launch.mjs", port]
             read_token = lambda path: subprocess.check_output([*docker, "exec", name, "cat", "--", path], text=True)
     additional = additional_evidence(node, base)
+    modules = module_evidence(node, base)
     proc = subprocess.Popen(command, cwd=base, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                             text=True, encoding="utf-8", errors="replace")
     output = Queue()
@@ -86,7 +108,7 @@ def controller(args):
         output.put("EOF")
 
     threading.Thread(target=drain, daemon=True).start()
-    return proc, output, read_token, additional
+    return proc, output, read_token, additional, modules
 
 
 def sign_in(page, token):
@@ -103,7 +125,7 @@ def sign_in(page, token):
     expect(page.locator("#token")).to_have_value("")
 
 
-def walkthrough(args, token, additional):
+def walkthrough(args, token, additional, modules):
     url = "http://127.0.0.1:" + str(args.port) + "/"
     failures = []
     requests = []
@@ -219,6 +241,11 @@ def walkthrough(args, token, additional):
         if additional:
             live.update({("sys", "DNS resolvers"), schedule, ("cm", "Traffic group"),
                          ("cm", "Device group"), ("auth", "Partition")})
+        module_tasks = {("gtm", "Data center"), ("gtm", "DNS pool"), ("gtm", "Wide IP"),
+                        ("afm", "Address list"), ("afm", "Rule list"), ("afm", "Firewall policy"),
+                        ("avr", "Analytics profile"), ("security", "Logging profile")}
+        if modules:
+            live.update(module_tasks)
         seen = set()
         # Disabling the update schedule qualifies only that direction. Test
         # the inverse as a fresh proposal too, and require a preview-only hold.
@@ -251,6 +278,9 @@ def walkthrough(args, token, additional):
                 click(flow, "Review plan")
                 expect(flow.locator("#flowError")).to_be_empty()
                 expect(flow.locator("#flowContent > pre")).to_have_text(selected)
+                if modules and (module, task) in module_tasks:
+                    expect(flow).to_contain_text("Standalone BIG-IP on TMOS 17.5.1.6 build 0.0.25")
+                    expect(flow).to_contain_text("Only AFM, ASM, AVR, GTM and LTM may be active")
                 eligible = (module, task) in live and not inverse
                 review = flow.get_by_role("button", name="Check on enrolled BIG-IP", exact=True)
                 expect(review).to_have_count(int(eligible))
@@ -325,7 +355,7 @@ def main():
     args = parser.parse_args()
     if not 18000 <= args.port <= 60000 or not __debug__:
         parser.error("Use a dedicated port between 18000 and 60000 and enable Python assertions")
-    proc, lines, read_token, additional = controller(args)
+    proc, lines, read_token, additional, modules = controller(args)
     try:
         line = lines.get(timeout=35)
         prefix = "Sign in with the local Studio token from "
@@ -354,7 +384,7 @@ def main():
             time.sleep(.25)
         else:
             raise RuntimeError("Disposable controller loopback port unavailable")
-        walkthrough(args, token, additional)
+        walkthrough(args, token, additional, modules)
     finally:
         if proc.poll() is None:
             proc.stdin.write("STOP\n")

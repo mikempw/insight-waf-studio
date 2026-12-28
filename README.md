@@ -1,6 +1,6 @@
 # Insight BIG-IP Studio 1.06
 
-See [wizard coverage and remaining limits](TASK-LIMITS-106.md) for the 62 additional tasks. Ten now support a single live change with mandatory rollback on the two measured standalone VE profiles. The [remaining 50 VE forms](VE-BACKLOG-106.md) and two vCMP hardware forms remain outside live deployment.
+See [wizard coverage and remaining limits](TASK-LIMITS-106.md) for the 62 additional tasks. Eighteen support live review with mandatory rollback. Ten require one of the two original standalone profiles. [Eight detached-object forms](MCP-QUALIFICATION.md#five-module-ve-trials) require nominal AFM, ASM, AVR, GTM and LTM on the same standalone device. Statistics is read-only, [41 VE changes](VE-BACKLOG-106.md) remain unqualified and two vCMP forms require hardware.
 
 [Temporal delivery](STUDIO-DEPLOYMENT.md#temporal-delivery-in-studio) is bundled with each connected Windows, Linux and Docker controller. Check its status in Studio. The bundled single-host service uses Temporal Server, mutual TLS and a private PostgreSQL cluster. Plan for downtime if the controller host fails. The offline editor runs independently.
 

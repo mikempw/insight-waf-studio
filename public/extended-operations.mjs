@@ -28,6 +28,19 @@ export const additionalSamples=Object.freeze(additional.map(([module,task,value]
  const op=extendedOperation(module,task);
  return op.compile({...op,value:value??op.value});
 }));
+// A separate profile for detached objects. Keep the group and sample order
+// identical to the qualification transcript. These are individual forms.
+const moduleForms=[
+ ['gtm','Data center'],['gtm','DNS pool'],['gtm','Wide IP'],
+ ['afm','Address list'],['afm','Rule list'],['afm','Firewall policy'],
+ ['avr','Analytics profile'],['security','Logging profile']
+];
+export const moduleSamples=Object.freeze(moduleForms.map(([module,task])=>{
+ const op=extendedOperation(module,task);
+ return op.compile(op);
+}));
+export const moduleProfile=Object.freeze(['afm','asm','avr','gtm','ltm']);
+export const moduleScoped=(module,task)=>moduleForms.some(([m,t])=>m===module&&t===task);
 // A preview cannot authorize a deployment. The controller independently
-// checks all six appliance observations and recomputes the inverse.
-export const extendedQualified=(module,task)=>[...samples,...additional].some(([m,t])=>module===m&&task===t);
+// checks the applicable transcript, live inventory and exact inverse.
+export const extendedQualified=(module,task)=>moduleScoped(module,task)||[...samples,...additional].some(([m,t])=>module===m&&task===t);

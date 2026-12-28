@@ -103,6 +103,20 @@ Choose one of these tasks under **All modules**, add it to an otherwise empty pl
 
 The controller checks a scoped object listing, computes an inverse, models the expected fields and requires exact recovery of the original projection. It also binds the full configuration snapshot and verifies service health. These checks cannot establish DNS resolution, TLS handshakes, time synchronization, log delivery or category enforcement. The service probe watches the enrolled service. Use the [coverage table](TASK-LIMITS-106.md) for the other tasks.
 
+### Detached objects on a five-module VE
+
+The [third campaign](MCP-QUALIFICATION.md#five-module-ve-trials) covers standalone TMOS 17.5.1.6 build 0.0.25 with exactly AFM, ASM, AVR, GTM and LTM active, all nominal. Use one change per plan and a fresh live review for each. Roll back the newest change first. The enrolled HTTP service must keep returning the same response.
+
+| Task | Limits |
+| --- | --- |
+| GTM Data center | Empty site with a description. No server association. |
+| GTM DNS pool and Wide IP | One fallback IPv4 pool, followed by an A Wide IP referencing that pool with order zero. Confirm DNS answers independently. |
+| AFM Address list, Rule list and Firewall policy | A single host address, one TCP accept rule using that list and one detached policy referencing that rule list. The network and shared address views must match. No enforcement attachment. |
+| AVR Analytics profile | Inherit the built-in analytics profile. Check data collection separately. |
+| Security Logging profile | Create a detached profile with a description. Delivery to a log destination is untested. |
+
+The controller checks the actual module inventory. A missing dependency, unexpected object, changed snapshot or unknown inverse stops the operation. Inspect the device and journal before acting on an interrupted receipt. Never substitute a new baseline for a pending rollback.
+
 ## What can be checked
 
 The transaction tool accepts up to 32 typed edits and one edit per object. It supports the editor grammar for LTM nodes, pools, virtual servers, pool monitor and default pool changes, node limits, TLS profiles and references, VLANs, self IPs, route domains and routes. It also accepts individual member priority updates with supplied object paths, ports and values. Every operation still needs a representable inverse, applicable health probe, strict coverage and a clean target validation. A supported form can be refused for a particular dependency graph, implicit default, incompatible inverse or unmodeled property. A fixed-tag VLAN requiring separate recovery remains blocked.
