@@ -33,7 +33,7 @@ Compare the build digest with [the published offline digest](STUDIO-OFFLINE.md#s
 
 ## Evidence
 
-The [1.06 qualification record](MCP-QUALIFICATION.md#studio-106-paired-trials) describes 60 recorded paired lab trials across three revisions, excluded attempts, recovery and test limits. The original records are in `evidence/studio-106-*.json`. The scope is 17 typed wizard tasks and one pool priority operation on standalone TMOS 17.5.1.6 build 0.0.25. Of the 62 additional tasks, ten have now completed the separate single-operation campaigns. [50 VE forms](VE-BACKLOG-106.md) and two vCMP tasks remain outside deployment. HA, fleet, policy publication, arbitrary commands and startup configuration remain excluded.
+The [1.06 qualification record](MCP-QUALIFICATION.md#studio-106-paired-trials) describes 60 recorded paired lab trials across three revisions, excluded attempts, recovery and test limits. The original records are in `evidence/studio-106-*.json`. The scope is 17 typed wizard tasks and one pool priority operation on standalone TMOS 17.5.1.6 build 0.0.25. Of the 62 additional tasks, 18 have completed single-operation campaigns. Statistics is read-only. [41 VE changes](VE-BACKLOG-106.md) and two vCMP tasks remain outside deployment. HA, fleet, policy publication, arbitrary commands and startup configuration remain excluded.
 
 ## Release checks and follow-up
 
