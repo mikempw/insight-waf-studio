@@ -1,0 +1,248 @@
+{
+  "release": "1.0",
+  "source": "67370d2aa42769752fa46ca709869b2f1fe4ee4a",
+  "scenario": "priority-5-15-5",
+  "crash": "worker-after-retention-before-ack",
+  "runs": [
+    {
+      "trial": "7c78c7f38962c54d437c89bd4c0a31b57c2642acc3803d686a940217274ce7f5",
+      "grantDigest": "add84fcb39bd09fce5aadd75993339c9df506d9c78f5851a4b8691cfde5b8b88",
+      "started": 1798417314422,
+      "finished": 1798417494375,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": "OBSERVED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "apm,ltm",
+      "platform": "linux",
+      "actions": [
+        "inspect",
+        "review",
+        "inspect",
+        "deploy",
+        "rollback"
+      ],
+      "samples": [
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "BBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBB",
+        "AAAAAAAAAAAAAAAA"
+      ],
+      "history": [
+        "REVIEWED",
+        "DISPATCHING",
+        "RETAINED",
+        "RESTORING",
+        "RESTORED"
+      ],
+      "crashAfterRetention": true,
+      "temporalReconciled": true,
+      "replayRejected": true,
+      "cleanup": true,
+      "productionApproved": false,
+      "status": "OBSERVED"
+    },
+    {
+      "trial": "7c78c7f38962c54d437c89bd4c0a31b57c2642acc3803d686a940217274ce7f5",
+      "grantDigest": "fe4f18c0c8b1d84c84c99a582419ebd157099e7b2e5b42b99bbfdb172206b9c1",
+      "started": 1798417533193,
+      "finished": 1798417719234,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": "OBSERVED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "asm,ltm",
+      "platform": "linux",
+      "actions": [
+        "inspect",
+        "review",
+        "inspect",
+        "deploy",
+        "rollback"
+      ],
+      "samples": [
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "BBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBB",
+        "AAAAAAAAAAAAAAAA"
+      ],
+      "history": [
+        "REVIEWED",
+        "DISPATCHING",
+        "RETAINED",
+        "RESTORING",
+        "RESTORED"
+      ],
+      "crashAfterRetention": true,
+      "temporalReconciled": true,
+      "replayRejected": true,
+      "cleanup": true,
+      "productionApproved": false,
+      "status": "OBSERVED"
+    },
+    {
+      "trial": "a75b63b5f9bfd8a906a728a661e96fb053448305e93102dcd3c8354edc2ee77a",
+      "grantDigest": "3998243cd0f255e8d9503a8f3c104175c243f8103bfe8d776223c3ad646db436",
+      "started": 1798418162009,
+      "finished": 1798418355315,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": "OBSERVED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "asm,ltm",
+      "platform": "win32",
+      "actions": [
+        "inspect",
+        "review",
+        "inspect",
+        "deploy",
+        "rollback"
+      ],
+      "samples": [
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "BBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBB",
+        "AAAAAAAAAAAAAAAA"
+      ],
+      "history": [
+        "REVIEWED",
+        "DISPATCHING",
+        "RETAINED",
+        "RESTORING",
+        "RESTORED"
+      ],
+      "crashAfterRetention": true,
+      "temporalReconciled": true,
+      "replayRejected": true,
+      "cleanup": true,
+      "productionApproved": false,
+      "status": "OBSERVED"
+    },
+    {
+      "trial": "a75b63b5f9bfd8a906a728a661e96fb053448305e93102dcd3c8354edc2ee77a",
+      "grantDigest": "a79a2f7cd43cb8abb7654ec366b3067e27ea898697551724db1f89e38b9dbc7a",
+      "started": 1798418393597,
+      "finished": 1798418580410,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": "OBSERVED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "apm,ltm",
+      "platform": "win32",
+      "actions": [
+        "inspect",
+        "review",
+        "inspect",
+        "deploy",
+        "rollback"
+      ],
+      "samples": [
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "BBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBB",
+        "AAAAAAAAAAAAAAAA"
+      ],
+      "history": [
+        "REVIEWED",
+        "DISPATCHING",
+        "RETAINED",
+        "RESTORING",
+        "RESTORED"
+      ],
+      "crashAfterRetention": true,
+      "temporalReconciled": true,
+      "replayRejected": true,
+      "cleanup": true,
+      "productionApproved": false,
+      "status": "OBSERVED"
+    },
+    {
+      "trial": "a75b63b5f9bfd8a906a728a661e96fb053448305e93102dcd3c8354edc2ee77a",
+      "grantDigest": "40e40a551571f4df07f06ce368cb6953fc18f8ba1a54363921f19a7ff74effbe",
+      "started": 1798418619234,
+      "finished": 1798418804896,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": "OBSERVED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "asm,ltm",
+      "platform": "docker",
+      "actions": [
+        "inspect",
+        "review",
+        "inspect",
+        "deploy",
+        "rollback"
+      ],
+      "samples": [
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "BBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBB",
+        "AAAAAAAAAAAAAAAA"
+      ],
+      "history": [
+        "REVIEWED",
+        "DISPATCHING",
+        "RETAINED",
+        "RESTORING",
+        "RESTORED"
+      ],
+      "crashAfterRetention": true,
+      "temporalReconciled": true,
+      "replayRejected": true,
+      "cleanup": true,
+      "productionApproved": false,
+      "status": "OBSERVED"
+    },
+    {
+      "trial": "a75b63b5f9bfd8a906a728a661e96fb053448305e93102dcd3c8354edc2ee77a",
+      "grantDigest": "1444d3188099eb6edb0ef245fcc65882a94e5a82c2a2345fe4eeaafcd55b1b83",
+      "started": 1798418846596,
+      "finished": 1798419025643,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": "OBSERVED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "apm,ltm",
+      "platform": "docker",
+      "actions": [
+        "inspect",
+        "review",
+        "inspect",
+        "deploy",
+        "rollback"
+      ],
+      "samples": [
+        "AAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAA",
+        "BBBBBBBBBBBBBBBB",
+        "BBBBBBBBBBBBBBBB",
+        "AAAAAAAAAAAAAAAA"
+      ],
+      "history": [
+        "REVIEWED",
+        "DISPATCHING",
+        "RETAINED",
+        "RESTORING",
+        "RESTORED"
+      ],
+      "crashAfterRetention": true,
+      "temporalReconciled": true,
+      "replayRejected": true,
+      "cleanup": true,
+      "productionApproved": false,
+      "status": "OBSERVED"
+    }
+  ]
+}
