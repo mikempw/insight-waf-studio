@@ -247,7 +247,7 @@ if(args.length===0){
  }:fixed;
  const {catalog,contract}=await import('../public/change-wizard.mjs');
  const {extendedRow}=await import('../lib/scoped-model106.mjs');
- const {extendedSamples,additionalSamples,moduleSamples}=await import('../public/extended-operations.mjs');
+ const {extendedSamples,additionalSamples,moduleSamples,moduleScoped}=await import('../public/extended-operations.mjs');
  const {requireExtendedQualification}=await import('../lib/extended-qualification.mjs');
  const standalone=[...extendedSamples,...additionalSamples,...moduleSamples].flatMap(command=>{
   const row=extendedRow(command);
@@ -262,7 +262,7 @@ if(args.length===0){
   tasks:catalog.flatMap(([id,,...tasks])=>tasks.filter(task=>contract(id,task).validation!=='intent only')
    .map(task=>({module:id,task}))).concat({module:'ltm',task:'Pool member priority'},standalone),
   singleOperationOnly:standalone,
-  moduleProfile:{active:['afm','asm','avr','gtm','ltm'],level:'nominal',operations:standalone.slice(10),
+  moduleProfile:{active:['afm','asm','avr','gtm','ltm'],level:'nominal',operations:standalone.filter(({module,task})=>moduleScoped(module,task)),
    limitation:'Single object per review. Test application behavior and all remote dependencies independently.'},
   workflow:'Sign in on the enrolled controller and select Check on enrolled BIG-IP. See STUDIO-DEPLOYMENT.md.',
   exclusions:['Arbitrary TMSH','Merges','Policy publication','HA or fleet','Startup configuration']

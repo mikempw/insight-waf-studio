@@ -1,6 +1,6 @@
-// Local fixtures only. The first two spellings are the original controls.
+// Fixed fixtures for discarded validation. The first two spellings are the original controls.
 // The last two test token boundaries around the same fixed HTTP hook.
-// Neither candidate is a verified TMSH spelling. Never relax the production
+// Neither candidate has a clean verdict. Never relax the production
 // grammar or translate a successful merge into a transaction verdict.
 import {createHash} from 'node:crypto';
 import {fixedRuleControls} from '../lib/fixed-rule106.mjs';

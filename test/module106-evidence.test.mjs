@@ -3,10 +3,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import fs,{readFileSync} from 'node:fs';
+import {syncBuiltinESMExports} from 'node:module';
 import {surveyScope,vectors} from './module106-survey.mjs';
 import {extendedRow} from '../lib/scoped-model106.mjs';
-import {matchesModuleTranscript} from '../lib/module-qualification106.mjs';
+import {matchesModuleTranscript,matchesModuleControls,requireModuleQualification} from '../lib/module-qualification106.mjs';
 import {compareVirtualStatistics} from '../lib/virtual-statistics106.mjs';
 
 const raw=name=>readFileSync(new URL('../evidence/module-106-'+name+'.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
@@ -86,16 +87,49 @@ function checkControls(controls,live){
 test('each idle observation matches its exact trial and accounts for both ordinary and traced HTTP traffic',()=>{
  const controls=JSON.parse(raw('http')),live=JSON.parse(raw('live'));
  checkControls(controls,live);
+ assert.equal(matchesModuleControls(controls,live),true);
  for(const mutate of [
   r=>r.version='1.0',r=>r.source='0'.repeat(40),r=>r.idleSeconds++,r=>r.deadlineMs++,
   r=>r.records.pop(),r=>r.records.reverse(),r=>r.records[1]=r.records[0],
   r=>r.records[0].slot=2,r=>r.records[0].grant=r.records[1].grant,
   r=>r.records[0].platform='other',r=>r.records[0].modules='asm,ltm',r=>r.records[0].wave='other',
   r=>r.records[0].samples.plain='?'.repeat(16),r=>r.records[0].samples.traced='B'.repeat(16),
-  r=>r.records[0].before.current='1',r=>r.records[0].after.requests='0',r=>r.records[0].after.connections='0'
+  r=>r.records[0].before.current='1',r=>r.records[0].after.requests='0',r=>r.records[0].after.connections='0',
+  r=>r.records[0].after.requests='33',r=>r.records[0].after.connections='31',
+  r=>r.records[0].after.virtual='/Common/other',r=>r.records[0].samples.extra='A'.repeat(16)
  ]){
   const changed=structuredClone(controls);
   mutate(changed);
   assert.throws(()=>checkControls(changed,live),String(mutate));
+  assert.equal(matchesModuleControls(changed,live),false,String(mutate));
+ }
+});
+
+test('each Stage 8 runtime decision requires the pinned HTTP controls in addition to live history',t=>{
+ const original=fs.readFileSync,body=raw('http');
+ const path=new URL('../evidence/module-106-http.json',import.meta.url).href;
+ let contents=body,reads=0;
+ const mock=t.mock.method(fs,'readFileSync',(file,...args)=>{
+  if(file?.href!==path)return original(file,...args);
+  reads++;
+  if(contents===null)throw Error('unavailable');
+  return contents;
+ });
+ try{
+  syncBuiltinESMExports();
+  for(const row of rows)assert.equal(requireModuleQualification([row]),true);
+  assert.equal(reads,rows.length);
+  // Even harmless alternate formatting must not substitute for the pinned
+  // file. Windows checkout line endings are normalized before hashing.
+  for(const value of [null,'{',body+' ',body.replace('"requests": "32"','"requests": "31"')]){
+   contents=value;
+   assert.throws(()=>requireModuleQualification([rows[0]]),/MODULE_UNQUALIFIED/);
+  }
+  contents=body.replaceAll('\n','\r\n');
+  assert.equal(requireModuleQualification([rows[0]]),true);
+  assert.equal(reads,rows.length+5);
+ }finally{
+  mock.mock.restore();
+  syncBuiltinESMExports();
  }
 });

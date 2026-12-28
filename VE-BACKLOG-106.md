@@ -30,6 +30,22 @@ The [name checks](evidence/recovery-106-names.json) repeated these four cases on
 
 The [diagnostic controls](test/module106-diagnostics.mjs) distinguish a missing object, name spelling in `/Common` and an independently existing object. They contain no commit path. The code alone does not establish why MCPD rejected a combined transaction or whether a post-commit undo would work.
 
+### Staging results on the original profiles
+
+The [14 fixed controls](evidence/stage-106-controls.json) on each original VE distinguish terminal errors from TMSH syntax messages. Of 28 forward attempts, **22 produced a syntax error**, four reached validation without a conclusive verdict and two passed both discarded checks. No commit was attempted. Both management connections and the original baseline checks matched after the survey.
+
+| Rows | F5BIGIP1 with ASM | F5BIGIP2 with APM |
+| --- | --- | --- |
+| 7–8, iRule | TMSH reported unexpected syntax for the original, body-only and compact spellings. Quoted body inconclusive. | Same |
+| 5, template | Inconclusive | Inconclusive |
+| 14, bot defense without the named parent | Both checks clean | Unexpected syntax |
+| 19, LDAP | Unexpected syntax | Syntax error |
+| 20, per-request policy | Both type names produced unexpected syntax | Both type names invalid |
+| 21, URL filter | Unexpected syntax | Both checks clean |
+| 33–35 and 39, PEM, both CGNAT forms and FPS | Unexpected syntax | Same |
+
+These observations apply to the recorded provisioning. A staging error does not establish how a different module profile would respond. The quoted rule and template have no usable MCPD verdict. Neither clean control proves restoration after a commit.
+
 ## Counters and exact restoration on the original profiles
 
 | # | Module | Task | Form | Existing evidence | Scope and next check |
@@ -94,7 +110,7 @@ The [earlier provisioning groups](test/rc29-module-groups.mjs) and [module histo
 |---:|---|---|:---:|---|---|
 | 32 | pem | Enforcement policy | P | I `pem` stopped at stage on both. The prior PEM fixture defined a gate rule. | Validate the exact rule precedence and enabled state with PEM active. Confirm matching and fallback sessions and removal of the test rule. |
 | 33 | pem | Subscriber profile | C | The prior policy fixture contains no subscriber lifecycle proof. | Verify identity lookup, matched and unmatched subscribers, expiration, fallback and removal of the test association. |
-| 34 | cgnat | LSN pool | P | I `lsn` stopped at stage on both. It included translation settings beyond this members-only form. | Test the members-only pool separately with CGNAT active. Check address overlap, assigned defaults, references and safe removal after sessions drain. |
+| 34 | cgnat | LSN pool | P | The members-only and NAPT controls both produced unexpected syntax during staging on the original profiles. | Test the members-only pool separately with CGNAT active. Check address overlap, assigned defaults, references and safe removal after sessions drain. |
 | 35 | cgnat | Translation settings | P | I `lsn` is the NAPT variant. [Prior fixture](test/rc29-module-groups.mjs) set a port range and connection limit. | Verify the exact NAPT scope, forward and reverse mappings, bounded capacity and expiry. Confirm no test mappings remain after cleanup. |
 | 36 | sslo | Topology | C | [Prior SSLO work](RC29.md) covered provisioning and package visibility. | Establish a test topology with controlled interception boundaries. Inventory every generated object and verify full recovery of the prior topology. |
 | 37 | sslo | Service chain | C | [Component controls](test/rc91-sslo-components.test.mjs) model provisioning. | Attach isolated inspection services, check service order and configured failure behavior, then remove the chain and verify the original path. |

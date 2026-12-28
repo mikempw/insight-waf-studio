@@ -9,7 +9,7 @@ import {paired106,reports} from './qualification-106.mjs';
 if(!paired106())throw Error('Check the paired 1.06 trial records before packaging');
 for(const change of [...extendedSamples,...additionalSamples,...moduleSamples])requireExtendedQualification([extendedRow(change)]);
 const files=`
- TASK-LIMITS-106.md VE-BACKLOG-106.md evidence/idle-106-http.json evidence/module-106-live.json evidence/module-106-http.json evidence/module-106-restore.json evidence/module-106-survey.json evidence/additional-106-live.json evidence/extended-106-live.json evidence/extended-106-initial.json evidence/extended-106-corrections.json
+ TASK-LIMITS-106.md VE-BACKLOG-106.md evidence/idle-106-http.json evidence/module-106-live.json evidence/module-106-http.json evidence/module-106-restore.json evidence/module-106-survey.json evidence/recovery-106-names.json evidence/stage-106-controls.json evidence/additional-106-live.json evidence/extended-106-live.json evidence/extended-106-initial.json evidence/extended-106-corrections.json
 OPERATOR-1.0.md STUDIO-DEPLOYMENT.md APPLICATIONS.md MCP.md MCP-QUALIFICATION.md studio.mjs studio-mcp.mjs Dockerfile.controller
  lib/controller-store.mjs lib/plan-runtime.mjs evidence/portable-controller.json evidence/mcp-controller.json
  delivery/package.json delivery/package-lock.json delivery/ledger.mjs delivery/workflows.cjs delivery/postgres.mjs delivery/temporal.mjs

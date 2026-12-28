@@ -130,3 +130,27 @@ test('staging diagnostics only probe the pinned fixed cases on the original prof
  assert.throws(()=>stageProgram({...ref,modules:'ltm'}));
  assert.throws(()=>stageProgram({...ref,disposableCopy:true}));
 });
+
+test('the paired staging receipt binds each fixed command, all refusals and the two discarded clean pairs',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const raw=readFileSync(new URL('../evidence/stage-106-controls.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
+ assert.equal(sha(raw),'a3c14da71ec9564f5acd4e9c0e0bcf3b8e76d3b76da3d3655b02d03b5bd12c29');
+ const record=JSON.parse(raw);
+ assert.equal(record.scope,stageScope());
+ assert.equal(record.managementRestored,true);
+ assert.equal(record.baselineMatched,true);
+ const profiles=['asm,ltm','apm,ltm'];
+ assert.equal(record.results.length,profiles.length);
+ for(const [i,modules] of profiles.entries()){
+  const checks=stageVectors().map(([id])=>{
+   let forward='STAGE_SYNTAX_UNEXPECTED';
+   if(id==='irule-quoted'||id==='template')forward='INCONCLUSIVE';
+   if(id===(i?'url-filter':'bot-strict'))forward='CLEAN';
+   if(i&&id==='access-ldap')forward='STAGE_SYNTAX';
+   if(i&&id.startsWith('per-request'))forward='STAGE_SYNTAX_INVALID';
+   return {id,forward,combined:forward==='CLEAN'?'CLEAN':'SKIPPED'};
+  });
+  assert.deepEqual(record.results[i],{result:'OBSERVED',status:'DISCARDED',version:'17.5.1.6',
+   build:'0.0.25',modules,validationOnly:true,productionApproved:false,cleanup:true,checks});
+ }
+});

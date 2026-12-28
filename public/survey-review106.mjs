@@ -8,7 +8,7 @@ function note(module,task,outcome,remedy){
  entries.set(module+'/'+task,Object.freeze({outcome,remedy}));
 }
 
-const combined='Both lab VEs accepted creation alone. MCPD rejected creation and deletion together with 01020036:3.';
+const combined='Both lab VEs accepted creation alone. MCPD rejected creation and deletion together with 01020036:3. All four combinations of absolute and relative names gave the same result.';
 note('ltm-dns','Cache',combined,
  'Keep the transparent cache detached. Check its exact name and profile references, then require a separate removal test and full restoration in an isolated lab.');
 note('ltm-dns','Resolver',combined,
@@ -16,7 +16,7 @@ note('ltm-dns','Resolver',combined,
 note('app','Application service',combined,
  'Check the empty service and its application folder for dependent objects. Require proof that removal restores both. A service without a template cannot verify a template deployment.');
 
-const inline='TMSH stopped both inline iRule examples during staging on both VEs. Neither produced an MCPD verdict.';
+const inline='Both VEs reported a syntax error during staging for three inline iRule spellings. The quoted body reached validation with an inconclusive response. There is no definitive MCPD verdict.';
 for(const [module,task] of [['ltm','iRule'],['irules','Rule reference']]){
  note(module,task,inline,
   'Review the fixed rule as a declaration. Check rule syntax, event context and dependencies in a lab before testing removal.');
@@ -50,7 +50,7 @@ note('afm','Rule list',firewall,
 note('afm','Firewall policy',firewall,
  'Resolve AFM address lists and rule lists before the policy. Check policy bindings, allowed and denied traffic, then verify recovery in reverse order.');
 for(const [module,task] of [['afm','DoS profile'],['security','DoS protection']]){
- note(module,task,'The ASM VE accepted creation alone. MCPD rejected the combined reversal with 01070295:3. The APM VE stopped during staging.',
+ note(module,task,'The ASM VE accepted creation alone. MCPD rejected the combined reversal with 01070295:3 for all four name combinations. The APM VE stopped during staging.',
   'Confirm DoS provisioning and keep the profile detached. Verify separate removal and restoration in a lab. A description alone cannot demonstrate traffic protection.');
 }
 
@@ -60,13 +60,14 @@ note('swg','URL filter','The APM VE validated the example and its combined inver
  'Confirm SWG provisioning and category bindings. Verify allowed and denied URLs, audit events and restored behavior.');
 note('avr','Analytics profile',staged,
  'Confirm AVR provisioning and the parent analytics profile. Verify sampling and reporting, then check that removal restores the original service.');
-note('fps','Protection profile',staged,
+const syntax='Both original profiles reported an unexpected token during staging. There is no MCPD verdict. Check that the required module is active before retrying.';
+note('fps','Protection profile',syntax,
  'Confirm FPS provisioning and profile visibility. Test a controlled alert, a clean request and recovery of the previous alert route.');
-note('pem','Enforcement policy',staged,
+note('pem','Enforcement policy',syntax,
  'Confirm PEM provisioning and subscriber policy dependencies. Check matched, unmatched and expired sessions before and after restoration.');
-note('cgnat','Translation settings',staged,
+note('cgnat','Translation settings',syntax,
  'Confirm CGNAT provisioning and the translation pool. Verify member ranges, port allocation, connection limits and release after removal.');
-note('cgnat','LSN pool','Both VEs stopped the NAPT control during staging. The simpler pool has no paired survey result.',
+note('cgnat','LSN pool',syntax,
  'Confirm CGNAT provisioning and a nonoverlapping member range. Check address allocation, translation and release before relying on recovery.');
 
 note('analytics','Telemetry export','Both VEs validated the edit and combined inverse. An earlier first-use test left an empty analytics stanza after reversal.',

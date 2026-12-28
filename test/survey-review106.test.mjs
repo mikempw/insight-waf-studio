@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import stages from '../evidence/stage-106-controls.json' with {type:'json'};
 import initial from '../evidence/extended-106-initial.json' with {type:'json'};
 import corrections from '../evidence/extended-106-corrections.json' with {type:'json'};
 import access from './rc88-access-live.json' with {type:'json'};
@@ -97,8 +98,19 @@ test('staging failure is not an MCPD verdict and nearby controls cannot cover di
   assert.doesNotMatch(outcome(...row),/MCPD rejected/);
  }
  for(const row of [['irules','Rule attachment'],['afm','Rule list'],['afm','Firewall policy'],['gtm','DNS listener'],
-   ['gtm','Wide IP'],['cgnat','LSN pool']])assert.match(outcome(...row),/did not test|no paired survey result/);
+   ['gtm','Wide IP']])assert.match(outcome(...row),/did not test|no paired survey result/);
  assert.deepEqual(visibility.profiles.map(p=>p.namespaces['gtm pool a']),['HIDDEN','HIDDEN']);
+});
+
+test('both VEs distinguish syntax errors from a quoted iRule with inconclusive validation',()=>{
+ for(const id of ['lsn-members','lsn','pem','fps','irule','irule-body','irule-compact']){
+  verify(stages,id,['STAGE_SYNTAX_UNEXPECTED','SKIPPED']);
+ }
+ verify(stages,'irule-quoted',['INCONCLUSIVE','SKIPPED']);
+ assert.match(outcome('cgnat','LSN pool'),/unexpected token during staging/);
+ for(const pair of [['irules','Rule reference'],['ltm','iRule']]){
+  assert.match(outcome(...pair),/three inline.*quoted body.*inconclusive/);
+ }
 });
 
 test('discarded and inconclusive controls cannot stand in for a live recovery receipt',()=>{
