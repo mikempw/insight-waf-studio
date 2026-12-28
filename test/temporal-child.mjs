@@ -103,7 +103,11 @@ async function run(){
   child.stdin={write(line){
    check(channel===child&&['APPLY\n','CLOSE\n','RETAIN\n','RESTORE\n'].includes(line));
    send({type:'verb',verb:line.trimEnd()}).catch(fail);
-  },end(){}};
+  },end(){
+   // Match SSH EOF when the installed adapter rejects a frame before
+   // sending a verb. The supervisor must close the guest immediately.
+   if(channel===child)send({type:'eof'}).catch(fail);
+  }};
   send({type:'open',hash:hash(program)}).catch(fail);
   return child;
  };
@@ -115,7 +119,14 @@ async function run(){
  }else check([path,deliveries].every(p=>lstatSync(p).isFile()));
  const db=new DatabaseSync(path);
  const host={guest,db,confirm,target,actor:hash('temporal-trial-'+platform),probe};
- const call=(action,args={})=>callPlan(action,args,host);
+ const call=async(action,args={})=>{
+  try{return await callPlan(action,args,host)}
+  catch(e){
+   if(['DRIFT','STATE','SERVICE','MCPD_UNCONFIRMED','EXPIRED','INVENTORY','EXIT','READINESS','CONNECT'].includes(e.message))
+    phase='rejected-'+e.message.toLowerCase().replaceAll('_','-');
+   throw e;
+  }
+ };
  const history=()=>db.prepare('SELECT stage FROM history ORDER BY rowid').all().map(r=>r.stage);
  const retained=['REVIEWED','DISPATCHING','RETAINED'];
  const deliveryRows=()=>{

@@ -72,7 +72,10 @@ export async function temporalTrial(spec,guest,client,confirm,ref,stage){
     check(plan.changed!==plan.original);
    }
    send({line});
-   if(!end&&['READY','REVERSIBLE','MONITOR_FAILED','INVENTORY_FAILED'].includes(line))return;
+   if(!end&&['READY','REVERSIBLE','MONITOR_FAILED','INVENTORY_FAILED'].includes(line)){
+    console.error('Qualification step',mode,line);
+    return;
+   }
   }
   const [code]=await closed;
   channel=null;
@@ -108,6 +111,13 @@ export async function temporalTrial(spec,guest,client,confirm,ref,stage){
      closed=once(channel,'close');
      lines=createInterface({input:channel.stdout})[Symbol.asyncIterator]();
      await frame(mode==='inspect');
+    }else if(r.type==='eof'){
+     check(channel);
+     channel.stdin.end();
+     const [code]=await closed;
+     channel=null;
+     send({closed:code});
+     console.error('Qualification step',mode,'early EOF');
     }else if(r.type==='verb'){
      // Allow only the prevalidated emergency inverse on an unsuccessful
      // readback/probe. This branch cannot satisfy the success transcript.
@@ -123,6 +133,7 @@ export async function temporalTrial(spec,guest,client,confirm,ref,stage){
     }else if(r.type==='probe'){
      check(phases.length&&r.phase===phases.shift());
      const sample=trialHttp(client);
+     console.error('Qualification step',mode,'probe',sample===(r.phase==='before'?'A':'B').repeat(16)?'confirmed':'failed');
      samples.push(sample);
      send({sample});
     }else if(r.type==='retained'){
