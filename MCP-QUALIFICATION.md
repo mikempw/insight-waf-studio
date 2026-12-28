@@ -1,4 +1,38 @@
-# Studio 1.0 qualification record
+# Studio 1.06 qualification record
+
+## Studio 1.06 paired trials
+
+Each row covers Windows x64, Linux x86-64 under WSL2 and a Linux amd64 Docker container. Each controller used its own verifier, journal, Temporal Server 1.33.0, worker and PostgreSQL 17.12. Both standalone VEs ran TMOS 17.5.1.6 build 0.0.25. One ran ASM and LTM, the other APM and LTM. Those module profiles describe the environment. Changes to ASM and APM policies remain outside this deployment scope.
+
+| Stage | Recorded result | Controller source |
+| --- | --- | --- |
+| 1. Deployment | [Seven proposals per pair](evidence/studio-106-deployments.json), 42 commits and 42 rollbacks. The proposals cover 17 modeled wizard tasks and the direct pool priority operation. | `2baa5de` |
+| 2. Process interruption | [18 interrupted trials](evidence/studio-106-interruptions.json) and [six retained changes](evidence/studio-106-retained.json). A pre-dispatch stop produced NOT_SENT. After an unacknowledged apply or inverse the journal remained UNCONFIRMED even when the independent state check found restoration. A retained change survived restart and was explicitly rolled back. | `58a413f` |
+| 3. Rejections and drift | [60 validate-only cases](evidence/studio-106-validation.json) with 24 expected MCPD rejections and 36 acceptances. [Six stale receipts](evidence/studio-106-drift.json) stopped before dispatch. Each run reversed an intervening VLAN edit and required a fresh node review. | `58a413f` |
+| 4. Dependencies | [Six mixed transactions](evidence/studio-106-mixed.json) created a VLAN, self IP, pool, client SSL profile and TLS virtual server. Reverse cleanup removed the dependent listener and self IP before their prerequisites. | `6cc82ce` |
+| 5. Browser | [Six Chrome workflows](evidence/studio-106-browser.json) covered sign-in, worker status, Create node, dry run selection, target, repository step, offline verification, live review, approval, deployment, rollback, status and sign-out. | `6cc82ce` |
+
+The 60 recorded trials span several 1.06 builds. After stage 1 the changes addressed worker startup, IPC disconnect and Windows guardian shutdown. After stage 3 a failed guardian launch was found to retain an SQLite lock. The corrected service closes both handles even if the child never starts. The proposal compiler and appliance scripts stayed the same across the three builds.
+
+### What the results establish
+
+- Each platform ran the installed controller code for the measured operation. A shared attended Linux supervisor owned SSH and the temporary network topology. The browser was Windows Chrome for all three controllers. A temporary local account and synthetic enrollment kept credentials out of the test processes. The supervisor accepted only the precomputed guest programs, constrained verbs and independent probes. The VEs processed real transactions. These runs do not cover each platform's customer SSH enrollment, an unattended rollout or a second controller taking over.
+- Rust and WASM agreed on the validation controls. Missing dependencies produced FAIL or REVIEW and blocked dispatch. Adding the absent pool, client profile or VLAN produced an accepted proposal. An explicit VLAN tag passed forward validation but its combined recovery failed with MCPD 01070061:3. Automatic tag assignment passed both checks. The operator must review corrected proposals before deploying.
+- A healthy HTTP sample means 16 connections to the existing test service with a 2.5 second deadline per request. The priority change switched responses from A to B and back. Port binding used management checks. Results do not establish a TLS handshake, client trust or backend responses through newly created listeners.
+- The interruption tests cover process loss with intact storage. Studio never automatically repeated an ambiguous write. Preserve the journal for investigation if an acknowledgement is missing. These results do not establish recovery from a lost disk, host, volume or controller key.
+- Each counted trial required a protected result, a scoped grant, fixture removal, restored management access and 28 matching baseline fields across the pair. Public files omit credentials, private journals and inventory. They record observations only. The running worker, target enrollment, live review and confirmation remain mandatory.
+
+### Excluded runs and fixes
+
+The original Windows stall could not be attributed conclusively. A reproducible rejected-request hang was fixed by delivering EOF to the guest. A stalled startup probe can be replaced once before dispatch, while Windows controller termination now leaves the guardian time to stop the two private services. No operation retry was added.
+
+An interface harness misread a terminal frame as a snapshot. A Docker drift run stopped during final checks despite a matching fresh baseline. Its failing subcheck could not be recovered. Separate fixture, isolation and release diagnostics now distinguish these steps. A Windows browser preflight stopped before fixture setup. Another attempt diagnosed a Windows profile directory created during the ACL check. The harness now validates the empty home before redirecting the profile.
+
+One Windows post-change HTTP sample timed out. Studio sent the inverse and the raw baseline matched. The supervisor ended the disposable process before the final recovery probe and journal completion. The revised harness permits the recovery check while keeping the run failed. The exact cause of the transient HTTP delay remains unknown.
+
+Scheduled software update failures on the first VE changed the running configuration during the campaign. Comparisons reproduced the previous hash after accounting for the exact update status fields in memory. A Docker review stopped with its isolated service still present. The recovery tool verified the protected trial stages, unchanged boot and saved configuration, exact fixture state, successful validation and both healthy origins before deleting only the eight QA objects. Waiting for the old ARP entries to expire allowed the new isolated endpoints to respond. The result matched the fresh baseline including the incremented counter. No device update settings were changed. Interrupted attempts and recovery-only actions are excluded from the pass counts.
+
+## Earlier 1.0 observations
 
 Studio registers 40 controller tools and one standalone offline tool. A tool can operate on local data, a VE, or a separate Replay controller. The table describes the required environment. The paired observations record only measured cases.
 

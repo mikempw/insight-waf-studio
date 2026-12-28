@@ -256,6 +256,20 @@ if(args.length===0){
  };
  product.scope.operator=process.platform==='win32'?'Windows controller. See studioTransactions for supported tasks.':
   'Original fixed command only. See studioTransactions for the connected application.';
+ // Check files only. The authenticated status tool checks the running worker.
+ product.studioTransactions.runtimeVerified=false;
+ try{
+  const {verifyBinary}=await import('../delivery/binary.mjs');
+  const {verifyPostgres}=await import('../delivery/postgres.mjs');
+  verifyBinary();
+  verifyPostgres();
+  product.studioTransactions.runtimeVerified=true;
+ }catch{
+  product.blockers.push('Prepare the pinned Temporal Server, SQL tool and PostgreSQL runtime for this platform.');
+  product.deploymentEnabled=false;
+  product.productionReady=false;
+  product.status='HOLD';
+ }
  const {paired106}=await import('./qualification-106.mjs');
  product.studioTransactions.pairedTrialsVerified=paired106();
  if(!product.studioTransactions.pairedTrialsVerified){

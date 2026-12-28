@@ -14,6 +14,8 @@ Run these commands from the repository root with Node 24.18.0. Use a new output 
 
 ```sh
 node --test test/release-version.test.mjs test/rc73-readiness.test.mjs test/plan-qualification.test.mjs
+node --test test/qa106-receipts.test.mjs test/scope106.test.mjs test/fixture106-recovery.test.mjs
+node scripts/release-readiness.mjs
 node scripts/rc88-offline-build.mjs Studio-Offline-1.06.mjs
 ```
 
@@ -21,4 +23,13 @@ Compare the build digest with [the published offline digest](STUDIO-OFFLINE.md#s
 
 ## Evidence
 
-The [1.0 qualification record](MCP-QUALIFICATION.md) and [earlier handoff](HANDOFF-1.0.md) describe measured cases on standalone TMOS 17.5.1.6 build 0.0.25. Check the build, operation, module profile and transport in each record before applying the result to a new deployment. A version change alone does not establish device compatibility. The connected operator requires a fresh review and verified inverse for the enrolled target.
+The [1.06 qualification record](MCP-QUALIFICATION.md#studio-106-paired-trials) describes 60 recorded paired lab trials across three revisions, excluded attempts, recovery and test limits. The original records are in `evidence/studio-106-*.json`. The scope is 17 typed wizard tasks and one pool priority operation on standalone TMOS 17.5.1.6 build 0.0.25. Another 62 wizard entries are planning only. HA, fleet, policy publication, arbitrary commands and startup configuration remain excluded.
+
+## Release checks and follow-up
+
+1. In a built source checkout run the commands above. The default report checks packaged inputs and paired evidence. It never authorizes a device. Use `--general` separately for broader historical gaps.
+2. On Linux run `node scripts/rc91-regression.mjs` with both native engines installed. Run the privileged isolation cases and integration tests separately.
+3. From each extracted operator run Node with `--test` and the absolute source paths for `test/qa106-lease.mjs`, `test/qa106-startup.mjs` and `test/qa-crash106.mjs` separately. These exercises use disposable storage. Follow [the package walkthrough](https://github.com/mikempw/insight-waf-studio/blob/main/test/qa-ui106.md) for disconnected Chrome checks.
+4. For real changes, check **Deployment status** on the selected controller. Confirm the worker is ready, enroll the intended device, and use **Check on enrolled BIG-IP**. Settlement requires verified readback, service checks and a durable receipt. Investigate any missing acknowledgement against the actual appliance before continuing.
+
+The original Windows stall and a transient service response timeout remain incompletely explained. Retain the 2.5 second deadline and preserve failed samples. Follow-up qualification should exercise native customer enrollment on each platform and actual data traffic on new listeners. Do not infer either result from the shared attended SSH transport.
