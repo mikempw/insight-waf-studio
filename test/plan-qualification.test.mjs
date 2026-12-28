@@ -13,7 +13,7 @@ test('an altered controller launcher or receipt handler invalidates the packaged
  for(const file of ['studio.mjs','studio-mcp.mjs','scripts/studio-plans.mjs','scripts/studio-live.mjs',
   'lib/controller-store.mjs','lib/action-tools.mjs','delivery/controller.mjs','delivery/service.mjs',
   'delivery/ledger.mjs','delivery/sidecar.mjs','delivery/workflows.cjs','delivery/binary.mjs',
-  'delivery/package.json','delivery/package-lock.json']){
+  'delivery/package.json','delivery/package-lock.json','delivery/temporal.mjs','delivery/postgres.mjs']){
   assert.equal(controllerMatches(path=>path===file?'changed':
    readFileSync(new URL('../'+path,import.meta.url),'utf8').replaceAll('\r\n','\n')),false);
  }

@@ -12,15 +12,15 @@ try {
   }
   & $node --input-type=module -e "import {planQualification} from './lib/plan-qualification.mjs';if(!planQualification())process.exit(1)"
   if ($LASTEXITCODE) { throw 'Check controller evidence and the native Windows verifier.' }
-  & $node --input-type=module -e "import {verifyBinary} from './delivery/binary.mjs';verifyBinary()"
-  if ($LASTEXITCODE) { throw 'Run node scripts/prepare-temporal.mjs first.' }
+  & $node --input-type=module -e "import {verifyBinary} from './delivery/binary.mjs';import {verifyPostgres} from './delivery/postgres.mjs';verifyBinary();verifyPostgres()"
+  if ($LASTEXITCODE) { throw 'Prepare Temporal Server and PostgreSQL first.' }
   $files = & $node scripts/operator-files.mjs
   if ($LASTEXITCODE -or $files.Count -lt 20) { throw 'Manifest unavailable.' }
   $temp = Join-Path $env:TEMP ('studio-package-' + [guid]::NewGuid().ToString('N'))
   $folder = Join-Path $temp 'Insight Studio'
   New-Item -ItemType Directory -Path $folder | Out-Null
   foreach ($file in $files) {
-    if ($file -notmatch '^[A-Za-z0-9_ /.-]+$' -or $file.Contains('..') -or [IO.Path]::IsPathRooted($file)) { throw 'Invalid file.' }
+    if ($file -notmatch '^[A-Za-z0-9_ /.+-]+$' -or $file.Contains('..') -or [IO.Path]::IsPathRooted($file)) { throw 'Invalid file.' }
     $src = Get-Item -LiteralPath $file
     if ($src.PSIsContainer -or ($src.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Unsafe entry $file" }
     $path = Join-Path $folder $file

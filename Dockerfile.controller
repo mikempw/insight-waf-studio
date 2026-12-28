@@ -15,11 +15,11 @@ COPY package.json package-lock.json ./
 COPY node_modules/ ./node_modules/
 RUN ssh -V
 COPY delivery/ ./delivery/
-COPY runtime/temporal/ ./runtime/temporal/
-RUN node --input-type=module -e "import {verifyBinary} from './delivery/binary.mjs';verifyBinary()"
+COPY lib/ ./lib/
+COPY runtime/ ./runtime/
+RUN node --input-type=module -e "import {verifyBinary} from './delivery/binary.mjs';import {verifyPostgres} from './delivery/postgres.mjs';verifyBinary();verifyPostgres()"
 COPY *.mjs ./
 COPY scripts/ ./scripts/
-COPY lib/ ./lib/
 COPY public/ ./public/
 COPY evidence/ ./evidence/
 COPY offline/ ./offline/

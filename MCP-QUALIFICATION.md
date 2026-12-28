@@ -96,3 +96,21 @@ The controller rejects malformed inventory records, trailing output after a succ
 The [combined receipt](evidence/wizard-controller.json) records the rerun on `db5a5d2` after the acknowledgement and protocol fixes. The attended lab exercised priority, interface, stacked service, TLS and network dependencies, service plan and combined transactions in sequence. Both VEs completed each exercise. Each of the twelve results matched its protected journal within the corresponding grant window. Management access returned and the 28 baseline fields across the two VEs matched after every pair.
 
 All 17 typed task forms matched the earlier wizard results, allowing for measured idle time. The priority and transaction exercises matched the expected retained state, rejected replay and inverse. The injected probe failures required a confirmed recovery. The release checks verify the combined receipt, pinned adapter inputs, controller files and executable digests. The attended operator compared the private journals and 28 fields during the campaign. The published receipt contains time pairs, grant digests and restoration flags. It cannot reproduce those private comparisons. They issue no customer authorization. The observations apply to the tested standalone profiles, fixed examples and current running configuration only. Saving across restart, failover, fleet rollout and arbitrary policy publication are outside this release scope.
+
+## Temporal crash and rollback on two VEs
+
+The [six recorded trials](evidence/temporal-controller.json) used Studio 1.0 controller build `67370d2`, Temporal Server 1.33.0 and PostgreSQL 17.12. Each run began with a private store and the same isolated priority example on standalone TMOS 17.5.1.6 build 0.0.25. The member priority changed from 5 to 15 and the reviewed inverse restored 5.
+
+| Controller | ASM + LTM | APM + LTM | HTTP requests |
+| --- | --- | --- | ---: |
+| Linux x86-64 under WSL2 | Restored | Restored | 160 |
+| Windows x64 | Restored | Restored | 160 |
+| Docker on Linux amd64 | Restored | Restored | 160 |
+
+Each package ran its own verifier, plan tools, worker, server, database and journal. The attended Linux supervisor held the reserved SSH sessions and allowed only the precomputed guest scripts and verbs for this trial. It also probed traffic independently. The Windows executable ran on Windows. The disposable container had no network access and communicated with the supervisor over a local socket. The controller exited with code 73 after committing and recording the retained change while its delivery activity was still running. The replacement used the same storage, matched the Temporal outcome to the journal, rejected reuse of the receipt and executed a separately requested inverse.
+
+Each row represents two trials of 80 HTTP requests each. Groups of 16 reached backend A at review and just before deployment, B after deployment and after restart, then A after rollback. Each run required a matching protected record, ordered phase timestamps within its grant window, fixture removal, restored management connectivity and a fresh comparison of 28 baseline fields across the pair. The public summary omits private journals, inventory, credentials and addresses. Validate its integrity and coverage with `node --test test/temporal-evidence.test.mjs`.
+
+Two earlier attempts stopped before dispatch. One Linux startup check never created a workflow. Readiness now retries only the device-free workflow and a regression test injects that failure. A Windows attempt timed out at the reviewed stage. The test transport now forwards early EOF and reports phase names. Its original stall was not conclusively diagnosed. After both attempts the baseline matched. The successful Linux trials used the original test transport at `67370d2`. The Windows and Docker trials used the diagnostic changes at `f2ff69d`, with the same packaged application.
+
+These observations cover controller process loss after retention. They do not establish recovery from a lost host, disk or container volume. The container itself remained present during worker restart. The trials exercised the shared attended transport. Native enrollment, browser actions and stdio were tested separately. No additional operation, topology or platform receives deployment authority from these observations.

@@ -1,27 +1,48 @@
-// An IPC guardian also sees a hard controller exit. Stop only the process
-// that this guardian created. No attached shell or inherited secrets.
-import {spawn} from 'node:child_process';
-import {createServer} from 'node:net';
-import {once} from 'node:events';
+// Private owner of a single installation's database and Temporal Server.
+// IPC disconnect also fires when the controller is killed without cleanup.
+import {startPostgres} from './postgres.mjs';
+import {startTemporal} from './temporal.mjs';
+import {DatabaseSync} from 'node:sqlite';
 import {join} from 'node:path';
-import {binary,verifyBinary} from './binary.mjs';
 if(!process.send)throw Error('Start the Studio controller');
-verifyBinary();
-const socket=createServer().listen(0,'127.0.0.1');
-await once(socket,'listening');
-const port=socket.address().port;
-await new Promise(resolve=>socket.close(resolve));
-if(!process.connected)process.exit(0);
-const child=spawn(binary,['server','start-dev','--headless','--ip','127.0.0.1','--port',String(port),
- '--db-filename',join(process.cwd(),'temporal.sqlite'),'--log-level','error'],
- {stdio:'ignore',windowsHide:true});
-child.on('error',()=>process.exit(1));
-child.on('exit',()=>process.exit(0));
-function stop(){
- child.kill();
- setTimeout(()=>child.kill('SIGKILL'),4000).unref();
+process.umask(0o077);
+const home=process.cwd();
+const lease=new DatabaseSync(join(home,'service-lock.sqlite'));
+lease.exec('PRAGMA busy_timeout=20000;BEGIN EXCLUSIVE');
+let pg,server,stopping=false,booting=true,failed=false;
+let finish;
+const done=new Promise(resolve=>{finish=resolve});
+function stop(error=false){
+ if(stopping)return;
+ failed=error;
+ stopping=true;
+ finish();
 }
-process.on('disconnect',stop);
-process.on('SIGINT',stop);
-process.on('SIGTERM',stop);
-process.send(port);
+process.once('disconnect',()=>stop());
+process.once('SIGTERM',()=>stop());
+process.once('SIGINT',()=>stop());
+try{
+ if(!process.connected)stop();
+ if(!stopping){
+  pg=await startPostgres(home);
+  pg.exited.then(()=>stop(true),()=>stop(true));
+ }
+ if(!stopping){
+  server=await startTemporal(home,pg);
+  server.exited.then(()=>stop(true),()=>stop(true));
+ }
+ if(!stopping&&process.connected){
+  process.send({port:server.port});
+  booting=false;
+  await done;
+ }
+}catch(error){
+ // Never relay logs, connection strings, process arguments or certificate material.
+ if(process.connected)process.send({error:pg?'SERVER':'DATABASE'});
+ stop(true);
+}finally{
+ try{await server?.close()}catch{failed=true}
+ try{await pg?.close()}catch{failed=true}
+ lease.close();
+ process.exit(failed||booting?1:0);
+}

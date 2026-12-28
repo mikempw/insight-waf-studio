@@ -1,6 +1,6 @@
 // Replayable code only. Receipt contents and credentials never enter history.
 const {proxyActivities,CancellationScope}=require('@temporalio/workflow');
-const {dispatch}=proxyActivities({startToCloseTimeout:'10 minutes',scheduleToCloseTimeout:'11 minutes',
+const {dispatch}=proxyActivities({startToCloseTimeout:'10 minutes',scheduleToCloseTimeout:'11 minutes',heartbeatTimeout:'30 seconds',
  retry:{maximumAttempts:1}});
 const {reconcile}=proxyActivities({startToCloseTimeout:'30 seconds',
  retry:{initialInterval:'2 seconds',maximumInterval:'1 minute'}});

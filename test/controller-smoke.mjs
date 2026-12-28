@@ -28,7 +28,7 @@ try{
  assert.ok((await post('state')).livePlans);
  let status=await post('deployment/status');
  assert.equal(status.status,'SETUP');
- for(let i=0;i<80&&status.delivery.state==='STARTING';i++){
+ for(let i=0;i<480&&status.delivery.state==='STARTING';i++){
   await sleep(250);
   status=await post('deployment/status');
  }
