@@ -12,10 +12,31 @@ import {trialHttp} from './rc50-journal.mjs';
 
 const check=ok=>{if(!ok)throw Error('FIXTURE_HOLD')};
 const file=f=>readFileSync(new URL(f,import.meta.url),'utf8').replaceAll('\r\n','\n');
-export function cleanupProgram(ref,{dirty,prior,journal,side},ntp=false,category=false){
- check(typeof ntp==='boolean'&&typeof category==='boolean'&&!(ntp&&category));
- const undo=category?['delete sys url-db url-category /Common/qa_category',...controllerUndo]:ntp?['modify sys ntp servers none',...controllerUndo]:controllerUndo;
- const fixtureProof=category?String.raw`
+export function cleanupProgram(ref,{dirty,prior,journal,side},ntp=false,category=false,partition=false){
+ check(typeof ntp==='boolean'&&typeof category==='boolean'&&typeof partition==='boolean'&&[ntp,category,partition].filter(Boolean).length<=1);
+ const undo=partition?['delete auth partition qa_studio',...controllerUndo]:category?['delete sys url-db url-category /Common/qa_category',...controllerUndo]:ntp?['modify sys ntp servers none',...controllerUndo]:controllerUndo;
+ const fixtureProof=partition?String.raw`
+/^apm resource sandbox qa_studio\/citrix-client-package \{$/{
+ if(getline<=0||$0!="    base-uri /qa_studio/public/citrix"||
+ getline<=0||$0!="    description \"Sandbox for Citrix client package files\""||
+ getline<=0||$0!="    partition qa_studio"||getline<=0||$0!="}")exit 1
+ ca++;next
+}
+/^apm resource sandbox qa_studio\/hosted-content \{$/{
+ if(getline<=0||$0!="    base-uri /qa_studio/public/share"||
+ getline<=0||$0!="    description \"Sandbox for static contents\""||
+ getline<=0||$0!="    partition qa_studio"||getline<=0||$0!="}")exit 1
+ sh++;next
+}
+/^auth partition qa_studio \{ \}$/ {au++;next}
+/^sys folder qa_studio \{$/ {
+ if(getline<=0||$0!="    device-group none"||
+ getline<=0||$0!="    inherited-devicegroup true"||
+ getline<=0||$0!="    inherited-traffic-group true"||
+ getline<=0||$0!="    traffic-group Common/traffic-group-1"||getline<=0||$0!="}")exit 1
+ fo++;next
+}
+END{if(fo!=1||au!=1||ca!=1||sh!=1)exit 1}`:category?String.raw`
 /^ltm classification category Common\/qa_category \{ \}$/ {ca++; next}
 /^ltm classification url-category Common\/qa_category \{ \}$/ {url++;next}
 /^sys url-db url-category Common\/qa_category \{$/ {
@@ -34,10 +55,10 @@ END{if(ca!=1||url!=1||main!=1)exit 1}`:ntp?String.raw`
  }
  END{if(nt!=1)exit 1}`:'';
 
- check((category?side==='2'&&ref.name==='F5BIGIP2'&&ref.modules==='apm,ltm':
+ check((category||partition?side==='2'&&ref.name==='F5BIGIP2'&&ref.modules==='apm,ltm':
   side==='1'&&ref.name==='F5BIGIP1'&&ref.modules==='asm,ltm')&&
   [dirty,prior,journal,ref.running,ref.boot,ref.saved].every(x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x))&&
-  (ntp||category?dirty!==prior&&prior===ref.running:new Set([dirty,prior,ref.running]).size===3)&&controllerUndo.length===8);
+  (ntp||category||partition?dirty!==prior&&prior===ref.running:new Set([dirty,prior,ref.running]).size===3)&&controllerUndo.length===8);
  return ['set -o pipefail','boot=$(sha256sum /proc/sys/kernel/random/boot_id|cut -c1-64) || exit 70',
   file('../lib/live-guard.sh'),
   // Both isolated origins must finish the down-to-up transition
@@ -82,7 +103,7 @@ END{if(fdb!=2||d!=2||m!=2)exit 1}
 ${fixtureProof}
 {print}' ) || return 1
  [[ $(printf '%s\\n' "$project"|digest) = "$original" ]] || return 1
- ${ntp||category?'[[ "$original" = "$prior" ]] && [[ $(sha256sum /config/bigip.conf /config/bigip_base.conf|digest) = "$saved" ]]; return $?':''}
+ ${ntp||category||partition?'[[ "$original" = "$prior" ]] && [[ $(sha256sum /config/bigip.conf /config/bigip_base.conf|digest) = "$saved" ]]; return $?':''}
  # Compare with the previous image too. The schedule counter is never
  # reset on the device or ignored by the transaction guard.
  [[ $(printf '%s\\n' "$project" | awk '
@@ -106,9 +127,11 @@ echo RESTORED
 export async function cleanupFixture(guest,client,confirm,grant,root){
  const ntp=grant.wizardFixture==='qa106-ntp-recovery';
  const category=grant.wizardFixture==='qa106-category-recovery';
- const script=cleanupProgram(grant.references[category?1:0],grant.cleanup,ntp,category);
- const prefix=root+'/trial-'+grant.cleanup.journal+(category?'-qa106-linux2-':ntp?'-qa106-linux1-':'-qa106-docker1-');
- const phases=category?['setup','settings-0-deploy','settings-0-rollback','settings-1-deploy','settings-1-rollback','settings-2-deploy','failure-QA_UNCONFIRMED']:ntp?['setup','extended-0-deploy','extended-0-rollback','extended-1-deploy','extended-1-rollback','extended-2-deploy','failure-QA_UNCONFIRMED']:['setup','browser-0-deploy','failure-QA_UNCONFIRMED'];
+ const partition=grant.wizardFixture==='qa106-partition-recovery';
+ const script=cleanupProgram(grant.references[category||partition?1:0],grant.cleanup,ntp,category,partition);
+ const prefix=root+'/trial-'+grant.cleanup.journal+(category||partition?'-qa106-linux2-':ntp?'-qa106-linux1-':'-qa106-docker1-');
+ const phases=partition?['setup','plain-AAAAAAAAAAAAAAAA','traced-AAAAAAAAAAAAAAAA',
+  'empty-0-deploy','empty-0-rollback','empty-1-deploy','empty-1-rollback','empty-2-deploy','failure-QA_UNCONFIRMED']:category?['setup','settings-0-deploy','settings-0-rollback','settings-1-deploy','settings-1-rollback','settings-2-deploy','failure-QA_UNCONFIRMED']:ntp?['setup','extended-0-deploy','extended-0-rollback','extended-1-deploy','extended-1-rollback','extended-2-deploy','failure-QA_UNCONFIRMED']:['setup','browser-0-deploy','failure-QA_UNCONFIRMED'];
  for(const [i,key] of phases.entries()){
   const stage=JSON.parse(protectedFile(prefix+'stage-'+(i+1)+'.json',2048));
   check(stage.value===key&&stage.at<grant.issued);

@@ -167,3 +167,26 @@ if proof; then echo PASS; else echo BLOCK;fi
   assert.equal(result.trim(),data===post?'PASS':'BLOCK');
  }
 });
+
+test('partition cleanup on APM requires both generated sandboxes, empty partition and exact folder',{skip},()=>{
+ const post=listing+"apm resource sandbox qa_studio/citrix-client-package {\n    base-uri /qa_studio/public/citrix\n    description \"Sandbox for Citrix client package files\"\n    partition qa_studio\n}\napm resource sandbox qa_studio/hosted-content {\n    base-uri /qa_studio/public/share\n    description \"Sandbox for static contents\"\n    partition qa_studio\n}\nauth partition qa_studio { }\nsys folder qa_studio {\n    device-group none\n    inherited-devicegroup true\n    inherited-traffic-group true\n    traffic-group Common/traffic-group-1\n}\n";
+  'sys url-db url-category Common/qa_category {\n    cat-id 0\n    cat-number 1920\n    display-name qa\n    f5-id 17020\n    is-custom true\n}\n';
+ const target={...ref,name:'F5BIGIP2',modules:'apm,ltm'};
+ for(const data of [post,post.replace('citrix-client','other'),post.replace('hosted-content','other'),post.replace('qa_studio','another'),post.replace('device-group none','device-group other'),post.replace('errors 3','errors 4'),listing]){
+  const args={...cleanup,side:'2',prior:ref.running,dirty:raw(data)};
+  assert.throws(()=>cleanupProgram(ref,args,false,false,true));
+  const program=cleanupProgram(target,args,false,false,true);
+  shell(program,true);
+  assert.ok(program.includes(remove.replace('remove=(', "remove=('delete auth partition qa_studio' ")));
+  const proof=program.slice(program.indexOf('\noriginal='+ref.running),program.indexOf('\nfor i in {1..30};do proof'));
+  const result=shell(`set -o pipefail
+PATH=/usr/bin:/bin
+tmsh(){ printf '%s' '${data}'; }
+sha256sum(){ [[ "$*" = '/config/bigip.conf /config/bigip_base.conf' ]] && echo synthetic; }
+digest(){ command sha256sum | awk '{print $1}'; }
+${proof}
+if proof; then echo PASS; else echo BLOCK;fi
+`);
+  assert.equal(result.trim(),data===post?'PASS':'BLOCK');
+ }
+});
