@@ -31,8 +31,23 @@ other(){
   sub(/ \{.*$/,"",key)
   if(match(key,/ [a-zA-Z0-9_-][a-zA-Z0-9_.-]*\//)) key=substr(key,1,RSTART) "/" substr(key,RSTART+1)
   skip=(key in touched)
+  # Preserve every other property on singletons. Match only a top-level
+  # server list and its nested lines, including the empty-list form.
+  field=""
+  if (skip && key=="sys ntp") field="servers"
+  if (skip && key=="sys syslog") field="remote-servers"
+  if (field!="") skip=0
  }
+ field!="" && $0 ~ ("^    " field " ") {
+  if ($0 ~ /\{$/) inside=1
+  else if ($0 !~ / (none|\{ [^{}]* \})$/) exit 1
+  next
+ }
+ inside && /^    }$/ {inside=0;next}
+ inside && /^        / {next}
+ inside {exit 1}
  !skip {print}
+ END {if(inside)exit 1}
  /^}/ {skip=0}' | digest) || return 1
  printf '%s\n' "$result"
 }

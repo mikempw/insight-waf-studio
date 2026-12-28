@@ -134,6 +134,7 @@ const files=[
 'applications.mjs',
 'applications.css',
 'change-wizard.mjs',
+'extended-operations.mjs','access-operations.mjs','afm-operations.mjs','dns-operations.mjs','ltm-operations.mjs','platform-operations.mjs','shared-operations.mjs','system-operations.mjs',
 'recorded-batches.mjs',
 'rc91-tmsh.mjs',
 'rc91-tmsh-data.mjs',

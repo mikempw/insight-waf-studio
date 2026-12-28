@@ -9,7 +9,8 @@ import {get} from 'node:http';
 import {settings} from './studio-live.mjs';
 import {hash} from '../lib/live-verify.mjs';
 import {planQualification} from '../lib/plan-qualification.mjs';
-import {requirePlan as check} from '../lib/verified-plan.mjs';
+import {requireExtendedQualification} from '../lib/extended-qualification.mjs';
+import {requirePlan as check,compileProposal} from '../lib/verified-plan.mjs';
 import {callPlan} from '../lib/plan-mcp.mjs';
 
 export function servicePolicy(text){
@@ -67,6 +68,12 @@ async function perform(action,args,user,valid){
   const guest=sshArguments(current,join(dir,'known_hosts'));
   const db=new DatabaseSync(join(dir,'live.sqlite'));
   try{
+   if(action==='review'||action==='deploy'){
+    const change=action==='review'?args.change:JSON.parse(db.prepare('SELECT plan FROM changes WHERE id=? AND target=?').get(args.receipt,target)?.plan??'{}').change;
+    check(change,'CONSUMED');
+    const rows=compileProposal(change);
+    if(rows[0].extension)requireExtendedQualification(rows);
+   }
    const result=await callPlan(action,args,{guest,db,actor,target,
     confirm(){check(valid()&&JSON.stringify(current)===JSON.stringify(enroll()),'ENROLLMENT_CHANGED')},
     async probe(phase){

@@ -13,11 +13,12 @@ import {attendedLines,builder} from './temporal-attended.mjs';
 import {fixtureGroups as fixedGroups,platforms} from './scope106.mjs';
 import {mixedBatch} from './qa106-fixtures.mjs';
 import {launchBrowser} from './ui106-browser.mjs';
-const fixtureGroups={...fixedGroups,mixed:[mixedBatch],browser:[fixedGroups.service[0].split('\n')[0]]};
+import {extendedSamples} from '../public/extended-operations.mjs';
+const fixtureGroups={...fixedGroups,extended:extendedSamples,mixed:[mixedBatch],browser:[fixedGroups.service[0].split('\n')[0]]};
 import {wizardHttp} from './attended-http.mjs';
 const check=x=>{if(!x)throw Error('QA_UNCONFIRMED')};
 const snapshot=/^17\.5\.1\.6 0\.0\.25 (?:nominal|minimum|dedicated) Standalone(?: [a-f0-9]{64}){3}$/;
-const waves={mixed:['mixed'],browser:['browser'],core:['service'],edges:['interface','ssl','network','priority']};
+const waves={extended:['extended'],mixed:['mixed'],browser:['browser'],core:['service'],edges:['interface','ssl','network','priority']};
 export function qaScope(platform,wave){
  return platforms.includes(platform)&&Object.hasOwn(waves,wave)?
   hash(JSON.stringify([platform,wave,waves[wave].map(g=>fixtureGroups[g])])):null;
@@ -46,6 +47,10 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
    records.push(result);
    return {change,rows:compileProposal(change),result,plan:{format:2,change}};
   });
+  if(group==='extended'){
+   for(const p of groupPlans)schedule.push({...p,action:'deploy'},{...p,action:'rollback'});
+   continue;
+  }
   for(const p of groupPlans)schedule.push({...p,action:'deploy'});
   for(const p of groupPlans.reverse())schedule.push({...p,action:'rollback'});
  }
