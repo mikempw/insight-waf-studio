@@ -12,7 +12,9 @@ import {sha,protectedFile} from '../lib/rc88-saved-config.mjs';
 const check=x=>{if(!x)throw Error('Recovery rehearsal unconfirmed')};
 const root=userInfo().homedir+'/.local/state/insight-studio';
 const helper=readFileSync(new URL('rc94-isolate.py',import.meta.url),'utf8').replaceAll('\r\n','\n');
-const secondaryLinks=new WeakMap();
+const enrolledLinks=new WeakMap();
+const labProfiles=['asm,ltm','apm,ltm','afm,asm,avr,gtm,ltm'];
+let moduleBusy=false;
 const quote=s=>"'"+s.replaceAll("'","'\\''")+"'";
 export function connect(host,sockets,anchor,index){
  const {binding}=original();
@@ -29,7 +31,7 @@ export function connect(host,sockets,anchor,index){
  const target=targets[index];
  check(target.name==='F5BIGIP'+(index+1)&&/^[0-9a-f:]{17}$/.test(target.mac));
  const result={target,hypervisor:link(2,controller),guest:link(index,target.host)};
- if(index===1)secondaryLinks.set(result,structuredClone(result));
+ enrolledLinks.set(result,{index,pinned:structuredClone(result)});
  return result;
 }
 export function observe(link,index,expectedFixture){
@@ -62,11 +64,10 @@ export async function isolated(link,index,reference,work,fixture){
  return runIsolated(link,index,reference,work,fixture);
 }
 
-// Only the second enrolled link and its explicitly disposable copy can
-// request a change of provisioned modules. The ordinary path cannot opt in.
+// The WAF copy rehearsal remains exclusive to the second enrolled link.
 export async function isolatedCopy(link,reference,stage,work){
- const pinned=secondaryLinks.get(link);
- check(arguments.length===4&&pinned&&same(pinned,link)&&typeof work==='function'&&
+ const {index,pinned}=enrolledLinks.get(link)??{};
+ check(arguments.length===4&&index===1&&same(pinned,link)&&typeof work==='function'&&
   ['provision','guard'].includes(stage)&&reference?.disposableCopy===true&&
   Object.hasOwn(reference,'disposableCopy')&&reference.name==='F5BIGIP2'&&
   reference.target===sha(pinned.target.host)&&reference.modules===(stage==='provision'?'apm,ltm':'asm,ltm')&&
@@ -74,7 +75,26 @@ export async function isolatedCopy(link,reference,stage,work){
  return runIsolated(structuredClone(pinned),1,structuredClone(reference),work,undefined,stage);
 }
 
-async function runIsolated(link,index,reference,work,fixture,stage){
+// Separate attended lab scope. The caller owns the cross-process Studio
+// reservation. Never accept a fallback target, a recovery fixture, a second
+// concurrent slot or an instruction to select an arbitrary host disk.
+export async function isolatedModule(link,index,reference,stage,work){
+ const enrolled=enrolledLinks.get(link);
+ check(arguments.length===5&&!moduleBusy&&enrolled&&enrolled.index===index&&same(enrolled.pinned,link)&&
+  ['provision','guard'].includes(stage)&&typeof work==='function'&&reference&&
+  Object.getPrototypeOf(reference)===Object.prototype&&
+  same(Object.keys(reference).sort(),['boot','config','disposableCopy','modules','name','point','running','saved','target']));
+ const pinned=structuredClone(enrolled.pinned),ref=structuredClone(reference);
+ check(ref.disposableCopy===true&&ref.name===pinned.target.name&&ref.name==='F5BIGIP'+(index+1)&&
+  ref.target===sha(pinned.target.host)&&labProfiles.includes(ref.modules)&&
+  [ref.config,ref.point,ref.running,ref.saved,ref.boot].every(s=>typeof s==='string'&&/^[0-9a-f]{64}$/.test(s)));
+ moduleBusy=true;
+ try{
+  return await runIsolated(pinned,index,ref,work,undefined,stage,true);
+ }finally{moduleBusy=false}
+}
+
+async function runIsolated(link,index,reference,work,fixture,stage,moduleCopy=false){
  const {guest,hypervisor,target:{id,mac}}=link;
  const readGuest=expected=>stage?observeGuest(link,reference.modules):observe(link,index,expected);
  const before=readGuest(fixture);
@@ -82,7 +102,7 @@ async function runIsolated(link,index,reference,work,fixture,stage){
  const {config,point,running,saved,boot}=reference;
  check(same({running:fixture||running,saved,boot},{running:before.running,saved:before.saved,boot:before.boot}));
  const {src,port,dst}=before;
- const child=spawn('/usr/bin/ssh',[...hypervisor,'python3 -c '+quote(helper)+(stage?' disposable-copy':'')],
+ const child=spawn('/usr/bin/ssh',[...hypervisor,'python3 -c '+quote(helper)+(moduleCopy?' module-copy':stage?' disposable-copy':'')],
   {stdio:['pipe','pipe','pipe'],timeout:600000});
  const closed=once(child,'close');
  child.stdin.on('error',()=>{});
@@ -97,6 +117,7 @@ async function runIsolated(link,index,reference,work,fixture,stage){
  const expect=async word=>check((await stream.next()).value===word);
  const confirm=async()=>{child.stdin.write('confirm\n');await expect('ISOLATED')};
  const copy=stage?{disposableCopy:true,stage}:{};
+ if(moduleCopy)Object.assign(copy,{modules:reference.modules,target:reference.target});
  child.stdin.write(JSON.stringify({id,mac,slot:index+1,config,point,src,port,dst,...copy})+'\n');
  let result;
  try{
@@ -107,7 +128,7 @@ async function runIsolated(link,index,reference,work,fixture,stage){
   check(same(before,readGuest(fixture)));
   if(fixture)console.error('Recovery phase snapshot');
   await confirm();
-  result=await work(guest,hypervisor,confirm);
+  result=await work(moduleCopy?[...guest]:guest,moduleCopy?[...hypervisor]:hypervisor,confirm);
   if(result?.wave)console.error('Qualification step fixture-closed');
   await confirm();
   if(stage==='provision'){

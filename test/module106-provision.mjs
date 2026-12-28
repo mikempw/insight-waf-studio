@@ -1,0 +1,143 @@
+// Attended lab only. The supervisor owns the durable one-shot grant,
+// reserves the VE, verifies clone origin and original disk counters, and
+// confirms management isolation. Recheck that binding before every SUBMIT.
+// Acknowledgement does not establish startup, entitlement or restoration.
+import {lstatSync,realpathSync,readFileSync} from 'node:fs';
+import {once} from 'node:events';
+import process from 'node:process';
+import {isIPv4} from 'node:net';
+import {createInterface} from 'node:readline';
+import {isDeepStrictEqual as same} from 'node:util';
+import {hash,submitProgram} from '../lib/live-verify.mjs';
+import {openGuest} from '../lib/plan-runtime.mjs';
+
+const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8').replaceAll('\r\n','\n');
+const check=(ok,code='MODULE_COPY_SCOPE')=>{if(!ok)throw Error(code)};
+const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+const requested='afm,asm,avr,gtm,ltm';
+const families='afm apm asm avr cgnat dos fps gtm ilx lc ltm pem sslo swg urldb'.split(' ');
+const consumed=new Set();
+const batch=lines=>"('"+lines.join("' '")+"')";
+const command=(name,level)=>'modify sys provision '+name+' level '+level;
+
+function scope(ref){
+ check(ref?.disposableCopy===true&&
+  ((ref.name==='F5BIGIP1'&&ref.modules==='asm,ltm')||(ref.name==='F5BIGIP2'&&ref.modules==='apm,ltm'))&&
+  [ref.target,ref.running,ref.saved,ref.boot,ref.config,ref.point].every(hex));
+ const current=ref.modules.split(',');
+ const levels=families.map(m=>m+' '+(current.includes(m)?'nominal':'none')).join('\n');
+ const changes=ref.name==='F5BIGIP2'?['apm','asm','afm','avr','gtm']:['afm','avr','gtm'];
+ const forward=changes.map(m=>command(m,m==='apm'?'none':'nominal'));
+ const inverse=changes.toReversed().map(m=>command(m,current.includes(m)?'nominal':'none'));
+ return {forward,inverse,levels};
+}
+
+export function provisionProgram(ref){
+ check(arguments.length===1);
+ const {forward,inverse,levels}=scope(ref);
+ const interactive=read('offline/src/interactive.sh')
+  .replace('coproc LAB { /bin/script','coproc LAB { timeout -k 2 35 /bin/script')
+  .replace('stty cols 2048; tmsh -q','stty cols 2048; timeout --foreground -k 1 30 tmsh -q');
+ const length='(( $# == '+forward.length+' ))';
+ const commit=submitProgram().replace('commit_priority() (','commit_copy() (').replace('(( $# == 1 ))',length);
+ const lock=read('lib/live-guard.sh').replace('guard_submission(){','check_baseline(){');
+ check(interactive.includes('timeout -k 2 35')&&interactive.includes('timeout --foreground')&&
+  commit.includes('commit_copy() (')&&commit.includes(length)&&lock.includes('check_baseline(){')&&
+  commit.includes("guard_submission && send_line 'submit cli transaction'"));
+ return [read('offline/src/probe.sh'),interactive,commit,'exec 3<&0 4>&1 </dev/null',
+  'boot='+ref.boot,'saved='+ref.saved,'running='+ref.running,lock,read('offline/src/transport-probe.sh'),
+  'unset LC_ALL','expected=$first',"levels='"+levels+"'",
+  'forward='+batch(forward),'inverse='+batch(inverse),`
+same(){ local now; now=$(snapshot) && [[ "$now" = "$1" ]]; }
+baseline(){
+ local empty active stored
+ check_baseline || return 1
+ stored=$(sha256sum /config/bigip.conf /config/bigip_base.conf | digest) && [[ "$stored" = "$saved" ]] || return 1
+ tmsh -q list cm device one-line | awk 'END{exit NR!=1 || $1!="cm" || $2!="device" || NF<4}' || return 1
+ tmsh -q show sys mcp-state | grep -qw full-config-load-succeed || return 1
+ active=$(tmsh -q list sys provision level | LC_ALL=C awk '
+  $1=="sys" && $2=="provision" && NF==4 && $3~/^[a-z][a-z0-9-]*$/ && $4=="{" {
+   if(module || seen[$3]++)bad=1
+   module=$3; next
+  }
+  $1=="level" && NF==2 && ($2=="nominal" || $2=="none") {
+   if(!module || level)bad=1
+   level=$2; next
+  }
+  $1=="}" && NF==1 {
+   if(!module || !level)bad=1
+   print module,level
+   module=""; level=""; next
+  }
+  NF{bad=1}
+  END{if(module || level || bad)exit 1}
+ ' | LC_ALL=C sort) && [[ "$active" = "$levels" ]] || return 1
+ empty=$(tmsh -q -c 'cd /; list net vlan recursive; list net self recursive; list ltm node recursive; list ltm pool recursive; list ltm virtual recursive; list ltm virtual-address recursive') &&
+ [[ -z "$empty" ]]
+}
+guard_submission(){
+ local action
+ baseline && echo VALIDATED >&4 &&
+ IFS= read -r -t 10 -u 3 action && [[ "$action" = SUBMIT ]] && baseline
+}
+discard(){
+ local report
+ report=$(interactive_check "$@") && [[ "$report" = CLEAN ]] && baseline
+}
+[[ "$mode" = PTY && "$first" = "17.5.1.6 0.0.25 nominal Standalone $running "* ]] && baseline || exit 81
+discard "\${forward[@]}" || exit 82
+discard "\${inverse[@]}" || exit 83
+discard "\${forward[@]}" "\${inverse[@]}" || exit 84
+result=$(commit_copy "\${forward[@]}") && [[ "$result" = CLEAN ]] || exit 85
+echo REQUESTED
+`].join('\n');
+}
+
+function transport(guest,ref){
+ check(Array.isArray(guest)&&typeof guest.at(-1)==='string');
+ const host=guest.at(-1).slice(5),socket=guest[4];
+ check(isIPv4(host)&&hash(host)===ref.target&&typeof socket==='string'&&
+  same(guest,['-T','-F','/dev/null','-S',socket,'-oBatchMode=yes','-oProxyCommand=false','--','root@'+host]));
+ const stat=lstatSync(socket);
+ check(realpathSync(socket)===socket&&stat.isSocket()&&stat.uid===process.getuid()&&(stat.mode&0o077)===0);
+ return [stat.dev,stat.ino];
+}
+
+export async function provision(guest,confirm,reference){
+ check(arguments.length===3&&typeof confirm==='function'&&process.platform==='linux');
+ const ref=structuredClone(reference),args=structuredClone(guest);
+ const script=provisionProgram(ref),{forward,inverse}=scope(ref);
+ const socket=transport(args,ref),id=ref.target+ref.point+ref.boot;
+ const authorize=async()=>{
+  let timer;
+  try{
+   const expiry=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('MODULE_COPY_ISOLATION')),10000)});
+   check(await Promise.race([expiry,confirm()])===true,'MODULE_COPY_ISOLATION');
+   check(same(guest,args)&&same(reference,ref)&&same(socket,transport(args,ref)));
+  }finally{clearTimeout(timer)}
+ };
+ check(!consumed.has(id),'MODULE_COPY_REPLAY');
+ consumed.add(id);
+ await authorize();
+ const child=openGuest(args,"exec timeout -k 3 180 /bin/bash -c '"+script.replaceAll("'","'\\''")+"'");
+ const closed=once(child,'close');
+ const lines=createInterface({input:child.stdout,crlfDelay:Infinity})[Symbol.asyncIterator]();
+ let submitted=false;
+ try{
+  const first=await lines.next();
+  check(!first.done&&/^PTY 17\.5\.1\.6 0\.0\.25 nominal Standalone(?: [a-f0-9]{64}){3}$/.test(first.value)&&
+   first.value.split(' ')[5]===ref.running,'MODULE_COPY_BASELINE');
+  check((await lines.next()).value==='VALIDATED','MODULE_COPY_VALIDATION');
+  await authorize();
+  submitted=true;
+  child.stdin.end('SUBMIT\n');
+  check((await lines.next()).value==='REQUESTED'&&(await lines.next()).done&&(await closed)[0]===0,'MODULE_COPY_SUBMISSION_UNKNOWN');
+ }finally{
+  child.stdin.end();
+  const [code]=await closed;
+  if(code!==0)console.error('Module copy exit',code,submitted?'after dispatch':'before dispatch');
+ }
+ return {result:'REQUESTED',version:'17.5.1.6',build:'0.0.25',prior:ref.modules,requested,
+  forward:hash(forward.join('\n')),inverse:hash(inverse.join('\n')),validatedAndDiscarded:3,
+  provisioningVerified:false,rollbackVerified:false,productionApproved:false,deploymentEnabled:false};
+}
