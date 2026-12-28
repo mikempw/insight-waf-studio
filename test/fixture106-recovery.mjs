@@ -137,6 +137,7 @@ export async function cleanupFixture(guest,client,confirm,grant,root){
   check(stage.value===key&&stage.at<grant.issued);
  }
  await confirm();
+ console.error('Recovery phase journal');
  const child=openGuest(guest,script),closed=once(child,'close');
  const out=createInterface({input:child.stdout})[Symbol.asyncIterator]();
  try{
@@ -145,6 +146,7 @@ export async function cleanupFixture(guest,client,confirm,grant,root){
   await confirm();
   check(trialHttp(client)==='A'.repeat(16));
   await confirm();
+  console.error('Recovery phase inverse validated');
   child.stdin.end('CLEANUP\n');
   check((await out.next()).value==='RESTORED'&&(await closed)[0]===0);
  }finally{child.stdin.end();const [code]=await closed;if(code)console.error('Recovery exit',code)}

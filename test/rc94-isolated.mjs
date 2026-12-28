@@ -101,7 +101,11 @@ async function runIsolated(link,index,reference,work,fixture,stage){
  let result;
  try{
   await expect('ISOLATED');
+  // Keep the pre-recovery image check strict. Log only the boundary
+  // reached so an isolation race can be distinguished from a dispatch.
+  if(fixture)console.error('Recovery phase isolated');
   check(same(before,readGuest(fixture)));
+  if(fixture)console.error('Recovery phase snapshot');
   await confirm();
   result=await work(guest,hypervisor,confirm);
   if(result?.wave)console.error('Qualification step fixture-closed');
