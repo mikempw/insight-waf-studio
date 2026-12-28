@@ -74,3 +74,44 @@ test('retained changes survive process loss before the activity acknowledgement'
   traffic(row,'AABBA');
  }
 });
+
+test('paired MCPD diagnostics, accepted remedies and the independent rollback constraint',()=>{
+ const rows=evidence('validation',3,'d44020193b94aafa820235aa1a96ff6bdf15f50c939ec69413f3e812c945d460');
+ paired(rows);
+ const expected=[
+  ['missing-pool','FAIL','RUST_UNRESOLVED','01020036:3'],
+  ['missing-pool-corrected','PASS','READY',null],
+  ['missing-client-profile','REVIEW','RUST_UNRESOLVED','01020036:3'],
+  ['missing-client-profile-corrected','PASS','READY',null],
+  ['missing-vlan','REVIEW','RUST_UNRESOLVED','01070277:3'],
+  ['missing-vlan-corrected','PASS','READY',null],
+  ['fixed-tag','PASS','ROLLBACK_BLOCK',null],
+  ['fixed-tag-combined','REVIEW','PAIR','01070061:3'],
+  ['automatic-tag','PASS','READY',null],
+  ['automatic-tag-combined','PASS','PAIR',null]
+ ];
+ for(const r of rows){
+  assert.ok(r.unchanged&&r.validationOnly);
+  assert.deepEqual(r.negative,rows[0].negative);
+  assert.deepEqual(r.negative.map(n=>{
+   assert.equal(n.rust,n.wasm);
+   assert.equal(n.mcpd,n.code?'MCPD_REJECTED':'ACCEPTED');
+   return [n.id,n.rust,n.guard,n.code];
+  }),expected);
+ }
+});
+
+test('stale approval stops before dispatch, both verified changes roll back under fresh receipts',()=>{
+ const rows=evidence('drift',3,'7f724c6adb076a92c86d9e2315838ebbfd525d2a7c37bbb3574aca54a48c2724');
+ paired(rows);
+ for(const {drift:r} of rows){
+  assert.equal(r.stale,'DRIFT');
+  assert.deepEqual(r.delivery,['RETAINED','NOT_SENT','RESTORED','RETAINED','RESTORED']);
+  assert.deepEqual(r.node,['REVIEWED','DISPATCHING','RETAINED','RESTORING','RESTORED']);
+  assert.deepEqual(r.vlan,r.node);
+  assert.deepEqual(r.staleHistory,['REVIEWED']);
+  assert.equal(r.staleStage,'SUPERSEDED');
+  assert.ok(r.freshReceipt&&r.replayRejected);
+  traffic(r,'AAAAAAAAA');
+ }
+});

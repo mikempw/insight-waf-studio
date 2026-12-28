@@ -1,0 +1,379 @@
+{
+  "version": "1.06",
+  "source": "58a413fa2f7c8a9f3f3b4176d647befc888d9768",
+  "stage": 3,
+  "trials": [
+    {
+      "grant": "9b2ec79d5ccd54cc926d72276a3d5839a48209d82d70704723f09b7796485a36",
+      "trial": "272f400fec1953ec044792163832bd7f04f60906da3e6cb114b02c2a8a72b789",
+      "started": 1798433305813,
+      "finished": 1798433606044,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "asm,ltm",
+        "wave": "drift",
+        "platform": "linux",
+        "drift": {
+          "candidate": "60ee930fb392850227cc5a91dd16e35b5a0180a85e5ef136a8ef9ee3a98fb920",
+          "intervening": "1785a38d6055a8f543d9150997346ba0dfbfcfbca0728edeb70f306ccc354fea",
+          "stale": "DRIFT",
+          "delivery": [
+            "RETAINED",
+            "NOT_SENT",
+            "RESTORED",
+            "RETAINED",
+            "RESTORED"
+          ],
+          "node": [
+            "REVIEWED",
+            "DISPATCHING",
+            "RETAINED",
+            "RESTORING",
+            "RESTORED"
+          ],
+          "vlan": [
+            "REVIEWED",
+            "DISPATCHING",
+            "RETAINED",
+            "RESTORING",
+            "RESTORED"
+          ],
+          "staleHistory": [
+            "REVIEWED"
+          ],
+          "staleStage": "SUPERSEDED",
+          "freshReceipt": true,
+          "replayRejected": true,
+          "samples": [
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA"
+          ]
+        },
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    },
+    {
+      "grant": "61389797ff83ab55f7cd77ca4ea036564122c108703328015aa54590aacb5119",
+      "trial": "272f400fec1953ec044792163832bd7f04f60906da3e6cb114b02c2a8a72b789",
+      "started": 1798433641748,
+      "finished": 1798433927357,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,ltm",
+        "wave": "drift",
+        "platform": "linux",
+        "drift": {
+          "candidate": "60ee930fb392850227cc5a91dd16e35b5a0180a85e5ef136a8ef9ee3a98fb920",
+          "intervening": "1785a38d6055a8f543d9150997346ba0dfbfcfbca0728edeb70f306ccc354fea",
+          "stale": "DRIFT",
+          "delivery": [
+            "RETAINED",
+            "NOT_SENT",
+            "RESTORED",
+            "RETAINED",
+            "RESTORED"
+          ],
+          "node": [
+            "REVIEWED",
+            "DISPATCHING",
+            "RETAINED",
+            "RESTORING",
+            "RESTORED"
+          ],
+          "vlan": [
+            "REVIEWED",
+            "DISPATCHING",
+            "RETAINED",
+            "RESTORING",
+            "RESTORED"
+          ],
+          "staleHistory": [
+            "REVIEWED"
+          ],
+          "staleStage": "SUPERSEDED",
+          "freshReceipt": true,
+          "replayRejected": true,
+          "samples": [
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA"
+          ]
+        },
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    },
+    {
+      "grant": "1b1a40a0dfe411d945b3c5e73428c1430b84a6f14c82b3de827af3e693ad8d3e",
+      "trial": "272f400fec1953ec044792163832bd7f04f60906da3e6cb114b02c2a8a72b789",
+      "started": 1798433965476,
+      "finished": 1798434285290,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "asm,ltm",
+        "wave": "drift",
+        "platform": "win32",
+        "drift": {
+          "candidate": "60ee930fb392850227cc5a91dd16e35b5a0180a85e5ef136a8ef9ee3a98fb920",
+          "intervening": "1785a38d6055a8f543d9150997346ba0dfbfcfbca0728edeb70f306ccc354fea",
+          "stale": "DRIFT",
+          "delivery": [
+            "RETAINED",
+            "NOT_SENT",
+            "RESTORED",
+            "RETAINED",
+            "RESTORED"
+          ],
+          "node": [
+            "REVIEWED",
+            "DISPATCHING",
+            "RETAINED",
+            "RESTORING",
+            "RESTORED"
+          ],
+          "vlan": [
+            "REVIEWED",
+            "DISPATCHING",
+            "RETAINED",
+            "RESTORING",
+            "RESTORED"
+          ],
+          "staleHistory": [
+            "REVIEWED"
+          ],
+          "staleStage": "SUPERSEDED",
+          "freshReceipt": true,
+          "replayRejected": true,
+          "samples": [
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA"
+          ]
+        },
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    },
+    {
+      "grant": "468e788c3abf26c8735bb39159bb25dcbdb86c0ee0369985d88aa55571f3ed77",
+      "trial": "272f400fec1953ec044792163832bd7f04f60906da3e6cb114b02c2a8a72b789",
+      "started": 1798434322141,
+      "finished": 1798434619970,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,ltm",
+        "wave": "drift",
+        "platform": "win32",
+        "drift": {
+          "candidate": "60ee930fb392850227cc5a91dd16e35b5a0180a85e5ef136a8ef9ee3a98fb920",
+          "intervening": "1785a38d6055a8f543d9150997346ba0dfbfcfbca0728edeb70f306ccc354fea",
+          "stale": "DRIFT",
+          "delivery": [
+            "RETAINED",
+            "NOT_SENT",
+            "RESTORED",
+            "RETAINED",
+            "RESTORED"
+          ],
+          "node": [
+            "REVIEWED",
+            "DISPATCHING",
+            "RETAINED",
+            "RESTORING",
+            "RESTORED"
+          ],
+          "vlan": [
+            "REVIEWED",
+            "DISPATCHING",
+            "RETAINED",
+            "RESTORING",
+            "RESTORED"
+          ],
+          "staleHistory": [
+            "REVIEWED"
+          ],
+          "staleStage": "SUPERSEDED",
+          "freshReceipt": true,
+          "replayRejected": true,
+          "samples": [
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA"
+          ]
+        },
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    },
+    {
+      "grant": "2ddcdaa7648f479382a08fb7f5bdabcd16779049543172f826f55aa1f9c439e9",
+      "trial": "272f400fec1953ec044792163832bd7f04f60906da3e6cb114b02c2a8a72b789",
+      "started": 1798435119480,
+      "finished": 1798435417630,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "asm,ltm",
+        "wave": "drift",
+        "platform": "docker",
+        "drift": {
+          "candidate": "60ee930fb392850227cc5a91dd16e35b5a0180a85e5ef136a8ef9ee3a98fb920",
+          "intervening": "1785a38d6055a8f543d9150997346ba0dfbfcfbca0728edeb70f306ccc354fea",
+          "stale": "DRIFT",
+          "delivery": [
+            "RETAINED",
+            "NOT_SENT",
+            "RESTORED",
+            "RETAINED",
+            "RESTORED"
+          ],
+          "node": [
+            "REVIEWED",
+            "DISPATCHING",
+            "RETAINED",
+            "RESTORING",
+            "RESTORED"
+          ],
+          "vlan": [
+            "REVIEWED",
+            "DISPATCHING",
+            "RETAINED",
+            "RESTORING",
+            "RESTORED"
+          ],
+          "staleHistory": [
+            "REVIEWED"
+          ],
+          "staleStage": "SUPERSEDED",
+          "freshReceipt": true,
+          "replayRejected": true,
+          "samples": [
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA"
+          ]
+        },
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    },
+    {
+      "grant": "eb7d9b3d7de404fd22541233ed3cec62672743e2828e04b76cbaf08a02641a30",
+      "trial": "272f400fec1953ec044792163832bd7f04f60906da3e6cb114b02c2a8a72b789",
+      "started": 1798435457077,
+      "finished": 1798435747157,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,ltm",
+        "wave": "drift",
+        "platform": "docker",
+        "drift": {
+          "candidate": "60ee930fb392850227cc5a91dd16e35b5a0180a85e5ef136a8ef9ee3a98fb920",
+          "intervening": "1785a38d6055a8f543d9150997346ba0dfbfcfbca0728edeb70f306ccc354fea",
+          "stale": "DRIFT",
+          "delivery": [
+            "RETAINED",
+            "NOT_SENT",
+            "RESTORED",
+            "RETAINED",
+            "RESTORED"
+          ],
+          "node": [
+            "REVIEWED",
+            "DISPATCHING",
+            "RETAINED",
+            "RESTORING",
+            "RESTORED"
+          ],
+          "vlan": [
+            "REVIEWED",
+            "DISPATCHING",
+            "RETAINED",
+            "RESTORING",
+            "RESTORED"
+          ],
+          "staleHistory": [
+            "REVIEWED"
+          ],
+          "staleStage": "SUPERSEDED",
+          "freshReceipt": true,
+          "replayRejected": true,
+          "samples": [
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA",
+            "AAAAAAAAAAAAAAAA"
+          ]
+        },
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    }
+  ]
+}
