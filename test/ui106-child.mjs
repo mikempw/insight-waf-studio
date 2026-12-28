@@ -55,13 +55,15 @@ async function run(){
  os.userInfo=()=>({...user});
  os.homedir=()=>home;
  syncBuiltinESMExports();
+ // Check the disposable directory before redirecting USERPROFILE. Starting
+ // PowerShell for the ACL check can create AppData in a new Windows profile.
+ const {controllerDir,enrollmentDir,privatePaths,initializeEnrollment,readEnrollment}=await import(file('lib/controller-store.mjs'));
+ privatePaths(home);
+ assert.deepEqual(readdirSync(home),[]);
  for(const key of Object.keys(process.env)){
   if(!/^(PATH|SystemRoot|WINDIR|COMSPEC|TEMP|TMP|TMPDIR|LANG|PATHEXT)$/i.test(key))delete process.env[key];
  }
  Object.assign(process.env,{HOME:home,USERPROFILE:home,PORT:String(port)});
- const {controllerDir,enrollmentDir,privatePaths,initializeEnrollment,readEnrollment}=await import(file('lib/controller-store.mjs'));
- privatePaths(home);
- assert.deepEqual(readdirSync(home),[]);
  assert.equal(controllerDir,join(home,'.insight-studio-controller'));
  assert.equal(enrollmentDir,join(home,'.insight-studio-live'));
  assert.ok(!existsSync(controllerDir)&&!existsSync(enrollmentDir));
