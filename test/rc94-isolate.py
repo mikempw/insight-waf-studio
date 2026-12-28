@@ -111,13 +111,21 @@ def isolate(stack,port,bridge,side):
         run('ip','-n',ns,'addr','add',addr+'/29','dev','eth0')
 
 backend="""
-import http.server,threading
+import http.server,threading,time,sys
 class Origin(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
+        sample=self.headers.get('X-Studio-Sample','')
+        start=self.headers.get('X-Studio-Start','')
+        trace=sample.isdecimal() and start.isdecimal() and len(sample)<=2 and len(start)<=18
+        if trace:
+            elapsed=int(time.monotonic()*1000000)-int(start)
+            print('ST94ORIGIN',int(sample),elapsed,'received',file=sys.stderr,flush=True)
         self.send_response(200)
         self.send_header('Content-Length','1')
         self.end_headers()
         self.wfile.write(self.server.label)
+        if trace:
+            print('ST94ORIGIN',int(sample),int(time.monotonic()*1000000)-int(start),'sent',file=sys.stderr,flush=True)
     def log_message(self,*args):
         pass
 servers=[]
@@ -148,7 +156,7 @@ def protect(x,copy=False):
         for i,p in enumerate(ports[1:],1):
             isolate(stack,p,'st94br'+str(i),{1:'client',2:'backend'}.get(i))
         server=subprocess.Popen(['ip','netns','exec','st94backend','python3','-c',backend],
-                                stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                                stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=sys.stderr)
         stack.callback(stop,server)
         time.sleep(0.6)
         until=time.monotonic()+540

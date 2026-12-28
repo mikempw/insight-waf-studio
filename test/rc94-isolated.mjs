@@ -90,6 +90,7 @@ async function runIsolated(link,index,reference,work,fixture,stage){
   for(const line of b.toString().split('\n')){
    const m=/File "<string>", line (\d+)/.exec(line);
    if(m)console.error('Isolation helper line',m[1]);
+   if(/^ST94ORIGIN (?:[1-9]|1[0-6]) [0-9]{1,9} (?:received|sent)$/.test(line))console.error(line);
   }
  });
  const stream=createInterface({input:child.stdout,crlfDelay:Infinity})[Symbol.asyncIterator]();

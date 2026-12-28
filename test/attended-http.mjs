@@ -33,7 +33,9 @@ for index in range(16):
   c.connect()
   phase='SEND'
   if timing: connected=int((time.monotonic()-started)*1000000)
-  c.request('GET','/',headers={'Connection':'close'})
+  headers={'Connection':'close'}
+  if timing: headers.update({'X-Studio-Sample':str(index+1),'X-Studio-Start':str(int(started*1000000))})
+  c.request('GET','/',headers=headers)
   phase='RESPONSE'
   if timing: sent=int((time.monotonic()-started)*1000000)
   r=c.getresponse()
