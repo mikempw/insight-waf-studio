@@ -10,7 +10,7 @@ The [coverage table](TASK-LIMITS-106.md) describes the 36 typed previews, 24 loc
 node --test --test-concurrency=1 test/extended*.test.mjs test/*-task-review.test.mjs test/*-operations.test.mjs test/operation-exercise.test.mjs test/fixture106-recovery.test.mjs
 ```
 
-Use the isolated package walkthrough in `test/qa-ui106.py` for each target. It checks the original flows, all 62 additional forms and the ten eligible standalone review buttons and the held inverse-only URL update action. It blocks device calls. The MCP trials use two real BIG-IP VEs through a shared lab supervisor.
+Use the isolated package walkthrough in `test/qa-ui106.py` for each target. It checks the original flows, all 62 additional forms and 18 eligible standalone review buttons and the held inverse-only URL update action. It blocks device calls. The MCP trials use two real BIG-IP VEs through a shared lab supervisor.
 
 ## Run Studio
 

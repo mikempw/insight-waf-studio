@@ -115,3 +115,28 @@ test('staging refusals, uncertainty and MCPD rejections are distinct outcomes',(
  both('corrections','app','CLEAN','REJECTED 01020036:3');
  for(const id of ['device-group','traffic-group'])both('corrections',id,'CLEAN','CLEAN');
 });
+
+test('four recovery holds receive only absolute and relative /Common spellings in discarded transactions',async()=>{
+ const {recoveryVectors,recoveryProgram,recoveryScope}=await import('./extended106-trial.mjs');
+ const rows=recoveryVectors();
+ assert.equal(rows.length,16);
+ assert.equal(new Set(rows.map(r=>r[0])).size,16);
+ assert.equal(recoveryScope(),'3bfd735629298c0a46e2b760677950a277aa4210910949922d044bd173cd0ad7');
+ assert.notEqual(recoveryScope(),surveyScope());
+ for(const [name,forward,undo] of rows){
+  const [kind,a,b]=name.split('-');
+  const [,original,inverse]=[...vectors('initial'),...vectors('corrections')].find(v=>v[0]===kind);
+  const variant=(label,c)=>label==='absolute'?c:c.replace('/Common/','');
+  assert.deepEqual([forward,undo],[variant(a,original),variant(b,inverse)]);
+ }
+ rows[0][1]='tamper';
+ for(const modules of profiles){
+  const ref={modules,running:hash('r'),saved:hash('s'),boot:hash('b')};
+  const script=recoveryProgram(ref);
+  assert.doesNotMatch(script,/tamper|submit cli transaction(?! validate-only)|commit_priority|save sys config/);
+  assert.equal(script.match(/^probe_pair /gm).length,16);
+  assert.throws(()=>recoveryProgram(ref,rows));
+  assert.throws(()=>recoveryProgram({...ref,disposableCopy:true}));
+  assert.throws(()=>recoveryProgram({...ref,modules:'ltm'}));
+ }
+});

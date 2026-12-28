@@ -34,7 +34,7 @@ export function trialCode(){
   'module106-provision.mjs','module106-survey.mjs','module106-grant.mjs','module106-exercise.mjs',
   '../lib/gtm-model106.mjs','../lib/gtm-inventory106.sh','../lib/afm-model106.mjs','../lib/afm-inventory106.sh',
   '../lib/profiles-model106.mjs','../lib/profiles-inventory106.sh',
-  'rc94-isolate.py','extended106-trial.mjs','fixture106-recovery.mjs','cut106.mjs','cut106-child.mjs','cut106-container.mjs','qa106-fixtures.mjs',
+  'rc94-isolate.py','extended106-trial.mjs','module106-diagnostics.mjs','fixture106-recovery.mjs','cut106.mjs','cut106-child.mjs','cut106-container.mjs','qa106-fixtures.mjs',
   'negative106.mjs','negative106-child.mjs','negative106-container.mjs','rc91-transient-trial.mjs',
   'drift106.mjs','drift106-child.mjs','drift106-container.mjs','ui106-child.mjs','ui106-browser.mjs','ui-live106.py',
   'qa106.mjs','qa106-child.mjs','qa106-container.mjs','scope106.mjs',
@@ -206,8 +206,10 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record('guard-result',result);
   return result;
  }
- if(step==='extended-survey'){
-  const {surveyScope,survey}=await import('./extended106-trial.mjs');
+ if(step==='extended-survey'||step==='recovery-survey'){
+  const probes=await import('./extended106-trial.mjs');
+  const {surveyScope,survey}=step==='recovery-survey'?
+   {surveyScope:probes.recoveryScope,survey:probes.recoverySurvey}:probes;
   check(scope==='workflow94'&&grant.wizardFixture===surveyScope()&&grant.expires>Date.now()+540000);
   record(step+side+'-intent',{step,side,validationOnly:true});
   const result=await isolated(links[index],index,grant.references[index],(guest,client,confirm)=>

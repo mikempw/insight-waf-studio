@@ -53,11 +53,32 @@ const corrections=[
  create('rule-list','security firewall rule-list','qa_rules','description qa'),
  create('policy','security firewall policy','qa_policy','description qa')
 ];
+// Compare the same four rejected operations under both literal spellings.
+// The PTY is pinned to /Common. No alternate partition or body is accepted.
+import {diagnosticVectors} from './module106-diagnostics.mjs';
 const fixtures=corrections;
+const spellings=['cache','resolver','app','dos'].flatMap(id=>{
+ const [,create,remove]=[...initial,...corrections].find(row=>row[0]===id);
+ const local=c=>c.replace('/Common/','');
+ const pairs=[create,local(create)].flatMap((f,i)=>[remove,local(remove)].map((r,j)=>
+  [id+'-'+(i?'relative':'absolute')+'-'+(j?'relative':'absolute'),f,r]));
+ if(id!=='dos'){
+  const expected=diagnosticVectors(id,'empty').filter(x=>x.commands.length===2).map(x=>[x.id,...x.commands]);
+  if(JSON.stringify(pairs)!==JSON.stringify(expected))throw Error('SURVEY_VECTOR');
+ }
+ return pairs;
+});
+export const recoveryVectors=()=>structuredClone(spellings);
+export const recoveryScope=()=>hash(JSON.stringify(['paired-spellings',spellings]));
 export const vectors=group=>structuredClone(group==='initial'?initial:group==='corrections'?corrections:[]);
 const check=x=>{if(!x)throw Error('SURVEY_INCOMPLETE')};
 export const surveyScope=()=>hash(JSON.stringify(fixtures));
-export function surveyProgram(ref){
+export function surveyProgram(ref){return program(ref,fixtures)}
+export function recoveryProgram(ref){
+ check(arguments.length===1&&['asm,ltm','apm,ltm'].includes(ref?.modules)&&!ref.disposableCopy);
+ return program(ref,spellings);
+}
+function program(ref,fixtures){
  check([ref.boot,ref.saved,ref.running].every(s=>/^[a-f0-9]{64}$/.test(s)));
  const lock=readFileSync(new URL('../lib/live-guard.sh',import.meta.url),'utf8')
   .replaceAll('\r\n','\n').replace(/commit_current\(\)\{[\s\S]*?\n\}\n/,'');
@@ -92,8 +113,15 @@ probe_pair(){
  check(!/submit cli transaction(?! validate-only)|commit_priority/.test(body));
  return body;
 }
-export async function survey(guest,confirm,ref){
- const child=openGuest(guest,surveyProgram(ref)),closed=once(child,'close');
+export function survey(guest,confirm,ref){
+ return run(guest,confirm,ref,fixtures,surveyProgram(ref));
+}
+export function recoverySurvey(guest,confirm,ref){
+ check(arguments.length===3);
+ return run(guest,confirm,ref,spellings,recoveryProgram(ref));
+}
+async function run(guest,confirm,ref,fixtures,script){
+ const child=openGuest(guest,script),closed=once(child,'close');
  const out=createInterface({input:child.stdout})[Symbol.asyncIterator]();
  const next=async()=> (await out.next()).value;
  const checks=[];
@@ -104,6 +132,7 @@ export async function survey(guest,confirm,ref){
    child.stdin.write('CHECK '+id+'\n');
    const [name,forward,combined,...extras]=(await next()||'').split('|');
    check(name===id&&!extras.length&&[forward,combined].every(x=>/^(CLEAN|STAGE|INCONCLUSIVE|SKIPPED|REJECTED 01[\da-f]{6}:3)$/i.test(x)));
+   check(forward!=='SKIPPED'&&((forward==='CLEAN')===(combined!=='SKIPPED')));
    checks.push({id,forward,combined});
   }
   child.stdin.end();
