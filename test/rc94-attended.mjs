@@ -219,7 +219,7 @@ export async function exercise(scope,host,sockets,anchor,step,side){
      management(ref.running);
     }
     const restored=await qualifyLive(guest,client,authorized,ref,prefix+key+'.sqlite',stage,spec);
-    return {...restored,batches:[...probes,...restored.batches]};
+    return probes.length?{...restored,batches:[...probes,...restored.batches]}:restored;
    }
    if(step==='wizard-interface'){
     // The interface must start unused. The normal HTTP fixture owns 1.1.
