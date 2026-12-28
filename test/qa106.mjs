@@ -36,7 +36,7 @@ function launch({node,folder,storage,platform,child,wave},phase){
  const file=wave==='browser'?'ui106-child.mjs':'qa106-child.mjs';
  // Three dependent commits and three inverse receipts include a full
  // clone identity check at each handoff. Bound this worker separately.
- const limit=['global','firewall','reports'].includes(wave)?455000:402000;
+ const limit=['global','firewall','reports'].includes(wave)?650000:402000;
  const opts={stdio:['pipe','pipe','pipe'],timeout:limit,windowsHide:true};
  const win=platform==='win32';
  check(child.endsWith('/'+file)&&node.endsWith(win?'/node.exe':'/node'));

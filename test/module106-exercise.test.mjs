@@ -25,7 +25,7 @@ function reset(options={}){
 }
 function spawn(file,argv,options){
  assert.equal(file,'/usr/bin/ssh');
- assert.equal(options.timeout,645000);
+ assert.equal(options.timeout,880000);
  const command=argv.at(-1);
  assert.ok(command.startsWith("/bin/bash -c '")&&command.endsWith("'"));
  state.commands.push(command.slice("/bin/bash -c '".length,-1).replaceAll("'\\''","'"));
@@ -110,7 +110,7 @@ test('Setup binds the running image before staging and has no historical priorit
  assert.ok(script.startsWith('modules='+qualifiedProfile+'\n'));
  assert.ok(!script.includes(change)&&!script.includes(undo)&&!script.includes('pending=yes'));
  assert.ok(script.includes('trap cleanup EXIT'));
- assert.match(script,/read -r -t 555 -u 3 ack .*CLOSE.*same "\$old"/);
+ assert.match(script,/read -r -t 770 -u 3 ack .*CLOSE.*same "\$old"/);
  assert.equal(spawnSync(bash,['--noprofile','--norc','-n'],{input:script}).status,0);
  // Execute only the preflight block with all external reads stubbed.
  const begin=script.indexOf('[[ "$first" = "17.5.1.6 0.0.25 nominal Standalone ');

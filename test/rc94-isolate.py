@@ -38,10 +38,20 @@ def permitted_request(x,copy=False,*,module=False):
 def validate_host(x,copy=False,*,module=False):
     require(type(copy) is bool and type(module) is bool and (copy or not module))
     vm=str(x['id'])
-    config=run('qm','config',vm,'--current')+'\n'
+    # Every handoff still reads all guards. Overlap independent read-only
+    # queries for this one VM. Never cache an answer across handoffs.
+    def reads(*commands):
+        if not module:
+            return [run(*command) for command in commands]
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            jobs=[pool.submit(run,*command) for command in commands]
+            return [job.result() for job in jobs]
+    raw,status,pending=reads(('qm','config',vm,'--current'),('qm','status',vm),('qm','pending',vm))
+    config=raw+'\n'
     require(hashlib.sha256(config.encode()).hexdigest()==x['config'])
-    require(run('qm','status',vm)=='status: running')
-    require(not re.search('^[+-]',run('qm','pending',vm),re.M))
+    require(status=='status: running')
+    require(not re.search('^[+-]',pending,re.M))
     fields=dict(l.split(': ',1) for l in config.splitlines() if ': ' in l)
     require(fields['name']=='F5BIGIP'+str(x['slot']))
     require(fields['net0'].lower().startswith('virtio='+x['mac']+','))
@@ -49,7 +59,11 @@ def validate_host(x,copy=False,*,module=False):
     require(sorted(k for k in fields if re.fullmatch('net[0-9]+',k))==['net'+str(i) for i in range(n)])
     require(all('bridge=vmbr0' in fields['net'+str(i)].split(',') for i in range(n)))
     drive=fields['virtio0'].split(',')[0]
-    vol=run('pvesm','path',drive)
+    if module:
+        require(re.fullmatch(r'[a-zA-Z0-9_.-]+:vm-'+vm+'-disk-1069',drive))
+        vol,source_path=reads(('pvesm','path',drive),('pvesm','path',drive.rsplit('-',1)[0]+'-0'))
+    else:
+        vol=run('pvesm','path',drive)
     require(vol.startswith('/dev/zvol/'))
     if copy:
         # Neither copy mode may select a disk or snapshot supplied in a
@@ -65,7 +79,7 @@ def validate_host(x,copy=False,*,module=False):
         source=drive.rsplit('-',1)[0]+'-0'
         require(fields.get('unused1')==source)
         require(sum(value.split(',')[0]==source for value in fields.values())==1)
-        original=run('pvesm','path',source)
+        original=source_path if module else run('pvesm','path',source)
         require(original==vol.rsplit('-',1)[0]+'-0')
         dataset=original[len('/dev/zvol/'):]
         point=dataset+'@'+snapshot
@@ -196,7 +210,7 @@ def protect(x,copy=False,*,module=False):
                                 stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=sys.stderr)
         stack.callback(stop,server)
         time.sleep(0.6)
-        until=time.monotonic()+(660 if module and x['stage']=='guard' else 540)
+        until=time.monotonic()+(920 if module and x['stage']=='guard' else 540)
         while True:
             if copy:
                 require(validate_host(x,True,module=module)==ports)

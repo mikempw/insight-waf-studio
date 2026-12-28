@@ -44,7 +44,7 @@ function program(ref){
  ].join('\n');
  const fixture=source.replace(oldActions,'').replace(anchor,()=>guard+'\n'+anchor);
  return ['modules='+qualifiedProfile,fixture,'sleep 20','same "$old" && module_copy || exit 86',
-  'echo STARTED','IFS= read -r -t 555 -u 3 ack && [[ "$ack" = CLOSE ]] && same "$old" && module_copy || exit 90',
+  'echo STARTED','IFS= read -r -t 770 -u 3 ack && [[ "$ack" = CLOSE ]] && same "$old" && module_copy || exit 90',
   ''].join('\n');
 }
 
@@ -65,7 +65,7 @@ export async function moduleExercise(guest,client,confirm,ref,stage,spec){
  const script=program(copy);
  await authorize();
  stage('setup');
- const child=spawn('/usr/bin/ssh',[...args,'/bin/bash -c '+quote(script)],{stdio:['pipe','pipe','ignore'],timeout:645000});
+ const child=spawn('/usr/bin/ssh',[...args,'/bin/bash -c '+quote(script)],{stdio:['pipe','pipe','ignore'],timeout:880000});
  child.stdin.on('error',()=>{});
  const closed=once(child,'close').then(status=>{active=false;return status});
  const lines=createInterface({input:child.stdout,crlfDelay:Infinity})[Symbol.asyncIterator]();

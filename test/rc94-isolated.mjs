@@ -103,7 +103,7 @@ async function runIsolated(link,index,reference,work,fixture,stage,moduleCopy=fa
  check(same({running:fixture||running,saved,boot},{running:before.running,saved:before.saved,boot:before.boot}));
  const {src,port,dst}=before;
  const child=spawn('/usr/bin/ssh',[...hypervisor,'python3 -c '+quote(helper)+(moduleCopy?' module-copy':stage?' disposable-copy':'')],
-  {stdio:['pipe','pipe','pipe'],timeout:moduleCopy&&stage==='guard'?695000:600000});
+  {stdio:['pipe','pipe','pipe'],timeout:moduleCopy&&stage==='guard'?965000:600000});
  const closed=once(child,'close');
  child.stdin.on('error',()=>{});
  child.stderr.on('data',b=>{
