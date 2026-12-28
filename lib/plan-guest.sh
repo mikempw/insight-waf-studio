@@ -36,7 +36,12 @@ other(){
   field=""
   if (skip && key=="sys ntp") field="servers"
   if (skip && key=="sys syslog") field="remote-servers"
-  if (field!="") skip=0
+  if (field!="") {
+   skip=0
+   # TMOS prints an empty singleton on one line and a populated one
+   # across several. Normalize just the exact empty representation.
+   if ($0==key " { }") {print key " {";print "}";next}
+  }
  }
  field!="" && $0 ~ ("^    " field " ") {
   if ($0 ~ /\{$/) inside=1

@@ -1,3 +1,4 @@
+import {comparisonFor,taskComparison} from './task-comparison.mjs';
 import {planActions} from './plan-actions.mjs';
 import {extendedOperation,extendedQualified} from './extended-operations.mjs';
 import {declarationReview} from './declaration-review.mjs';
@@ -732,7 +733,7 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
        for(const [k,label,...tasks] of list.values()){
          if(![k,label,...tasks].join(' ').toLowerCase().includes(search.value.toLowerCase().trim()))continue;
          const select=btn('',()=>{current={module:k,label,tasks,task:tasks[0],object:'',value:''};go(1)});
-         const modeled=tasks.some(task=>specFor(k,task)),typed=tasks.some(task=>extensionFor(k,task));
+         const modeled=tasks.some(task=>specFor(k,task)),typed=tasks.some(task=>extensionFor(k,task)||comparisonFor(k,task));
          select.className=modeled?'canCheck':typed||k==='asm'?'canEdit':'planOnly';
          select.append(el('b',k.toUpperCase()+' · '+label),el('span',(levels.has(k)?'Level '+levels.get(k)+' · ':'')+
            (modeled?'Selected TMSH checks':typed?'Typed previews':k==='asm'?'Policy editor':'Plan only')));
@@ -757,6 +758,8 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
      const spec=specFor(c.module,c.task);
      const op=extensionFor(c.module,c.task);
      const waf=c.module==='asm'&&c.task==='WAF policy';
+     if(c.module==='vcmp')note('vCMP requires compatible physical hardware. A Virtual Edition cannot host a guest or allocate hardware slots.');
+     taskComparison({module:c.module,task:c.task,content,el,drafts:declarationDrafts,work,dialog,$,download});
      if(waf){
        const name=work.state().doc?.policy?.name;
        note(name?'Active Studio draft · '+name:'Create a policy or open a declarative JSON file. Then return to Configure a BIG-IP.');
@@ -771,7 +774,9 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
        note(qualified?'Use Single device for a fresh review on an enrolled controller. This preview does not verify deployment or rollback.':
         'Candidate preview only. '+extensionHold(op));
        if(op.requires?.length)note('Required provisioning · '+op.requires.join(', ')+' at nominal level.');
-       if(c.module==='sys-file')note('Use references only. Never paste certificate contents or private keys.');
+       if(c.module==='sys-file')note('The example creates a detached profile using the built-in default certificate and key. Do not attach it to a customer service. Never paste certificate contents or private keys.');
+       if(c.module==='sys'&&c.task==='Logging')note('This sends appliance logs to the selected host on port 514. Use a trusted destination on an isolated network.');
+       if(c.module==='sys'&&c.task==='NTP')note('Changing the time source can affect authentication and logging. Use a trusted time server.');
        if(c.module==='cm')note('Only empty groups are covered. Membership, synchronization and failover are excluded.');
        const preview=el('pre');
        preview.className='commandPreview';preview.setAttribute('aria-live','polite');

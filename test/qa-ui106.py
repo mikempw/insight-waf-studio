@@ -170,6 +170,33 @@ def walkthrough(args, token):
         click(app, "Finish")
         print("PASS application remediation and modeled rollback", flush=True)
 
+        # Exercise every formerly planning-only task through the shipped UI.
+        # The network guard above refuses all device requests in these tests.
+        tasks = page.evaluate("""async () => {
+          const {catalog,contract}=await import('./change-wizard.mjs')
+          return catalog.flatMap(([module,label,...names])=>names
+            .filter(task=>!contract(module,task).modelTargets.length)
+            .map(task=>[module,label,task,!!contract(module,task).extension]))
+        }""")
+        assert len(tasks) == 62
+        page.click("#allModules")
+        for module, label, task, typed in tasks:
+            flow.get_by_text(module.upper() + " · " + label, exact=True).click()
+            flow.locator("#flowContent select").first.select_option(label=task)
+            if typed:
+                click(flow, "Use example values")
+                expect(flow.locator(".commandPreview")).to_have_text(re.compile(r"^(?:create|modify) "))
+            elif module == "vcmp":
+                expect(flow).to_contain_text("requires compatible physical hardware")
+            else:
+                flow.get_by_text("Compare settings and review recovery", exact=True).click()
+                click(flow, "Compare settings")
+                expect(flow).to_contain_text("MCPD acceptance and rollback remain unverified.")
+            expect(flow.locator("#flowError")).to_be_empty()
+            click(flow, "Back")
+        page.click("#flowClose")
+        print("PASS 62 wizard tasks including hardware restrictions and offline comparisons", flush=True)
+
         click(page, "Deployment status")
         click(app, "Check deployment status")
         deadline = time.monotonic() + 160

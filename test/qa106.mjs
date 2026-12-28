@@ -14,11 +14,11 @@ import {fixtureGroups as fixedGroups,platforms} from './scope106.mjs';
 import {mixedBatch} from './qa106-fixtures.mjs';
 import {launchBrowser} from './ui106-browser.mjs';
 import {extendedSamples} from '../public/extended-operations.mjs';
-const fixtureGroups={...fixedGroups,extended:extendedSamples,mixed:[mixedBatch],browser:[fixedGroups.service[0].split('\n')[0]]};
+const fixtureGroups={...fixedGroups,extended:extendedSamples.slice(0,2),settings:extendedSamples.slice(2),mixed:[mixedBatch],browser:[fixedGroups.service[0].split('\n')[0]]};
 import {wizardHttp} from './attended-http.mjs';
 const check=x=>{if(!x)throw Error('QA_UNCONFIRMED')};
 const snapshot=/^17\.5\.1\.6 0\.0\.25 (?:nominal|minimum|dedicated) Standalone(?: [a-f0-9]{64}){3}$/;
-const waves={extended:['extended'],mixed:['mixed'],browser:['browser'],core:['service'],edges:['interface','ssl','network','priority']};
+const waves={extended:['extended'],settings:['settings'],mixed:['mixed'],browser:['browser'],core:['service'],edges:['interface','ssl','network','priority']};
 export function qaScope(platform,wave){
  return platforms.includes(platform)&&Object.hasOwn(waves,wave)?
   hash(JSON.stringify([platform,wave,waves[wave].map(g=>fixtureGroups[g])])):null;
@@ -47,7 +47,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
    records.push(result);
    return {change,rows:compileProposal(change),result,plan:{format:2,change}};
   });
-  if(group==='extended'){
+  if(group==='extended'||group==='settings'){
    for(const p of groupPlans)schedule.push({...p,action:'deploy'},{...p,action:'rollback'});
    continue;
   }
@@ -91,6 +91,19 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
     const {undo}=await qualifyTransaction(decodeInventory(line),change,plan.original);
     if(!plan.undo)plan.undo=undo;
     check(undo===plan.undo);
+   }
+   if(mode==='deploy'&&i===4&&current.result.group==='settings'&&line){
+    // Report the structure of the synthetic readback without any device
+    // values, profile contents, addresses or deployment credentials.
+    const tokens=new Set(['servers','remote-servers','qa_studio','host','remote-port','local-ip','none','514','{','}','display-name','qa']);
+    const [row]=current.rows;
+    const listing=decodeInventory(line);
+    const key=row.key.replace(' /Common/',' Common/');
+    const body=listing.split('\n').findIndex(x=>x===key+' {');
+    if(body>=0){
+     const data=listing.split('\n').slice(body+1).join('\n').split('\n}')[0];
+     console.error('Qualification step fields',data.trim().split(/\s+/).slice(0,30).map(v=>tokens.has(v)?v:'value').join(' '));
+    }
    }
    if(line.startsWith('APPLIED ')){
     check(mode==='deploy'&&!plan.changed&&snapshot.test(line.slice(8)));

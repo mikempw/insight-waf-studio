@@ -1,0 +1,116 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {reviews} from '../public/service-task-review.mjs';
+import inspected from './rc30-topics.json' with {type:'json'};
+import linkRecord from './rc41-link.json' with {type:'json'};
+import controls from '../evidence/extended-106-corrections.json' with {type:'json'};
+const [user,provider,workspace,plugin,template,lc]=reviews;
+
+function review(entry,patch={}){
+ const input=structuredClone({...entry.example,...patch}),original=structuredClone(input);
+ const result=entry.review(input);
+ assert.deepEqual(original,input);
+ assert.equal(result.module,entry.module);
+ assert.equal(result.task,entry.task);
+ assert.equal(result.status,result.blockers.length?'BLOCK':'REVIEW');
+ assert.ok(result.restore.length);
+ for(const flag of ['rollbackVerified','nativeVerified','deploymentEnabled','productionApproved'])assert.equal(result[flag],false);
+ return result;
+}
+function blocked(entry,patch,pattern){
+ const result=review(entry,patch);
+ assert.equal(result.status,'BLOCK');
+ assert.match(result.blockers.join(' '),pattern);
+}
+
+test('six metadata tasks compare the selected fields and reject credentials, code and executable artifacts',()=>{
+ assert.deepEqual(reviews.map(e=>e.module+'/'+e.task),[
+  'auth/User role','auth/Authentication provider','ilx/Workspace','ilx/Plugin','app/Template','lc/Inbound load balancing'
+ ]);
+ for(const entry of reviews){
+  assert.ok(Object.isFrozen(entry.example.before));
+  const report=review(entry);
+  assert.ok(report.changes.length);
+  assert.equal(report.status,entry.module==='ilx'?'BLOCK':'REVIEW');
+  blocked(entry,{after:entry.example.before},/Change at least one/);
+  for(const key of ['password','secret','token','script','command','sourceCode','deploymentEnabled','__proto__']){
+   assert.throws(()=>review(entry,{[key]:'private'}));
+   assert.throws(()=>review(entry,{before:{...entry.example.before,[key]:'private'}}));
+  }
+  for(const raw of [null,'',[],{},Object.create(entry.example)])assert.throws(()=>entry.review(raw));
+  assert.doesNotMatch(JSON.stringify(report),/"(?:script|command|password|token|archive|sourceCode)"\s*:/);
+ }
+});
+
+test('account recovery and partition scope must survive a role change',()=>{
+ blocked(user,{recoveryAccount:'SERVICE_OWNER'},/different account/);
+ blocked(user,{recoveryAccessTested:false},/different account/);
+ blocked(user,{account:'root'},/Built-in/);
+ blocked(user,{partitions:[]},/inventory/);
+ blocked(user,{roles:['operator']},/inventory/);
+ blocked(user,{after:{partition:'all-partitions',role:'admin'}},/global administrator/);
+ assert.throws(()=>review(user,{roles:['operator','OPERATOR']}));
+ assert.match(review(user).restore.join(' '),/role to guest/);
+});
+
+test('provider choices follow inspected types and require mapped recovery and destination roles',()=>{
+ assert.equal(inspected.proposalVerified,false);
+ const source=inspected.topics['auth source'];
+ for(const type of source.type.filter(name=>name!=='local')){
+  const result=review(provider,{available:['local',type],tested:['local',type],mapped:[type],after:{type,fallback:true}});
+  assert.equal(result.status,'REVIEW');
+ }
+ blocked(provider,{localRecoveryTested:false},/recovery sign-in/);
+ blocked(provider,{tested:['local']},/sign-in tests/);
+ blocked(provider,{mapped:[]},/role mappings/);
+ assert.match(review(provider,{after:{type:'ldap',fallback:false}}).warnings.join(' '),/fallback is disabled/);
+ assert.throws(()=>review(provider,{after:{type:'unsupported',fallback:true}}));
+ assert.throws(()=>review(provider,{after:{type:'ldap',fallback:'true'}}));
+});
+
+test('workspace and plugin review always retain the persisted-after-discard hold',()=>{
+ for(const entry of [workspace,plugin]){
+  blocked(entry,{},/persisted.*discard/);
+  blocked(entry,{archiveAvailable:false},/original archive/);
+  blocked(entry,{dependenciesSaved:false},/consumer references/);
+  blocked(entry,{provisioned:false},/provisioning/);
+ }
+ blocked(workspace,{after:{revision:'v2',extensions:['other']}},/extension used by/);
+ blocked(plugin,{after:{workspace:'/Common/other',extension:'events'}},/Resolve events/);
+ blocked(plugin,{workspaces:[{name:'/Common/events',extensions:['metrics']}]},/Resolve events/);
+ assert.throws(()=>review(workspace,{consumers:[{plugin:'/Common/x',extension:'events',code:'private'}]}));
+ assert.throws(()=>review(plugin,{consumers:['/Common/x;quit']}));
+});
+
+test('template version bounds, required inputs, prior inventory and inconclusive VE results are separate',()=>{
+ assert.equal(controls.results.length,2);
+ for(const row of controls.results){
+  assert.equal(row.validationOnly,true);
+  assert.deepEqual(row.checks.find(c=>c.id==='template'),{id:'template',forward:'INCONCLUSIVE',combined:'SKIPPED'});
+ }
+ assert.match(review(template).warnings.join(' '),/inconclusive/);
+ blocked(template,{tmos:'17.5.1.7'},/version range/);
+ blocked(template,{availableModules:[]},/module ltm/);
+ blocked(template,{variableNames:['pool']},/variable name listener/);
+ blocked(template,{originalTemplateSaved:false},/previous template/);
+ blocked(template,{objectsSaved:false},/generated objects/);
+ const after={...template.example.after,objects:['/Common/replacement']};
+ assert.match(review(template,{after}).warnings.join(' '),/removed/);
+ assert.throws(()=>review(template,{tmos:'17.5.1'}));
+ assert.throws(()=>review(template,{variableNames:['pool=secret']}));
+});
+
+test('LC validates independent links, data centers and router assignments while keeping traffic unverified',()=>{
+ assert.equal(linkRecord.mode,'verify-merge');
+ assert.equal(linkRecord.proposalVerified,false);
+ const [a,b]=lc.example.links;
+ assert.match(review(lc).warnings.join(' '),/withdrawn.*primary/);
+ blocked(lc,{provisioned:false},/provisioning/);
+ blocked(lc,{sites:[a.site]},/data center/);
+ blocked(lc,{links:[a]},/distinct healthy/);
+ blocked(lc,{links:[a,{...b,router:a.router}]},/distinct router/);
+ blocked(lc,{links:[a,{...b,healthy:false}]},/distinct healthy/);
+ blocked(lc,{after:{preferred:b.name,fallback:b.name}},/distinct healthy/);
+ assert.match(review(lc,{links:[a,{...b,site:a.site}]}).warnings.join(' '),/share a data center/);
+ assert.throws(()=>review(lc,{links:[a,{...b,router:'239.0.0.1'}]}));
+});

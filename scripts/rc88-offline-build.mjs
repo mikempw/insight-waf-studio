@@ -134,6 +134,7 @@ const files=[
 'applications.mjs',
 'applications.css',
 'change-wizard.mjs',
+'task-comparison.mjs','platform-task-review.mjs','waf-task-review.mjs','sslo-task-review.mjs','service-task-review.mjs','access-task-review.mjs','reporting-task-review.mjs',
 'extended-operations.mjs','access-operations.mjs','afm-operations.mjs','dns-operations.mjs','ltm-operations.mjs','platform-operations.mjs','shared-operations.mjs','system-operations.mjs',
 'recorded-batches.mjs',
 'rc91-tmsh.mjs',

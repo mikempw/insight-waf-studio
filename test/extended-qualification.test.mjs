@@ -12,21 +12,21 @@ const rows=extendedSamples.map(s=>extendedRow(s));
 const evidence=name=>new URL('../evidence/'+name+'.json',import.meta.url);
 function synthetic(){
  const trials=[];
- for(const platform of ['linux','win32','docker'])for(const modules of ['asm,ltm','apm,ltm']){
+ for(const platform of ['linux','win32','docker'])for(const modules of ['asm,ltm','apm,ltm'])for(const wave of ['extended','settings']){
   const started=100*trials.length+1;
-  const batches=extendedSamples.map((command,index)=>({
-   group:'extended',index,digest:hash(command),samples:Array(4).fill('AAAAAAAAAAAAAAAA'),
+  const batches=(wave==='extended'?extendedSamples.slice(0,2):extendedSamples.slice(2)).map((command,index)=>({
+   group:wave,index,digest:hash(command),samples:Array(4).fill('AAAAAAAAAAAAAAAA'),
    history:['REVIEWED','DISPATCHING','RETAINED','RESTORING','RESTORED'],replayRejected:true
   }));
-  trials.push({grant:hash(platform+'/'+modules),trial:hash('synthetic'),started,finished:started+50,
+  trials.push({grant:hash(platform+'/'+modules+'/'+wave),trial:hash('synthetic'),started,finished:started+50,
    managementRestored:true,baselineMatched:true,
    result:{status:'OBSERVED',result:'OBSERVED',version:'17.5.1.6',build:'0.0.25',
-    wave:'extended',platform,modules,batches,productionApproved:false,cleanup:true}});
+    wave,platform,modules,batches,productionApproved:false,cleanup:true}});
  }
  return {version:'1.06',stage:6,source:'a'.repeat(40),trials};
 }
 
-test('all six matching observations cover the exact sample list and only canonical typed shapes',()=>{
+test('both waves of all six matching pairs cover the exact sample list and only canonical typed shapes',()=>{
  const record=synthetic();
  assert.ok(rows.length>0);
  for(const [i,row] of rows.entries()){
