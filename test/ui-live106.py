@@ -3,6 +3,8 @@ import json
 import os
 import re
 import sys
+import time
+from http.client import HTTPConnection
 
 # Never emit Playwright wire logs, captured arguments, screenshots or traces.
 for name in ("DEBUG", "PWDEBUG", "DEBUG_FILE"):
@@ -106,6 +108,23 @@ def walk(port, token, mock=None):
             click(status, "Back to Studio")
 
         phase = "sign-in"
+        # WSL may forward loopback after the operator starts listening.
+        # Only retry an unauthenticated read, never a browser action.
+        if mock is None:
+            deadline = time.monotonic() + 15
+            while time.monotonic() < deadline:
+                conn = HTTPConnection("127.0.0.1", port, timeout=1)
+                try:
+                    conn.request("GET", "/readyz")
+                    response = conn.getresponse()
+                    check(response.status == 200 and json.loads(response.read(4096))["serving"] is True)
+                    break
+                except OSError:
+                    time.sleep(.25)
+                finally:
+                    conn.close()
+            else:
+                raise RuntimeError("Controller loopback unavailable")
         page.goto(base)
         expect(page).to_have_title("Insight · BIG-IP Studio 1.06")
         page.click("#access")

@@ -53,7 +53,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
  const app=launch(spec,management?'deploy':'recover'),exit=once(app,'close');
  app.stdin.on('error',()=>{});
  app.stderr.on('data',b=>{
-  const safe=b.toString().match(/QA106 [a-z]{1,25} [A-Z_]{2,35}/);
+  const safe=b.toString().match(/QA106 [a-z]{1,25} [A-Z_]{2,35}|UI106 [a-z-]{1,25}/);
   if(safe)console.error('Qualification step',safe[0]);
  });
  let current,opens,verbs,phases,channel,lines,closed,mode,readiness,complete=false;
@@ -132,7 +132,13 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
    else if(ui&&r.type==='browser'){
     check(!browser&&r.port===port&&/^[a-f0-9]{64}$/.test(r.token));
     advance();
-    browser=launchBrowser(port,r.token).then(()=>true,()=>{app.stdin.end();return false});
+    browser=launchBrowser(port,r.token).then(()=>true,error=>{
+     const reason=/^BROWSER_[A-Z_]{2,32}$/.test(error.message)?error.message:'BROWSER_UNCONFIRMED';
+     console.error('Qualification step',reason);
+     app.stdin.end();
+     if(app.exitCode===null&&app.signalCode===null)app.kill();
+     return false;
+    });
    }else if(ui&&r.type==='ready-to-finish'){
     check(!finished&&browser&&await browser);
     check(!channel&&!opens.length&&!verbs.length&&!phases.length&&!schedule.length&&current.action==='rollback');

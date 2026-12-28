@@ -49,10 +49,15 @@ export async function startService({home,readStage,external,onFailure=()=>{},sig
    else await bounded(drain(),20000);
   }finally{
    clearTimeout(timer);
-   disconnect();
-   const exit=await exited;
-   db?.close();lease.close();
-   if(exit&&exit[0]!==0)throw Error('DELIVERY_SHUTDOWN');
+   // An asynchronous fork error rejects once('exit'). Always release
+   // both handles, even when the guardian never reached startup.
+   try{
+    disconnect();
+    const exit=await exited;
+    if(exit&&exit[0]!==0)throw Error('DELIVERY_SHUTDOWN');
+   }finally{
+    try{db?.close()}finally{lease.close()}
+   }
   }
  }
  try{

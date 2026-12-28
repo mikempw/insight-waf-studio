@@ -103,11 +103,13 @@ async function runIsolated(link,index,reference,work,fixture,stage){
   check(same(before,readGuest(fixture)));
   await confirm();
   result=await work(guest,hypervisor,confirm);
+  if(result?.wave)console.error('Qualification step fixture-closed');
   await confirm();
   if(stage==='provision'){
    check(result?.result==='REQUESTED'&&
     ['restored','provisioningVerified','rollbackVerified','productionApproved','deploymentEnabled'].every(k=>!Object.hasOwn(result,k)||result[k]===false));
   }else check(same(restored,readGuest()));
+  if(result?.wave)console.error('Qualification step isolated-baseline-confirmed');
  }finally{
   child.stdin.end('release\n');
   const final=await stream.next();
@@ -116,5 +118,6 @@ async function runIsolated(link,index,reference,work,fixture,stage){
   console.error('Host connections restored');
  }
  if(stage!=='provision')check(same(restored,readGuest()));
+ if(result?.wave)console.error('Qualification step released-baseline-confirmed');
  return result;
 }

@@ -1,5 +1,6 @@
 // Run as the unprivileged operator in a disposable container with
-// --network none and --init. Only private, one-shot data pipes are mounted.
+// --network none and --init. The browser case alone needs loopback
+// access via --network host on the isolated Linux test host.
 // Never mount the Docker daemon socket, an SSH key or another controller home.
 import {createServer} from 'node:net';
 import {spawn} from 'node:child_process';
@@ -22,6 +23,9 @@ for(const mode of edges?['deploy','recover']:['recover']){
  const stopped=once(child,'close');
  child.stdin.on('error',()=>{});
  socket.on('error',()=>child.kill());
+ if(process.argv[2]==='browser')socket.once('end',()=>{
+  if(child.exitCode===null&&child.signalCode===null)child.kill();
+ });
  socket.pipe(child.stdin);
  child.stdout.pipe(socket,{end:false});
  const [code]=await stopped;

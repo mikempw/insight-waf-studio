@@ -80,8 +80,11 @@ export async function qualifyLive(guest,client,confirm,ref,path,stage,plans=fals
    const measured={...(wave?{wave}:{}),...await run()};
    stage('closing');
    child.stdin.end('CLOSE\n');
-   assert.equal(await next(),'RESTORED');
-   assert.equal((await closed)[0],0);
+   const restored=await next(),[code]=await closed;
+   if(restored!=='RESTORED'||code!==0){
+    stage('fixture-close-'+(restored==='RESTORED'?'restored':'unconfirmed')+'-'+(code??'signal'));
+    throw Error('FIXTURE_CLOSE_FAILED');
+   }
    return {version:'17.5.1.6',build:'0.0.25',modules:ref.modules,...measured,
     cleanup:true,productionApproved:false,status:'OBSERVED'};
   }
