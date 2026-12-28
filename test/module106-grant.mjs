@@ -1,7 +1,9 @@
 // Physical origin and current management lock are checked again by
 // isolatedModule. The nested scope cannot replace either original reference.
 import {isDeepStrictEqual as same} from 'node:util';
+import {posix} from 'node:path';
 import {hash} from '../lib/live-verify.mjs';
+import {qaScope} from './qa106.mjs';
 const check=x=>{if(!x)throw Error('MODULE_SCOPE')};
 const digest=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 export const qualifiedProfile='afm,asm,avr,gtm,ltm';
@@ -9,7 +11,32 @@ export function moduleScope(side,step,ref,fixtures){
  return hash(JSON.stringify(['106/module-copy',side,step,ref,qualifiedProfile,fixtures]));
 }
 export function moduleTarget(grant,side,step,fixtures){
- check(['1','2'].includes(side)&&['module-provision','module-survey'].includes(step)&&digest(fixtures));
+ check(['1','2'].includes(side)&&['module-provision','module-survey'].includes(step)&&digest(fixtures)&&
+  !Object.hasOwn(grant,'moduleWorker'));
+ return target(grant,side,step,moduleScope(side,step,grant.moduleTrial,fixtures));
+}
+export const moduleWave=wave=>['global','firewall','reports'].includes(wave);
+export function moduleWorkerScope(side,step,ref,spec){
+ check(['1','2'].includes(side)&&spec&&Object.getPrototypeOf(spec)===Object.prototype&&
+  same(Object.keys(spec).sort(),['child','folder','node','platform','side','storage','wave']));
+ const {wave,platform,folder,storage,node,child}=spec;
+ check(moduleWave(wave)&&['linux','docker','win32'].includes(platform)&&step==='module-qa-'+platform&&spec.side===side);
+ for(const path of [folder,storage,node,child]){
+  check(typeof path==='string'&&path.length<=4096&&path.startsWith('/')&&!/[\0-\x1f\\]/.test(path)&&
+   path.split('/').slice(1).every(s=>s&&s!=='.'&&s!=='..'));
+ }
+ check(child.endsWith('/qa106-child.mjs')&&node.endsWith(platform==='win32'?'/node.exe':'/node'));
+ if(platform==='win32')check(/^\/mnt\/[a-z]\//.test(storage)&&node===posix.join(folder,'node.exe')&&
+  child===posix.join(folder,'..','qa106-child.mjs'));
+ const batch=qaScope(platform,wave);
+ check(digest(batch));
+ return moduleScope(side,step,ref,hash(JSON.stringify([batch,spec])));
+}
+export function moduleWorkerTarget(grant,side,step){
+ check(Object.hasOwn(grant,'moduleTrial')&&Object.hasOwn(grant,'moduleWorker')&&digest(grant.code));
+ return target(grant,side,step,moduleWorkerScope(side,step,grant.moduleTrial,grant.moduleWorker));
+}
+function target(grant,side,step,fixture){
  const index=+side-1;
  const {references,moduleTrial:ref}=grant;
  check(grant.scope==='workflow94'&&grant.deploymentEnabled===false&&grant.disposableCopies===false&&
@@ -23,6 +50,6 @@ export function moduleTarget(grant,side,step,fixtures){
  check(same(ref,{name:original.name,target:original.target,modules,disposableCopy:true,boot,config,point,running,saved}));
  for(const r of references)check(r.boot!==boot&&r.config!==config&&r.point!==point);
  if(step==='module-provision')check(saved===original.saved);
- check(grant.wizardFixture===moduleScope(side,step,ref,fixtures));
+ check(grant.wizardFixture===fixture);
  return ref;
 }

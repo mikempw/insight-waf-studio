@@ -13,13 +13,21 @@ import {attendedLines,builder} from './temporal-attended.mjs';
 import {fixtureGroups as fixedGroups,platforms} from './scope106.mjs';
 import {mixedBatch} from './qa106-fixtures.mjs';
 import {launchBrowser} from './ui106-browser.mjs';
-import {extendedSamples,additionalSamples} from '../public/extended-operations.mjs';
-const fixtureGroups={...fixedGroups,names:additionalSamples.slice(0,2),empty:additionalSamples.slice(2),extended:extendedSamples.slice(0,2),settings:extendedSamples.slice(2),mixed:[mixedBatch],browser:[fixedGroups.service[0].split('\n')[0]]};
+import {extendedOperation,extendedSamples,additionalSamples} from '../public/extended-operations.mjs';
+function sample(module,task){
+ const op=extendedOperation(module,task);
+ return op.compile(op);
+}
+const fixtureGroups={...fixedGroups,
+ global:['Data center','DNS pool','Wide IP'].map(task=>sample('gtm',task)),
+ firewall:['Address list','Rule list','Firewall policy'].map(task=>sample('afm',task)),
+ reports:[sample('avr','Analytics profile'),sample('security','Logging profile')],
+ names:additionalSamples.slice(0,2),empty:additionalSamples.slice(2),extended:extendedSamples.slice(0,2),settings:extendedSamples.slice(2),mixed:[mixedBatch],browser:[fixedGroups.service[0].split('\n')[0]]};
 import {wizardHttp} from './attended-http.mjs';
 import {setTimeout as delay} from 'node:timers/promises';
 const check=x=>{if(!x)throw Error('QA_UNCONFIRMED')};
 const snapshot=/^17\.5\.1\.6 0\.0\.25 (?:nominal|minimum|dedicated) Standalone(?: [a-f0-9]{64}){3}$/;
-const waves={names:['names'],empty:['empty'],extended:['extended'],settings:['settings'],mixed:['mixed'],browser:['browser'],core:['service'],edges:['interface','ssl','network','priority']};
+const waves={global:['global'],firewall:['firewall'],reports:['reports'],names:['names'],empty:['empty'],extended:['extended'],settings:['settings'],mixed:['mixed'],browser:['browser'],core:['service'],edges:['interface','ssl','network','priority']};
 export function qaScope(platform,wave){
  return platforms.includes(platform)&&Object.hasOwn(waves,wave)?
   hash(JSON.stringify([platform,wave,waves[wave].map(g=>fixtureGroups[g])])):null;
@@ -63,7 +71,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
    records.push(result);
    return {change,rows:compileProposal(change),result,plan:{format:2,change}};
   });
-  if(['extended','settings','names','empty'].includes(group)){
+  if(['extended','settings','names','empty','reports'].includes(group)){
    for(const p of groupPlans)schedule.push({...p,action:'deploy'},{...p,action:'rollback'});
    continue;
   }
@@ -71,7 +79,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
   for(const p of groupPlans.reverse())schedule.push({...p,action:'rollback'});
  }
  await confirm();
- if(wave==='names'||wave==='empty'){
+ if(['names','empty','global','firewall','reports'].includes(wave)){
   // Keep cold controls separate. No header-dependent diagnostic may
   // substitute for the ordinary service path, or vice versa.
   const first=statistics(guest),samples={};
@@ -259,7 +267,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
     check(!channel&&!opens.length&&!phases.length&&!verbs.length&&r.proposal===result.digest);
     const history=['REVIEWED','DISPATCHING','RETAINED'];
     if(action==='rollback'){
-     if(result.group==='service'&&result.index<2)history.push('COVERED','RETAINED');
+     if(['service','global','firewall'].includes(result.group)&&result.index<2)history.push('COVERED','RETAINED');
      history.push('RESTORING','RESTORED');
      result.history=r.history;
     }else{

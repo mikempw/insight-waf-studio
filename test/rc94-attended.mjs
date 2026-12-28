@@ -12,6 +12,7 @@ import {poolImplementation} from '../lib/rc94-admission.mjs';
 import {deploymentJournal} from '../lib/rc88-deployment-journal.mjs';
 import {connect,isolated,isolatedCopy,isolatedModule,observe} from './rc94-isolated.mjs';
 import {qaScope,exercise106} from './qa106.mjs';
+import {moduleWave,moduleTarget,moduleWorkerTarget} from './module106-grant.mjs';
 import {cutScope} from './cut106.mjs';
 import {negativeScope} from './negative106.mjs';
 import {driftScope} from './drift106.mjs';
@@ -30,7 +31,10 @@ export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
   'attended-waf-recovery.mjs','attended-waf-copy.mjs','attended-waf-explicit.mjs','attended-waf-export.sh','attended-waf.mjs','attended-waf.sh','rc46-lab.sh','rc34-asm.mjs','rc30-asm-services.mjs',
   'attended-matrix.mjs','ve-corpus.mjs','../offline/src/probe.sh','attended-wizard.mjs','attended-service-recovery.mjs','attended-self.mjs','attended-http.mjs','attended-idle.mjs','interface-recovery.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
-  'module106-provision.mjs','module106-survey.mjs','module106-grant.mjs','rc94-isolate.py','extended106-trial.mjs','fixture106-recovery.mjs','cut106.mjs','cut106-child.mjs','cut106-container.mjs','qa106-fixtures.mjs',
+  'module106-provision.mjs','module106-survey.mjs','module106-grant.mjs','module106-exercise.mjs',
+  '../lib/gtm-model106.mjs','../lib/gtm-inventory106.sh','../lib/afm-model106.mjs','../lib/afm-inventory106.sh',
+  '../lib/profiles-model106.mjs','../lib/profiles-inventory106.sh',
+  'rc94-isolate.py','extended106-trial.mjs','fixture106-recovery.mjs','cut106.mjs','cut106-child.mjs','cut106-container.mjs','qa106-fixtures.mjs',
   'negative106.mjs','negative106-child.mjs','negative106-container.mjs','rc91-transient-trial.mjs',
   'drift106.mjs','drift106-child.mjs','drift106-container.mjs','ui106-child.mjs','ui106-browser.mjs','ui-live106.py',
   'qa106.mjs','qa106-child.mjs','qa106-container.mjs','scope106.mjs',
@@ -75,6 +79,7 @@ tc filter show dev tap${id}i0 egress|grep -q 'pref 30'`:''}`);
 cat /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64`)===r.boot);
 }
 export function campaignScope(platform,wave){
+ if(typeof wave!=='string'||moduleWave(wave))return null;
  if(wave==='negative')return negativeScope(platform);
  if(wave==='drift')return driftScope(platform);
  return cutScope(platform,wave)||qaScope(platform,wave);
@@ -82,6 +87,8 @@ export function campaignScope(platform,wave){
 export async function exercise(scope,host,sockets,anchor,step,side){
  const grant=trialGrant(scope);
  check(grant.code===trialCode()&&sandboxClosure(grant.binding)?.activeSandboxHolds===0);
+ check(typeof step==='string'&&(grant.platformTrial?.wave==null||
+  (typeof grant.platformTrial.wave==='string'&&!moduleWave(grant.platformTrial.wave))));
  const links=[0,1].map(i=>connect(host,sockets,anchor,i));
  check(['1','2'].includes(side));
  const index=Number(side)-1;
@@ -93,8 +100,35 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   syncDir(root);
  };
  const current=()=>same(grant,trialGrant(scope));
+ if(Object.hasOwn(grant,'moduleWorker')||step.startsWith('module-qa-')){
+  const ref=moduleWorkerTarget(grant,side,step);
+  const spec=grant.moduleWorker;
+  const {moduleExercise}=await import('./module106-exercise.mjs');
+  check(scope==='workflow94'&&current()&&grant.expires>Date.now()+660000);
+  const key=step+side;
+  let seq=0;
+  const stage=name=>record(key+'-stage-'+(++seq),name);
+  record(key+'-intent',{step,side,fixture:grant.wizardFixture,wave:spec.wave});
+  const result=await isolatedModule(links[index],index,ref,'guard',async(guest,client,confirm)=>{
+   const reserved=async()=>{check(current());await confirm();check(current());return true};
+   await reserved();
+   return moduleExercise(guest,client,reserved,ref,stage,spec);
+  });
+  const {platform,wave}=spec,{batches}=result;
+  check(current()&&same(result,{status:'OBSERVED',version:'17.5.1.6',build:'0.0.25',modules:ref.modules,
+   platform,wave,batches,cleanup:true,productionApproved:false})&&Array.isArray(batches)&&
+   batches.length===(wave==='reports'?2:3));
+  for(const [index,row] of batches.entries()){
+   const history=['REVIEWED','DISPATCHING','RETAINED'];
+   if(wave!=='reports'&&index<2)history.push('COVERED','RETAINED');
+   history.push('RESTORING','RESTORED');
+   check(typeof row?.digest==='string'&&/^[a-f0-9]{64}$/.test(row.digest)&&same(row,{
+    group:wave,index,digest:row.digest,samples:Array(4).fill('A'.repeat(16)),history,replayRejected:true}));
+  }
+  record(key+'-result',result);
+  return {...result,result:'OBSERVED'};
+ }
  if(Object.hasOwn(grant,'moduleTrial')||step==='module-survey'||step==='module-provision'){
-  const {moduleTarget}=await import('./module106-grant.mjs');
   const {surveyScope,survey}=await import('./module106-survey.mjs');
   const {provision}=await import('./module106-provision.mjs');
   const ref=moduleTarget(grant,side,step,surveyScope());
