@@ -1,0 +1,205 @@
+{
+  "version": "1.06",
+  "source": "ecae84a3e326747658f218f03955bc3dd97b3a8d",
+  "scope": "363653c23ad8bdc44e77f8f188a06d34ca277e2fe67953aba81ab4f8f7b4eb95",
+  "grant": "3f9de73c5bd78aa6116278f973e60819758c886ec69a9f88c038380792854cc4",
+  "code": "d584682c7ac65a565f0cbf80e626e2d8210ddb584713227c5f2f37bcd034360b",
+  "matched": true,
+  "observed": 1798452117267,
+  "results": [
+    {
+      "result": "OBSERVED",
+      "status": "DISCARDED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "asm,ltm",
+      "validationOnly": true,
+      "productionApproved": false,
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "chain-explicit",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "chain-set",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "app",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "irule-body",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "dns-first",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "dns-pair",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "ntp-address",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "template",
+          "forward": "INCONCLUSIVE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "traffic-group",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "device-group",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "access-ldap",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "per-request",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "bot-defense",
+          "forward": "REJECTED 01020036:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "swg-profile",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "link",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "rule-list",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "policy",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        }
+      ]
+    },
+    {
+      "result": "OBSERVED",
+      "status": "DISCARDED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "apm,ltm",
+      "validationOnly": true,
+      "productionApproved": false,
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "chain-explicit",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "chain-set",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "app",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "irule-body",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "dns-first",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "dns-pair",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "ntp-address",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "template",
+          "forward": "INCONCLUSIVE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "traffic-group",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "device-group",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "access-ldap",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "per-request",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "bot-defense",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "swg-profile",
+          "forward": "REJECTED 01071146:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "link",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "rule-list",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "policy",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        }
+      ]
+    }
+  ]
+}
