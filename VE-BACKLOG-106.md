@@ -42,7 +42,7 @@ The [14 fixed controls](evidence/stage-106-controls.json) on each original VE di
 | 19, LDAP | Unexpected syntax | Syntax error |
 | 20, per-request policy | Both type names produced unexpected syntax | Both type names invalid |
 | 21, URL filter | Unexpected syntax | Both checks clean |
-| 33–35 and 39, PEM, both CGNAT forms and FPS | Unexpected syntax | Same |
+| 32, 34–35 and 39, PEM, both CGNAT forms and FPS | Unexpected syntax | Same |
 
 These observations apply to the recorded provisioning. A staging error does not establish how a different module profile would respond. The quoted rule and template have no usable MCPD verdict. Neither clean control proves restoration after a commit.
 

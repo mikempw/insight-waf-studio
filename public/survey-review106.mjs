@@ -16,7 +16,7 @@ note('ltm-dns','Resolver',combined,
 note('app','Application service',combined,
  'Check the empty service and its application folder for dependent objects. Require proof that removal restores both. A service without a template cannot verify a template deployment.');
 
-const inline='Both VEs reported a syntax error during staging for three inline iRule spellings. The quoted body reached validation with an inconclusive response. There is no definitive MCPD verdict.';
+const inline='TMSH on both VEs reported a syntax error during staging for three inline iRule spellings. The quoted body reached validation with an inconclusive response. There is no definitive MCPD verdict.';
 for(const [module,task] of [['ltm','iRule'],['irules','Rule reference']]){
  note(module,task,inline,
   'Review the fixed rule as a declaration. Check rule syntax, event context and dependencies in a lab before testing removal.');

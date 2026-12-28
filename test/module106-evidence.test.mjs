@@ -133,3 +133,30 @@ test('each Stage 8 runtime decision requires the pinned HTTP controls in additio
   syncBuiltinESMExports();
  }
 });
+
+test('readiness reports only the matching five-module operations when another cohort is missing',async()=>{
+ const {spawnSync}=await import('node:child_process');
+ const cli=new URL('../scripts/release-readiness.mjs',import.meta.url);
+ for(const [missing,count] of [['extended-106-live.json',8],['module-106-http.json',0]]){
+  // Simulate a missing file only in the child. Never alter a release input.
+  const loader=`
+   import {syncBuiltinESMExports} from 'node:module';
+   import fs from 'node:fs';
+   const read=fs.readFileSync;
+   fs.readFileSync=(f,...args)=>{
+    if(f?.href?.endsWith('/evidence/${missing}'))throw Error('unavailable');
+    return read(f,...args);
+   };
+   syncBuiltinESMExports();
+   await import(${JSON.stringify(cli.href)});`;
+  const result=spawnSync(process.execPath,['--input-type=module','-e',loader],
+   {cwd:new URL('../',import.meta.url),encoding:'utf8',timeout:30000});
+  assert.ok(result.stdout,result.stderr||String(result.error));
+  const report=JSON.parse(result.stdout);
+  assert.equal(report.status,'HOLD');
+  assert.equal(report.productionReady,false);
+  assert.equal(report.deploymentEnabled,false);
+  assert.deepEqual(report.studioTransactions.moduleProfile.operations,
+   rows.slice(0,count).map(({module,task})=>({module,task})));
+ }
+});
