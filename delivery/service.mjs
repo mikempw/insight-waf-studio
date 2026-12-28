@@ -78,7 +78,12 @@ export async function startService({home,readStage,external,onFailure=()=>{},sig
    opts=secureOptions(external.address,home);
   }else{
    const env=Object.fromEntries(['SystemRoot','WINDIR','TEMP','TMP','TMPDIR','HOME','USERPROFILE','PATH'].filter(k=>process.env[k]).map(k=>[k,process.env[k]]));
-   guardian=fork(new URL('./sidecar.mjs',import.meta.url),[],{env,execArgv:[],cwd:home,silent:true,windowsHide:true});
+   // On Windows libuv kills ordinary child processes as a job when the
+   // parent dies. The guardian needs to survive long enough to receive
+   // IPC disconnect and stop Temporal and PostgreSQL in order. Keep the
+   // IPC handle referenced and wait for the guardian's exit on shutdown.
+   guardian=fork(new URL('./sidecar.mjs',import.meta.url),[],{
+    env,execArgv:[],cwd:home,silent:true,windowsHide:true,detached:process.platform==='win32'});
    exited=once(guardian,'exit');
    exited.catch(fail);
    guardian.once('exit',fail);
