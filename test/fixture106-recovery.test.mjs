@@ -144,3 +144,26 @@ if proof; then echo PASS; else echo BLOCK;fi
   assert.equal(result.trim(),data===post?'PASS':'BLOCK');
  }
 });
+
+test('URL category cleanup binds the APM trial and both exact generated objects',{skip},()=>{
+ const post=listing+'ltm classification category Common/qa_category { }\nltm classification url-category Common/qa_category { }\n'+
+  'sys url-db url-category Common/qa_category {\n    cat-id 0\n    cat-number 1920\n    display-name qa\n    f5-id 17020\n    is-custom true\n}\n';
+ const target={...ref,name:'F5BIGIP2',modules:'apm,ltm'};
+ for(const data of [post,post.replace('17020','17021'),post.replace('qa_category','another'),post.replace('errors 3','errors 4'),listing]){
+  const args={...cleanup,side:'2',prior:ref.running,dirty:raw(data)};
+  assert.throws(()=>cleanupProgram(ref,args,false,true));
+  const program=cleanupProgram(target,args,false,true);
+  shell(program,true);
+  assert.ok(program.includes(remove.replace('remove=(', "remove=('delete sys url-db url-category /Common/qa_category' ")));
+  const proof=program.slice(program.indexOf('\noriginal='+ref.running),program.indexOf('\nfor i in {1..30};do proof'));
+  const result=shell(`set -o pipefail
+PATH=/usr/bin:/bin
+tmsh(){ printf '%s' '${data}'; }
+sha256sum(){ [[ "$*" = '/config/bigip.conf /config/bigip_base.conf' ]] && echo synthetic; }
+digest(){ command sha256sum | awk '{print $1}'; }
+${proof}
+if proof; then echo PASS; else echo BLOCK;fi
+`);
+  assert.equal(result.trim(),data===post?'PASS':'BLOCK');
+ }
+});

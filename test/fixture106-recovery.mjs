@@ -12,18 +12,32 @@ import {trialHttp} from './rc50-journal.mjs';
 
 const check=ok=>{if(!ok)throw Error('FIXTURE_HOLD')};
 const file=f=>readFileSync(new URL(f,import.meta.url),'utf8').replaceAll('\r\n','\n');
-export function cleanupProgram(ref,{dirty,prior,journal,side},ntp=false){
- const undo=ntp?['modify sys ntp servers none',...controllerUndo]:controllerUndo;
- const ntpProof=ntp?String.raw`
+export function cleanupProgram(ref,{dirty,prior,journal,side},ntp=false,category=false){
+ check(typeof ntp==='boolean'&&typeof category==='boolean'&&!(ntp&&category));
+ const undo=category?['delete sys url-db url-category /Common/qa_category',...controllerUndo]:ntp?['modify sys ntp servers none',...controllerUndo]:controllerUndo;
+ const fixtureProof=category?String.raw`
+/^ltm classification category Common\/qa_category \{ \}$/ {ca++; next}
+/^ltm classification url-category Common\/qa_category \{ \}$/ {url++;next}
+/^sys url-db url-category Common\/qa_category \{$/ {
+ if(getline<=0||$0!="    cat-id 0"||
+  getline<=0||$0!="    cat-number 1920"||
+  getline<=0||$0!="    display-name qa"||
+  getline<=0||$0!="    f5-id 17020"||
+  getline<=0||$0!="    is-custom true"||
+  getline<=0||$0!="}")exit 1
+ main++;next
+}
+END{if(ca!=1||url!=1||main!=1)exit 1}`:ntp?String.raw`
  /^sys ntp \{$/ {
    if (getline<=0 || $0!="    servers { 198.18.78.4 }" || getline<=0 || $0!="}") exit 1
    print "sys ntp { }"; nt++; next
  }
  END{if(nt!=1)exit 1}`:'';
 
- check(side==='1'&&ref.name==='F5BIGIP1'&&ref.modules==='asm,ltm'&&
+ check((category?side==='2'&&ref.name==='F5BIGIP2'&&ref.modules==='apm,ltm':
+  side==='1'&&ref.name==='F5BIGIP1'&&ref.modules==='asm,ltm')&&
   [dirty,prior,journal,ref.running,ref.boot,ref.saved].every(x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x))&&
-  (ntp?dirty!==prior&&prior===ref.running:new Set([dirty,prior,ref.running]).size===3)&&controllerUndo.length===8);
+  (ntp||category?dirty!==prior&&prior===ref.running:new Set([dirty,prior,ref.running]).size===3)&&controllerUndo.length===8);
  return ['set -o pipefail','boot=$(sha256sum /proc/sys/kernel/random/boot_id|cut -c1-64) || exit 70',
   file('../lib/live-guard.sh'),
   // Both isolated origins must finish the down-to-up transition
@@ -65,10 +79,10 @@ dom && /^        Common\\/qa_(server|client)$/ {d++;next}
 port && /^    media-active 10000T-FD$/ {m++;next}
 /^}$/ {dom=0;port=0}
 END{if(fdb!=2||d!=2||m!=2)exit 1}
-${ntpProof}
+${fixtureProof}
 {print}' ) || return 1
  [[ $(printf '%s\\n' "$project"|digest) = "$original" ]] || return 1
- ${ntp?'[[ "$original" = "$prior" ]] && [[ $(sha256sum /config/bigip.conf /config/bigip_base.conf|digest) = "$saved" ]]; return $?':''}
+ ${ntp||category?'[[ "$original" = "$prior" ]] && [[ $(sha256sum /config/bigip.conf /config/bigip_base.conf|digest) = "$saved" ]]; return $?':''}
  # Compare with the previous image too. The schedule counter is never
  # reset on the device or ignored by the transaction guard.
  [[ $(printf '%s\\n' "$project" | awk '
@@ -91,9 +105,10 @@ echo RESTORED
 }
 export async function cleanupFixture(guest,client,confirm,grant,root){
  const ntp=grant.wizardFixture==='qa106-ntp-recovery';
- const script=cleanupProgram(grant.references[0],grant.cleanup,ntp);
- const prefix=root+'/trial-'+grant.cleanup.journal+(ntp?'-qa106-linux1-':'-qa106-docker1-');
- const phases=ntp?['setup','extended-0-deploy','extended-0-rollback','extended-1-deploy','extended-1-rollback','extended-2-deploy','failure-QA_UNCONFIRMED']:['setup','browser-0-deploy','failure-QA_UNCONFIRMED'];
+ const category=grant.wizardFixture==='qa106-category-recovery';
+ const script=cleanupProgram(grant.references[category?1:0],grant.cleanup,ntp,category);
+ const prefix=root+'/trial-'+grant.cleanup.journal+(category?'-qa106-linux2-':ntp?'-qa106-linux1-':'-qa106-docker1-');
+ const phases=category?['setup','settings-0-deploy','settings-0-rollback','settings-1-deploy','settings-1-rollback','settings-2-deploy','failure-QA_UNCONFIRMED']:ntp?['setup','extended-0-deploy','extended-0-rollback','extended-1-deploy','extended-1-rollback','extended-2-deploy','failure-QA_UNCONFIRMED']:['setup','browser-0-deploy','failure-QA_UNCONFIRMED'];
  for(const [i,key] of phases.entries()){
   const stage=JSON.parse(protectedFile(prefix+'stage-'+(i+1)+'.json',2048));
   check(stage.value===key&&stage.at<grant.issued);
