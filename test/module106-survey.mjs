@@ -7,7 +7,7 @@ import {createInterface} from 'node:readline';
 import {extendedOperation} from '../public/extended-operations.mjs';
 import {hash} from '../lib/live-verify.mjs';
 import {openGuest} from '../lib/plan-runtime.mjs';
-import {capacityScope,provisioningVectors,originals} from './profile107.mjs';
+import {capacityScope,provisioningVectors,originals,candidates,reducedVectors,reducedScope} from './profile107.mjs';
 import {validatedProbe} from './rc91-transient-trial.mjs';
 
 const modules='afm,asm,avr,gtm,ltm';
@@ -60,6 +60,30 @@ export function capacityProgram(ref){
  check(arguments.length===1&&originals.includes(ref?.modules)&&!Object.hasOwn(ref,'disposableCopy')&&
   [ref.boot,ref.saved,ref.running].every(hex));
  return program(ref,provisioningVectors(ref.modules),true);
+}
+const combinedRows=[
+ batch('filter',sample('swg','URL filter')),
+ fixtures.find(([id])=>id==='bot-strict'),
+ batch('lsn',sample('cgnat','LSN pool')),
+ batch('napt',sample('cgnat','Translation settings')),
+ batch('pem',sample('pem','Enforcement policy')),
+ batch('fraud',sample('fps','Protection profile'))
+];
+// Second creation targets the identical object. Only a device verdict
+// counts as a negative control. A staging failure remains unconfirmed.
+const controls=combinedRows.flatMap(([id,forward,inverse])=>[
+ [id,forward,inverse],[id+'-collision',[...forward,...forward],[...inverse,...inverse]]
+]);
+export const combinedVectors=()=>structuredClone(controls);
+export const combinedSurveyScope=()=>hash(JSON.stringify([capacityScope(),controls]));
+export function combinedSurveyProgram(ref){
+ check(arguments.length===1&&ref?.disposableCopy===true&&ref.modules===candidates.combined&&
+  [ref.boot,ref.saved,ref.running,ref.point,ref.config,ref.target].every(hex));
+ return program(ref,controls,false);
+}
+export function combinedSurvey(guest,confirm,ref){
+ check(arguments.length===3&&typeof confirm==='function');
+ return run(guest,confirm,ref,combinedSurveyProgram(ref),controls);
 }
 function program(ref,fixtures,capacity){
  const lock=readFileSync(new URL('../lib/live-guard.sh',import.meta.url),'utf8')
@@ -125,7 +149,13 @@ export async function survey(guest,confirm,ref){
  check(arguments.length===3&&typeof confirm==='function');
  return run(guest,confirm,ref,surveyProgram(ref),fixtures);
 }
-export {capacityScope};
+export {capacityScope,reducedScope};
+export function reducedSurvey(guest,confirm,ref){
+ check(arguments.length===3&&typeof confirm==='function'&&originals.includes(ref?.modules)&&
+  !Object.hasOwn(ref,'disposableCopy')&&[ref.boot,ref.saved,ref.running].every(hex));
+ const rows=reducedVectors(ref.modules);
+ return run(guest,confirm,ref,program(ref,rows,true),rows);
+}
 export function capacitySurvey(guest,confirm,ref){
  check(arguments.length===3&&typeof confirm==='function');
  return run(guest,confirm,ref,capacityProgram(ref),provisioningVectors(ref.modules));

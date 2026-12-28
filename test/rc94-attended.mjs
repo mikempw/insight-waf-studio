@@ -12,7 +12,7 @@ import {poolImplementation} from '../lib/rc94-admission.mjs';
 import {deploymentJournal} from '../lib/rc88-deployment-journal.mjs';
 import {connect,isolated,isolatedCopy,isolatedModule,observe} from './rc94-isolated.mjs';
 import {qaScope,exercise106} from './qa106.mjs';
-import {moduleWave,moduleTarget,moduleWorkerTarget} from './module106-grant.mjs';
+import {moduleWave,moduleTarget,moduleWorkerTarget,combinedTarget} from './module106-grant.mjs';
 import {cutScope} from './cut106.mjs';
 import {negativeScope} from './negative106.mjs';
 import {driftScope} from './drift106.mjs';
@@ -128,12 +128,16 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record(key+'-result',result);
   return {...result,result:'OBSERVED'};
  }
- if(Object.hasOwn(grant,'moduleTrial')||step==='module-survey'||step==='module-provision'){
-  const {surveyScope,survey}=await import('./module106-survey.mjs');
-  const {provision}=await import('./module106-provision.mjs');
-  const ref=moduleTarget(grant,side,step,surveyScope());
+ const combined=step==='combined-provision'||step==='combined-survey';
+ if(Object.hasOwn(grant,'moduleTrial')||step==='module-survey'||step==='module-provision'||combined){
+  const probes=await import('./module106-survey.mjs');
+  const actions=await import('./module106-provision.mjs');
+  const surveyScope=combined?probes.combinedSurveyScope:probes.surveyScope;
+  const survey=combined?probes.combinedSurvey:probes.survey;
+  const provision=combined?actions.provisionCombined:actions.provision;
+  const ref=(combined?combinedTarget:moduleTarget)(grant,side,step,surveyScope());
   check(scope==='workflow94'&&current()&&grant.expires>Date.now()+660000);
-  const apply=step==='module-provision';
+  const apply=step==='module-provision'||step==='combined-provision';
   record(step+side+'-intent',{step,side,fixture:grant.wizardFixture});
   const result=await isolatedModule(links[index],index,ref,apply?'provision':'guard',async(guest,client,confirm)=>{
    const reserved=async()=>{check(current());await confirm();check(current());return true};
@@ -206,10 +210,11 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record('guard-result',result);
   return result;
  }
- if(step==='capacity-survey'||step==='extended-survey'||step==='recovery-survey'||step==='stage-survey'){
+ if(step==='reduced-survey'||step==='capacity-survey'||step==='extended-survey'||step==='recovery-survey'||step==='stage-survey'){
   const probes=await import('./extended106-trial.mjs');
   const capacity=await import('./module106-survey.mjs');
-  const {surveyScope,survey}=step==='capacity-survey'?
+  const {surveyScope,survey}=step==='reduced-survey'?
+   {surveyScope:capacity.reducedScope,survey:capacity.reducedSurvey}:step==='capacity-survey'?
    {surveyScope:capacity.capacityScope,survey:capacity.capacitySurvey}:step==='recovery-survey'?
    {surveyScope:probes.recoveryScope,survey:probes.recoverySurvey}:step==='stage-survey'?
    {surveyScope:probes.stageScope,survey:probes.stageSurvey}:probes;

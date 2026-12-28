@@ -4,6 +4,7 @@ import {isDeepStrictEqual as same} from 'node:util';
 import {posix} from 'node:path';
 import {hash} from '../lib/live-verify.mjs';
 import {qaScope} from './qa106.mjs';
+import {candidates} from './profile107.mjs';
 const check=x=>{if(!x)throw Error('MODULE_SCOPE')};
 const digest=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 export const qualifiedProfile='afm,asm,avr,gtm,ltm';
@@ -36,7 +37,15 @@ export function moduleWorkerTarget(grant,side,step){
  check(Object.hasOwn(grant,'moduleTrial')&&Object.hasOwn(grant,'moduleWorker')&&digest(grant.code));
  return target(grant,side,step,moduleWorkerScope(side,step,grant.moduleTrial,grant.moduleWorker));
 }
-function target(grant,side,step,fixture){
+export function combinedScope(side,step,ref,fixtures){
+ check(['1','2'].includes(side)&&['combined-provision','combined-survey'].includes(step)&&digest(fixtures));
+ return hash(JSON.stringify(['107/module-copy',side,step,ref,candidates.combined,fixtures]));
+}
+export function combinedTarget(grant,side,step,fixtures){
+ check(!Object.hasOwn(grant,'moduleWorker'));
+ return target(grant,side,step,combinedScope(side,step,grant.moduleTrial,fixtures),candidates.combined);
+}
+function target(grant,side,step,fixture,after=qualifiedProfile){
  const index=+side-1;
  const {references,moduleTrial:ref}=grant;
  check(grant.scope==='workflow94'&&grant.deploymentEnabled===false&&grant.disposableCopies===false&&
@@ -46,10 +55,11 @@ function target(grant,side,step,fixture){
  const {boot,config,point,running,saved}=ref;
  check(original.name==='F5BIGIP'+side&&original.modules===['asm,ltm','apm,ltm'][index]&&
   original.disposableCopy===undefined&&[boot,config,point,running,saved].every(digest));
- const modules=step==='module-provision'?original.modules:qualifiedProfile;
+ const provisioning=['module-provision','combined-provision'].includes(step);
+ const modules=provisioning?original.modules:after;
  check(same(ref,{name:original.name,target:original.target,modules,disposableCopy:true,boot,config,point,running,saved}));
  for(const r of references)check(r.boot!==boot&&r.config!==config&&r.point!==point);
- if(step==='module-provision')check(saved===original.saved);
+ if(provisioning)check(saved===original.saved);
  check(grant.wizardFixture===fixture);
  return ref;
 }

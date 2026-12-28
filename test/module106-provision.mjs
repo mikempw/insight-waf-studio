@@ -14,18 +14,23 @@ import {openGuest} from '../lib/plan-runtime.mjs';
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8').replaceAll('\r\n','\n');
 const check=(ok,code='MODULE_COPY_SCOPE')=>{if(!ok)throw Error(code)};
 const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+import {candidates,provisioningVectors} from './profile107.mjs';
 const requested='afm,asm,avr,gtm,ltm';
 const families='afm apm asm avr cgnat dos fps gtm ilx lc ltm pem sslo swg urldb'.split(' ');
 const consumed=new Set();
 const batch=lines=>"('"+lines.join("' '")+"')";
 const command=(name,level)=>'modify sys provision '+name+' level '+level;
 
-function scope(ref){
+function scope(ref,combined=false){
  check(ref?.disposableCopy===true&&
   ((ref.name==='F5BIGIP1'&&ref.modules==='asm,ltm')||(ref.name==='F5BIGIP2'&&ref.modules==='apm,ltm'))&&
   [ref.target,ref.running,ref.saved,ref.boot,ref.config,ref.point].every(hex));
  const current=ref.modules.split(',');
  const levels=families.map(m=>m+' '+(current.includes(m)?'nominal':'none')).join('\n');
+ if(combined){
+  const [,forward,inverse]=provisioningVectors(ref.modules).find(([id])=>id==='combined');
+  return {forward,inverse,levels};
+ }
  const changes=ref.name==='F5BIGIP2'?['apm','asm','afm','avr','gtm']:['afm','avr','gtm'];
  const forward=changes.map(m=>command(m,m==='apm'?'none':'nominal'));
  const inverse=changes.toReversed().map(m=>command(m,current.includes(m)?'nominal':'none'));
@@ -34,7 +39,14 @@ function scope(ref){
 
 export function provisionProgram(ref){
  check(arguments.length===1);
- const {forward,inverse,levels}=scope(ref);
+ return program(ref,false);
+}
+export function combinedProgram(ref){
+ check(arguments.length===1);
+ return program(ref,true);
+}
+function program(ref,combined){
+ const {forward,inverse,levels}=scope(ref,combined);
  const interactive=read('offline/src/interactive.sh')
   .replace('coproc LAB { /bin/script','coproc LAB { timeout -k 2 35 /bin/script')
   .replace('stty cols 2048; tmsh -q','stty cols 2048; timeout --foreground -k 1 30 tmsh -q');
@@ -105,8 +117,15 @@ function transport(guest,ref){
 
 export async function provision(guest,confirm,reference){
  check(arguments.length===3&&typeof confirm==='function'&&process.platform==='linux');
+ return apply(guest,confirm,reference,false);
+}
+export async function provisionCombined(guest,confirm,reference){
+ check(arguments.length===3&&typeof confirm==='function'&&process.platform==='linux');
+ return apply(guest,confirm,reference,true);
+}
+async function apply(guest,confirm,reference,combined){
  const ref=structuredClone(reference),args=structuredClone(guest);
- const script=provisionProgram(ref),{forward,inverse}=scope(ref);
+ const script=program(ref,combined),{forward,inverse}=scope(ref,combined);
  const socket=transport(args,ref),id=ref.target+ref.point+ref.boot;
  const authorize=async()=>{
   let timer;
@@ -137,7 +156,7 @@ export async function provision(guest,confirm,reference){
   const [code]=await closed;
   if(code!==0)console.error('Module copy exit',code,submitted?'after dispatch':'before dispatch');
  }
- return {result:'REQUESTED',version:'17.5.1.6',build:'0.0.25',prior:ref.modules,requested,
+ return {result:'REQUESTED',version:'17.5.1.6',build:'0.0.25',prior:ref.modules,requested:combined?candidates.combined:requested,
   forward:hash(forward.join('\n')),inverse:hash(inverse.join('\n')),validatedAndDiscarded:3,
   provisioningVerified:false,rollbackVerified:false,productionApproved:false,deploymentEnabled:false};
 }

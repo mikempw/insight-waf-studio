@@ -28,3 +28,31 @@ test('the 1.07 capacity survey binds both exact original profiles and only valid
   }
  }
 });
+
+import capacity from '../evidence/capacity-107.json' with {type:'json'};
+import {reducedVectors,reducedScope,alternatives} from './profile107.mjs';
+test('the paired appliance controls distinguish the three disk refusals from seven clean inverse checks',()=>{
+ assert.equal(capacity.scope,capacityScope());
+ assert.equal(capacity.managementRestored&&capacity.baselineMatched,true);
+ assert.deepEqual(capacity.results.map(r=>r.modules),originals);
+ for(const [i,row] of capacity.results.entries()){
+  assert.equal(row.status,'DISCARDED');
+  assert.equal(row.validationOnly,true);
+  assert.equal(row.productionApproved,false);
+  assert.deepEqual(row.checks,provisioningVectors(row.modules).map(([id])=>
+   i&&candidates[id].split(',').includes('swg')?{id,forward:'REJECTED 01071008:3',combined:'SKIPPED'}:
+    {id,forward:'CLEAN',combined:'CLEAN'}));
+ }
+});
+test('reduced scope keeps each reverse command tied to its original level',()=>{
+ assert.equal(reducedScope(),'f3e2be63bc74afca90585f24a1b20802864277f5e83f3409b584e932e848d3bd');
+ for(const mods of originals)for(const [id,forward,inverse] of reducedVectors(mods)){
+  const expected=alternatives[id].split(','),original=mods.split(',');
+  assert.deepEqual(inverse,forward.toReversed().map(cmd=>{
+   const [,name,level]=/^modify sys provision ([a-z]+) level (nominal|none)$/.exec(cmd);
+   assert.equal(level==='nominal',expected.includes(name));
+   assert.notEqual(original.includes(name),expected.includes(name));
+   return 'modify sys provision '+name+' level '+(original.includes(name)?'nominal':'none');
+  }));
+ }
+});
