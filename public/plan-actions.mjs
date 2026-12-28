@@ -3,6 +3,16 @@
 const reasons={
  TEMPORAL_UNAVAILABLE:'Check the Temporal worker in Deployment status. No new write can start while it is unavailable.',
  DELIVERY_UNCONFIRMED:'The workflow did not return a confirmed result. Inspect the controller journal and BIG-IP before taking further action.',
+ EXTENDED_SERVICE_POLICY:'This change should preserve the service response. Enroll a service with the same expected response before and after deployment.',
+ EXTENDED_UNQUALIFIED:'This operator lacks paired deployment and rollback evidence for the selected task.',
+ EXTENDED_SINGLE_OPERATION:'Review and deploy this task separately.',
+ SETTINGS_PREIMAGE:'Review the original setting. Resolver replacement requires none or one IPv4 address. The URL update schedule must already be enabled.',
+ SETTINGS_INVENTORY:'The current settings could not be read unambiguously. Review the scoped listing and provisioning.',
+ EMPTY_EXISTS:'Choose an unused partition or group name.',
+ EMPTY_NAMESPACE:'Check that the device is standalone and the proposed namespace is empty.',
+ EMPTY_PROVISIONING:'This operation requires nominal LTM with either ASM or APM alone.',
+ EXTENDED_PREIMAGE:'Check the current settings. This operation requires an empty destination list or a new object.',
+ EXTENDED_EXISTS:'Choose a new name. This operation cannot overwrite an existing object.',
  ENGINE:'Use the tested operator package, paired evidence and executable Rust engine.',
  ENROLLMENT:'Check the public host key, service response hashes and local permissions. Studio cannot replace an existing enrollment.',
  UNCONFIRMED:'Check target.json, known_hosts, plan-service.json and the private journal on the operator.',
@@ -149,7 +159,9 @@ export function planActions(parent,api,change,current=()=>true,target=null){
    if(status==='REVIEWED'&&target&&target!==r.management){
     add('p','This controller is enrolled for a different BIG-IP. Return to Targets and check the management address.');
    }else if(status==='REVIEWED'&&r.change===change){
-    add('p','Strict Rust and WebAssembly checks passed. MCPD validated the change and combined rollback. The service is healthy.');
+    add('p',r.risks?.some(item=>item.code==='SCOPED_FIELDS')?
+     'Studio checked the selected fields and their inverse. MCPD validated the change and combined rollback. The configured service probe passed.':
+     'Strict Rust and WebAssembly checks passed. MCPD validated the change and combined rollback. The service is healthy.');
     for(const risk of r.risks)add('p',risk.reason);
     add('p','Approval expires in five minutes. This changes the running configuration only. Confirm the target, maintenance window and '+(r.probeChanges?'expected service response change.':'expected service response.'));
     if(!delivery||delivery.state==='READY')action('Approve and deploy to '+r.management,'deploy',{receipt});

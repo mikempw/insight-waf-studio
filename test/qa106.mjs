@@ -1,6 +1,6 @@
 // The supervisor chooses every action. The worker never submits scripts,
 // credentials, device selectors, fixture names or rollback instructions.
-import {spawn} from 'node:child_process';
+import {spawn,spawnSync} from 'node:child_process';
 import {once} from 'node:events';
 import {createInterface} from 'node:readline';
 import {isDeepStrictEqual as same} from 'node:util';
@@ -13,18 +13,31 @@ import {attendedLines,builder} from './temporal-attended.mjs';
 import {fixtureGroups as fixedGroups,platforms} from './scope106.mjs';
 import {mixedBatch} from './qa106-fixtures.mjs';
 import {launchBrowser} from './ui106-browser.mjs';
-const fixtureGroups={...fixedGroups,mixed:[mixedBatch],browser:[fixedGroups.service[0].split('\n')[0]]};
+import {extendedOperation,extendedSamples,additionalSamples} from '../public/extended-operations.mjs';
+function sample(module,task){
+ const op=extendedOperation(module,task);
+ return op.compile(op);
+}
+const fixtureGroups={...fixedGroups,
+ global:['Data center','DNS pool','Wide IP'].map(task=>sample('gtm',task)),
+ firewall:['Address list','Rule list','Firewall policy'].map(task=>sample('afm',task)),
+ reports:[sample('avr','Analytics profile'),sample('security','Logging profile')],
+ names:additionalSamples.slice(0,2),empty:additionalSamples.slice(2),extended:extendedSamples.slice(0,2),settings:extendedSamples.slice(2),mixed:[mixedBatch],browser:[fixedGroups.service[0].split('\n')[0]]};
 import {wizardHttp} from './attended-http.mjs';
+import {setTimeout as delay} from 'node:timers/promises';
 const check=x=>{if(!x)throw Error('QA_UNCONFIRMED')};
 const snapshot=/^17\.5\.1\.6 0\.0\.25 (?:nominal|minimum|dedicated) Standalone(?: [a-f0-9]{64}){3}$/;
-const waves={mixed:['mixed'],browser:['browser'],core:['service'],edges:['interface','ssl','network','priority']};
+const waves={global:['global'],firewall:['firewall'],reports:['reports'],names:['names'],empty:['empty'],extended:['extended'],settings:['settings'],mixed:['mixed'],browser:['browser'],core:['service'],edges:['interface','ssl','network','priority']};
 export function qaScope(platform,wave){
  return platforms.includes(platform)&&Object.hasOwn(waves,wave)?
   hash(JSON.stringify([platform,wave,waves[wave].map(g=>fixtureGroups[g])])):null;
 }
 function launch({node,folder,storage,platform,child,wave},phase){
  const file=wave==='browser'?'ui106-child.mjs':'qa106-child.mjs';
- const opts={stdio:['pipe','pipe','pipe'],timeout:402000,windowsHide:true};
+ // Three dependent commits and three inverse receipts include a full
+ // clone identity check at each handoff. Bound this worker separately.
+ const limit=['global','firewall','reports'].includes(wave)?650000:402000;
+ const opts={stdio:['pipe','pipe','pipe'],timeout:limit,windowsHide:true};
  const win=platform==='win32';
  check(child.endsWith('/'+file)&&node.endsWith(win?'/node.exe':'/node'));
  if(win)check(/^\/mnt\/[a-z]\//.test(storage)&&node===join(folder,'node.exe')&&child===join(folder,'..',file));
@@ -32,6 +45,21 @@ function launch({node,folder,storage,platform,child,wave},phase){
  const dir=join(storage,phase);
  if(!win)privatePaths(dir,[],true);
  return spawn(node,[win?'../'+file:child,win?dir[5].toUpperCase()+':'+dir.slice(6):dir],{...opts,cwd:folder});
+}
+import {virtualStatisticsCommand,parseVirtualStatistics,compareVirtualStatistics} from '../lib/virtual-statistics106.mjs';
+// Verify the two idle controls against TMM counters for the isolated, synthetic TMM service only.
+// Emit numeric counters, never arbitrary device output. They cannot replace
+// an observed HTTP response or authorize any operation.
+function statistics(guest){
+ const r=spawnSync('/usr/bin/ssh',[...guest,virtualStatisticsCommand+' && sha256sum /proc/sys/kernel/random/boot_id'],
+  {encoding:'utf8',timeout:10000,maxBuffer:65536,stdio:['ignore','pipe','ignore']});
+ const rows=(r.stdout||'').split('\n').map(s=>s.trim()).filter(line=>
+  /^(?:ltm virtual (?:\/Common\/)?qa_vip \{|(?:clientside\.(?:tot|cur)-conns|tot-requests|reset-stats-time) +[0-9]{1,20})$/.test(line));
+ const epoch=r.stdout?.trimEnd().split('\n').at(-1)?.split(' ')[0];
+ check(!r.error&&r.status===0&&rows.length===4&&/^[a-f0-9]{64}$/.test(epoch));
+ const record=parseVirtualStatistics(rows.join('\n    ')+'\n}');
+ console.error('Qualification step counters',r.status,rows.join(' '));
+ return {record,epoch};
 }
 export async function exercise106(spec,guest,client,confirm,ref,stage,management){
  const {platform,wave}=spec;
@@ -46,10 +74,44 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
    records.push(result);
    return {change,rows:compileProposal(change),result,plan:{format:2,change}};
   });
+  if(['extended','settings','names','empty','reports'].includes(group)){
+   for(const p of groupPlans)schedule.push({...p,action:'deploy'},{...p,action:'rollback'});
+   continue;
+  }
   for(const p of groupPlans)schedule.push({...p,action:'deploy'});
   for(const p of groupPlans.reverse())schedule.push({...p,action:'rollback'});
  }
  await confirm();
+ if(['names','empty','global','firewall','reports'].includes(wave)){
+  // Keep cold controls separate. No header-dependent diagnostic may
+  // substitute for the ordinary service path, or vice versa.
+  const first=statistics(guest),samples={};
+  for(const traced of [false,true]){
+   await delay(25000);
+   await confirm();
+   const observed=wizardHttp(client,stage,traced);
+   samples[traced?'traced':'plain']=observed;
+   stage((traced?'traced-':'plain-')+observed);
+   if(observed!=='A'.repeat(16))throw Error('SERVICE');
+  }
+  await delay(5000);
+  await confirm();
+  const last=statistics(guest);
+  check(first.epoch===ref.boot&&last.epoch===ref.boot);
+  const counters=compareVirtualStatistics({before:first.record,after:last.record,samples,
+   beforeEpoch:first.epoch,afterEpoch:last.epoch});
+  if(counters.status!=='MATCH')throw Error('SERVICE_COUNTERS');
+ }else if(wave==='settings'||wave==='extended'){
+  // Count both complete no-change samples. Never retry, suppress or
+  // reinterpret a timeout as success. No operator is started on failure.
+  for(const seconds of [0,25]){
+   if(seconds)await delay(seconds*1000);
+   await confirm();
+   const observed=wizardHttp(client,stage);
+   stage('control-'+seconds+'-'+observed);
+   if(observed!=='A'.repeat(16))throw Error('SERVICE');
+  }
+ }
  const app=launch(spec,management?'deploy':'recover'),exit=once(app,'close');
  app.stdin.on('error',()=>{});
  app.stderr.on('data',b=>{
@@ -58,6 +120,20 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
  });
  let current,opens,verbs,phases,channel,lines,closed,mode,readiness,complete=false;
  const send=value=>app.stdin.write(JSON.stringify(value)+'\n');
+ // Collect only the structure of a failed fixed lab object. Never
+ // forward the raw listing or use this diagnostic as a successful read.
+ function describeFailure({group,index}){
+  const query=({
+   firewall:['security firewall address-list qa_addr','security firewall rule-list qa_rules','security firewall policy qa_guard'],
+   global:['gtm datacenter studio_east','gtm pool a studio_dns_pool','gtm wideip a shop.example.invalid'],
+   reports:['ltm profile analytics qa_avr','security log profile qa_log']
+  })[group]?.[index];
+  if(!query)return;
+  const r=spawnSync('/usr/bin/ssh',[...guest,"unset LC_ALL; tmsh -q -c 'cd /Common; list "+query+"'"],
+   {encoding:'utf8',timeout:8000,maxBuffer:8192,stdio:['ignore','pipe','ignore']});
+  const allowed=new Set((query+' { } 0 1 addresses rules qa_allow qa_filter place-after last action accept ip-protocol tcp source address-lists rule-list qa_addr qa_rules 192.0.2.17 ip-protocol any log enabled disabled status description East fallback-ip load-balancing-mode 192.0.2.81 studio_dns_pool pools order defaults-from analytics qa').split(' '));
+  if(!r.error&&r.status===0)console.error('Qualification step projection',r.stdout.trim().split(/\\s+/).slice(0,64).map(x=>allowed.has(x)?x:'?').join(' '));
+ }
  async function frame(end){
   // Continuation frames start with APPLIED or a terminal line. Only the
   // initial frame carries the snapshot, boot identity and inventory.
@@ -87,6 +163,20 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
     if(!plan.undo)plan.undo=undo;
     check(undo===plan.undo);
    }
+   if(mode==='deploy'&&i===4&&['settings','empty','names'].includes(current.result.group)&&line){
+    // Report the structure of the synthetic readback without any device
+    // values, profile contents, addresses or deployment credentials.
+    const tokens=new Set(['servers','remote-servers','qa_studio','host','remote-port','local-ip','none','514','{','}','display-name','qa','status','false','true','name-servers','default-route-domain','type','sync-only','description']);
+    const [row]=current.rows;
+    const listing=decodeInventory(line);
+    const key=row.key.replace(' /Common/',' Common/');
+    const body=listing.split('\n').findIndex(x=>x===key+' {');
+    if(body>=0){
+     const data=listing.split('\n').slice(body+1).join('\n').split('\n}')[0];
+     console.error('Qualification step fields',data.trim().split(/\s+/).slice(0,30).map(v=>tokens.has(v)?v:'value').join(' '));
+    }
+   }
+   if(mode==='deploy'&&line==='INVENTORY_FAILED')describeFailure(current.result);
    if(line.startsWith('APPLIED ')){
     check(mode==='deploy'&&!plan.changed&&snapshot.test(line.slice(8)));
     plan.changed=line.slice(8);
@@ -100,6 +190,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
   const [code]=await closed;
   channel=null;
   send({closed:code});
+  if(code!==0)console.error('Qualification step guest exit',mode,code);
   check(end&&code===0);
   if(terminal==='RETAINED'){check(mode==='deploy');retained.push(current)}
   if(terminal==='RESTORED'&&mode==='rollback')check(retained.pop()?.plan===plan);
@@ -185,7 +276,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
     check(phases.length&&r.phase===phases.shift());
     const {result,plan}=current;
     const expected=(result.group==='priority'&&r.phase==='after'?'B':'A').repeat(16);
-    const sample=management?management(r.phase==='after'?plan.changed.split(' ')[4]:ref.running):wizardHttp(client,stage);
+    const sample=management?management(r.phase==='after'?plan.changed.split(' ')[4]:ref.running):wizardHttp(client,stage,false);
     result.samples.push(sample);
     const passed=sample===(management?'MANAGEMENT':expected);
     send({passed});
@@ -195,7 +286,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
     check(!channel&&!opens.length&&!phases.length&&!verbs.length&&r.proposal===result.digest);
     const history=['REVIEWED','DISPATCHING','RETAINED'];
     if(action==='rollback'){
-     if(result.group==='service'&&result.index<2)history.push('COVERED','RETAINED');
+     if(['service','global','firewall'].includes(result.group)&&result.index<2)history.push('COVERED','RETAINED');
      history.push('RESTORING','RESTORED');
      result.history=r.history;
     }else{
@@ -220,7 +311,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
   check((await exit)[0]===0&&complete&&!retained.length);
   return records;
  }catch(error){
-  const at=error.stack?.match(/qa106\.mjs:(\d+):/);
+  const at=error.stack?.split('\n').find(s=>!s.includes('at check ')&&s.includes('qa106.mjs:'))?.match(/qa106\.mjs:(\d+):/);
   console.error('Qualification step',mode??'startup','at',at?.[1]??'caller');
   throw error;
  }finally{

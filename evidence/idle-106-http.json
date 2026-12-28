@@ -1,0 +1,272 @@
+{
+  "version": "1.06",
+  "source": "9490c2efdad05c24ece4ce0848f7038529df39a0",
+  "idleSeconds": 25,
+  "deadlineMs": 2500,
+  "records": [
+    {
+      "platform": "linux",
+      "modules": "apm,ltm",
+      "wave": "empty",
+      "grant": "283bebd1b4bbe5d0d2cb8610c7698bd55f8da89d936ff5f3775d46fece080ac8",
+      "before": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "0",
+        "requests": "0"
+      },
+      "after": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "32",
+        "requests": "32"
+      },
+      "samples": {
+        "plain": "AAAAAAAAAAAAAAAA",
+        "traced": "AAAAAAAAAAAAAAAA"
+      }
+    },
+    {
+      "platform": "linux",
+      "modules": "asm,ltm",
+      "wave": "empty",
+      "grant": "027846947a265e785e88ad5128d525e8fad4f54ab5c64963675099cc510b3b15",
+      "before": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "0",
+        "requests": "0"
+      },
+      "after": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "32",
+        "requests": "32"
+      },
+      "samples": {
+        "plain": "AAAAAAAAAAAAAAAA",
+        "traced": "AAAAAAAAAAAAAAAA"
+      }
+    },
+    {
+      "platform": "win32",
+      "modules": "asm,ltm",
+      "wave": "empty",
+      "grant": "23a52355ff8dc8094451da22c3919261452dddb8e5de2bc4016edd04a44b206b",
+      "before": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "0",
+        "requests": "0"
+      },
+      "after": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "32",
+        "requests": "32"
+      },
+      "samples": {
+        "plain": "AAAAAAAAAAAAAAAA",
+        "traced": "AAAAAAAAAAAAAAAA"
+      }
+    },
+    {
+      "platform": "win32",
+      "modules": "apm,ltm",
+      "wave": "empty",
+      "grant": "7bc88654f99580282ba32ffe9a3a274e728a88b717e2cfb219274e89fd3d3aed",
+      "before": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "0",
+        "requests": "0"
+      },
+      "after": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "32",
+        "requests": "32"
+      },
+      "samples": {
+        "plain": "AAAAAAAAAAAAAAAA",
+        "traced": "AAAAAAAAAAAAAAAA"
+      }
+    },
+    {
+      "platform": "docker",
+      "modules": "asm,ltm",
+      "wave": "empty",
+      "grant": "72c8ec0d2aaca8177e28b815ac43e6865579cee1df10f4091450811fd899e1be",
+      "before": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "0",
+        "requests": "0"
+      },
+      "after": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "32",
+        "requests": "32"
+      },
+      "samples": {
+        "plain": "AAAAAAAAAAAAAAAA",
+        "traced": "AAAAAAAAAAAAAAAA"
+      }
+    },
+    {
+      "platform": "docker",
+      "modules": "apm,ltm",
+      "wave": "empty",
+      "grant": "c3900e420cb5abb5170a51b6e3dfbcc9b04f1172b85d132418fbe9e9a4af12b0",
+      "before": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "0",
+        "requests": "0"
+      },
+      "after": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "32",
+        "requests": "32"
+      },
+      "samples": {
+        "plain": "AAAAAAAAAAAAAAAA",
+        "traced": "AAAAAAAAAAAAAAAA"
+      }
+    },
+    {
+      "platform": "linux",
+      "modules": "asm,ltm",
+      "wave": "names",
+      "grant": "6e2789b3b241e2594cd7d8ca66a4c76c66e70371b843819485c14a666332a795",
+      "before": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "0",
+        "requests": "0"
+      },
+      "after": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "32",
+        "requests": "32"
+      },
+      "samples": {
+        "plain": "AAAAAAAAAAAAAAAA",
+        "traced": "AAAAAAAAAAAAAAAA"
+      }
+    },
+    {
+      "platform": "linux",
+      "modules": "apm,ltm",
+      "wave": "names",
+      "grant": "035686b3babd05983d823a3f4c6e769292a1dadf22e4070d4d0e1cd6c926b30d",
+      "before": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "0",
+        "requests": "0"
+      },
+      "after": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "32",
+        "requests": "32"
+      },
+      "samples": {
+        "plain": "AAAAAAAAAAAAAAAA",
+        "traced": "AAAAAAAAAAAAAAAA"
+      }
+    },
+    {
+      "platform": "win32",
+      "modules": "asm,ltm",
+      "wave": "names",
+      "grant": "f151e57a9dfa0cd5642b354588783a934d93c165cca70140be7726b2bedccbc0",
+      "before": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "0",
+        "requests": "0"
+      },
+      "after": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "32",
+        "requests": "32"
+      },
+      "samples": {
+        "plain": "AAAAAAAAAAAAAAAA",
+        "traced": "AAAAAAAAAAAAAAAA"
+      }
+    },
+    {
+      "platform": "win32",
+      "modules": "apm,ltm",
+      "wave": "names",
+      "grant": "b1ead504c23a591b71802e3b0978dab6fbdd8393abdaaa98a727b9b1587204db",
+      "before": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "0",
+        "requests": "0"
+      },
+      "after": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "32",
+        "requests": "32"
+      },
+      "samples": {
+        "plain": "AAAAAAAAAAAAAAAA",
+        "traced": "AAAAAAAAAAAAAAAA"
+      }
+    },
+    {
+      "platform": "docker",
+      "modules": "asm,ltm",
+      "wave": "names",
+      "grant": "9108b5954af32ea6f404ab3d55ba100440d53dd6520c81dac5806f74502b0b34",
+      "before": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "0",
+        "requests": "0"
+      },
+      "after": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "32",
+        "requests": "32"
+      },
+      "samples": {
+        "plain": "AAAAAAAAAAAAAAAA",
+        "traced": "AAAAAAAAAAAAAAAA"
+      }
+    },
+    {
+      "platform": "docker",
+      "modules": "apm,ltm",
+      "wave": "names",
+      "grant": "30c243be509e21e0f10314466cc01c36c27e99ad20c3b33e6f1f03348f7c0f0f",
+      "before": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "0",
+        "requests": "0"
+      },
+      "after": {
+        "virtual": "/Common/qa_vip",
+        "current": "0",
+        "connections": "32",
+        "requests": "32"
+      },
+      "samples": {
+        "plain": "AAAAAAAAAAAAAAAA",
+        "traced": "AAAAAAAAAAAAAAAA"
+      }
+    }
+  ]
+}

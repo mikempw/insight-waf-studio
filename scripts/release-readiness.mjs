@@ -246,11 +246,24 @@ if(args.length===0){
   blockers:[],targetAuthorized:false,operatorCommand:'Launch Studio.cmd'
  }:fixed;
  const {catalog,contract}=await import('../public/change-wizard.mjs');
+ const {extendedRow}=await import('../lib/scoped-model106.mjs');
+ const {extendedSamples,additionalSamples,moduleSamples,moduleScoped}=await import('../public/extended-operations.mjs');
+ const {requireExtendedQualification}=await import('../lib/extended-qualification.mjs');
+ const standalone=[...extendedSamples,...additionalSamples,...moduleSamples].flatMap(command=>{
+  const row=extendedRow(command);
+  try{
+   requireExtendedQualification([row]);
+   return [{module:row.module,task:row.task}];
+  }catch{return []}
+ });
  product.studioTransactions={
   installationVerified:verified,targetAuthorized:false,
   scope:'Typed standalone transactions on TMOS 17.5.1.6 build 0.0.25',
   tasks:catalog.flatMap(([id,,...tasks])=>tasks.filter(task=>contract(id,task).validation!=='intent only')
-   .map(task=>({module:id,task}))).concat({module:'ltm',task:'Pool member priority'}),
+   .map(task=>({module:id,task}))).concat({module:'ltm',task:'Pool member priority'},standalone),
+  singleOperationOnly:standalone,
+  moduleProfile:{active:['afm','asm','avr','gtm','ltm'],level:'nominal',operations:standalone.filter(({module,task})=>moduleScoped(module,task)),
+   limitation:'Single object per review. Test application behavior and all remote dependencies independently.'},
   workflow:'Sign in on the enrolled controller and select Check on enrolled BIG-IP. See STUDIO-DEPLOYMENT.md.',
   exclusions:['Arbitrary TMSH','Merges','Policy publication','HA or fleet','Startup configuration']
  };
@@ -271,6 +284,14 @@ if(args.length===0){
   product.status='HOLD';
  }
  const {paired106}=await import('./qualification-106.mjs');
+ product.studioTransactions.extendedTrialsVerified=standalone.length===18&&extendedSamples.length===5&&additionalSamples.length===5&&
+  moduleSamples.length===8&&new Set(standalone.map(r=>r.module+'/'+r.task)).size===18;
+ if(!product.studioTransactions.extendedTrialsVerified){
+  product.blockers.push('Restore the verified 1.06 single-operation transcript.');
+  product.deploymentEnabled=false;
+  product.productionReady=false;
+  product.status='HOLD';
+ }
  product.studioTransactions.pairedTrialsVerified=paired106();
  if(!product.studioTransactions.pairedTrialsVerified){
   product.blockers.push('Restore the original seven Studio 1.06 evidence files.');

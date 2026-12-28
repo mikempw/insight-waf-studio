@@ -6,7 +6,8 @@ import {once} from 'node:events';
 import {createServer} from 'node:http';
 import {spawn} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
-import {existsSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {existsSync,mkdtempSync,readFileSync,writeFileSync} from 'node:fs';
+import {rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {pathToFileURL} from 'node:url';
 import {join} from 'node:path';
@@ -136,15 +137,17 @@ async function launch(t,mode){
  const home=mkdtempSync(join(tmpdir(),'studio-mcp-'));
  const tokenFile=join(home,'token'),pre=join(home,'fixture.mjs');
  const clients=[];
- let server;
+ let server,closed;
  t.after(async()=>{
-  for(const client of clients)await client.close();
-  if(server&&server.exitCode===null&&server.signalCode===null){
-   const exited=once(server,'exit');
-   server.kill();
-   await exited;
+  try{
+   await Promise.all(clients.map(client=>client.close()));
+  }finally{
+   if(server&&server.exitCode===null&&server.signalCode===null)server.kill();
+   // The exit event can precede closed pipes. Windows may still hold a
+   // SQLite journal or child profile handle for a short time after close.
+   await closed;
+   await rm(home,{recursive:true,force:true,maxRetries:9,retryDelay:150});
   }
-  rmSync(home,{recursive:true,force:true,maxRetries:3});
  });
  const listener=createServer().listen(0,'127.0.0.1');
  await once(listener,'listening');
@@ -158,6 +161,7 @@ async function launch(t,mode){
   ...(mode==='deployment'?{STUDIO_LIVE_PLANS:'yes'}:{}),
   ...(mode==='lab'?{STUDIO_VERIFY_VE:'yes',VE_HOST:'192.0.2.10',VE_USER:'qa',VE_PINS:'/test/pins',VE_KEY:'/test/key'}:{})
  }});
+ closed=new Promise(resolve=>server.once('close',resolve));
  await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>{throw Error('Operator fixture failed to start')})]);
  async function connect(ops,receipt){
   const names=ops.map(op=>actions.get(op).definition.name);

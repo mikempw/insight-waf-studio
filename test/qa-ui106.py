@@ -14,6 +14,47 @@ from playwright.sync_api import sync_playwright, expect
 launcher = Path(__file__).with_name("qa-ui106-launch.mjs").resolve()
 
 
+def additional_evidence(node, base):
+    """Check the packaged evidence independently of the wizard button logic."""
+    check = """
+      import {existsSync} from 'node:fs'
+      if (existsSync('evidence/additional-106-live.json')) {
+        const {additionalSamples} = await import('./public/extended-operations.mjs')
+        const {extendedRow} = await import('./lib/scoped-model106.mjs')
+        const {requireAdditionalQualification} = await import('./lib/additional-qualification106.mjs')
+        if (additionalSamples.length !== 5 || !additionalSamples.every(command =>
+            requireAdditionalQualification([extendedRow(command)]) === true)) throw Error('Incomplete stage 7')
+        console.log('qualified')
+      } else console.log('held')
+    """
+    output = subprocess.check_output([*node, "--input-type=module", "-e", check], cwd=base,
+                                     text=True, timeout=45).strip()
+    if output not in ("held", "qualified"):
+        raise RuntimeError("Could not confirm packaged stage 7 evidence")
+    return output == "qualified"
+
+
+def module_evidence(node, base):
+    # Check the complete packaged transcript, independent of wizard visibility.
+    check = """
+      import {existsSync} from 'node:fs'
+      if (existsSync('evidence/module-106-live.json')) {
+        const {moduleSamples} = await import('./public/extended-operations.mjs')
+        const {extendedRow} = await import('./lib/scoped-model106.mjs')
+        const {requireModuleQualification} = await import('./lib/module-qualification106.mjs')
+        if (new Set(moduleSamples).size !== 8 || moduleSamples.length !== 8 ||
+            !moduleSamples.every(cmd => requireModuleQualification([extendedRow(cmd)]) === true))
+          throw Error('Incomplete module qualification')
+        console.log('qualified')
+      } else console.log('held')
+    """
+    output = subprocess.check_output([*node, "--input-type=module", "-e", check], cwd=base,
+                                     text=True, timeout=45).strip()
+    if output not in ("held", "qualified"):
+        raise RuntimeError("Could not confirm packaged module evidence")
+    return output == "qualified"
+
+
 def controller(args):
     port = str(args.port)
     package = args.package
@@ -22,7 +63,8 @@ def controller(args):
         if os.name != "nt":
             raise ValueError("Run the Windows package with Windows Python")
         base = Path(package).resolve()
-        command = [str(base / "node.exe"), str(launcher), port]
+        node = [str(base / "node.exe")]
+        command = [*node, str(launcher), port]
         read_token = lambda path: Path(path).read_text()
     else:
         script = str(launcher)
@@ -37,7 +79,8 @@ def controller(args):
                 prefix = ["wsl", "--cd", package, "-e"]
             else:
                 base = package
-            command = [*prefix, args.node, script, port]
+            node = [*prefix, args.node]
+            command = [*node, script, port]
             read_token = lambda path: subprocess.check_output([*prefix, "cat", "--", path], text=True)
         else:
             if not re.fullmatch(r"insight-(?:studio-)?controller:[a-zA-Z0-9_.-]+", package):
@@ -46,11 +89,15 @@ def controller(args):
                 prefix = ["wsl", "-u", "root", "-e"]
             docker = [*prefix, "docker"]
             name = "studio-ui106-" + secrets.token_hex(6)
+            node = [*docker, "run", "--rm", "--pull", "never", "--network", "none", "--read-only",
+                    "--user", "1000:1000", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", package, "node"]
             command = [*docker, "run", "--rm", "--pull", "never", "--name", name, "--init", "-i",
                        "--network", "host", "--user", "1000:1000", "--cap-drop", "ALL",
                        "--security-opt", "no-new-privileges", "--tmpfs", "/tmp:rw,nosuid,nodev,mode=1777,size=512m",
                        "-v", script + ":/qa/launch.mjs:ro", package, "node", "/qa/launch.mjs", port]
             read_token = lambda path: subprocess.check_output([*docker, "exec", name, "cat", "--", path], text=True)
+    additional = additional_evidence(node, base)
+    modules = module_evidence(node, base)
     proc = subprocess.Popen(command, cwd=base, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                             text=True, encoding="utf-8", errors="replace")
     output = Queue()
@@ -61,7 +108,7 @@ def controller(args):
         output.put("EOF")
 
     threading.Thread(target=drain, daemon=True).start()
-    return proc, output, read_token
+    return proc, output, read_token, additional, modules
 
 
 def sign_in(page, token):
@@ -78,7 +125,7 @@ def sign_in(page, token):
     expect(page.locator("#token")).to_have_value("")
 
 
-def walkthrough(args, token):
+def walkthrough(args, token, additional, modules):
     url = "http://127.0.0.1:" + str(args.port) + "/"
     failures = []
     requests = []
@@ -170,6 +217,101 @@ def walkthrough(args, token):
         click(app, "Finish")
         print("PASS application remediation and modeled rollback", flush=True)
 
+        # Exercise every formerly planning-only task through the shipped UI.
+        # The network guard above refuses all device requests in these tests.
+        tasks = page.evaluate("""async () => {
+          const {catalog,contract}=await import('./change-wizard.mjs')
+          return catalog.flatMap(([module,label,...names])=>names
+            .filter(task=>!contract(module,task).modelTargets.length)
+            .map(task=>[module,label,task,!!contract(module,task).extension]))
+        }""")
+        assert len(tasks) == 62
+        assert len({(module, task) for module, _, task, _ in tasks}) == 62
+        assert sum(typed for _, _, _, typed in tasks) == 36
+        page.click("#configure")
+        if flow.get_by_role("button", name="Clear plan", exact=True).count():
+            page.once("dialog", lambda dialog: dialog.accept())
+            click(flow, "Clear plan")
+        else:
+            page.click("#flowClose")
+        page.click("#allModules")
+        live = {("ltm-dns", "DNS profile"), ("sys", "NTP"), ("sys", "Logging"),
+                ("sys-file", "Chain reference"), ("urldb", "Category")}
+        schedule = ("urldb", "Database settings")
+        if additional:
+            live.update({("sys", "DNS resolvers"), schedule, ("cm", "Traffic group"),
+                         ("cm", "Device group"), ("auth", "Partition")})
+        module_tasks = {("gtm", "Data center"), ("gtm", "DNS pool"), ("gtm", "Wide IP"),
+                        ("afm", "Address list"), ("afm", "Rule list"), ("afm", "Firewall policy"),
+                        ("avr", "Analytics profile"), ("security", "Logging profile")}
+        if modules:
+            live.update(module_tasks)
+        seen = set()
+        # Disabling the update schedule qualifies only that direction. Test
+        # the inverse as a fresh proposal too, and require a preview-only hold.
+        [schedule_task] = [item for item in tasks if (item[0], item[2]) == schedule and item[3]]
+        for index, (module, label, task, typed) in enumerate([*tasks, schedule_task]):
+            inverse = index == len(tasks)
+            flow.get_by_text(module.upper() + " · " + label, exact=True).click()
+            flow.locator("#flowContent select").first.select_option(label=task)
+            if typed:
+                click(flow, "Use example values")
+                flow.get_by_text("Practice inverse and readback checks offline", exact=True).click()
+                click(flow, "Run worked example")
+                expect(flow).to_contain_text("No command ran, no device was contacted and rollback remains unverified.")
+                preview = flow.locator(".commandPreview")
+                if (module, task) == schedule:
+                    status = flow.get_by_label("Automatic downloads (true or false)", exact=True)
+                    expect(status).to_have_value("false")
+                    if inverse:
+                        status.fill("true")
+                    expect(preview).to_have_text("modify sys url-db download-schedule urldb status " +
+                                                 ("true" if inverse else "false"))
+                expect(preview).to_have_text(re.compile(r"^(?:create|modify) "))
+                selected = preview.inner_text()
+                click(flow, "Add to change plan")
+                click(flow, "Continue to dry run")
+                flow.locator("#flowContent select").first.select_option(label="Single device")
+                click(flow, "Choose targets")
+                flow.get_by_label("Planned device names or groups").fill("192.0.2.21")
+                click(flow, "Repository")
+                click(flow, "Review plan")
+                expect(flow.locator("#flowError")).to_be_empty()
+                expect(flow.locator("#flowContent > pre")).to_have_text(selected)
+                if modules and (module, task) in module_tasks:
+                    expect(flow).to_contain_text("Standalone BIG-IP on TMOS 17.5.1.6 build 0.0.25")
+                    expect(flow).to_contain_text("Only AFM, ASM, AVR, GTM and LTM may be active")
+                eligible = (module, task) in live and not inverse
+                review = flow.get_by_role("button", name="Check on enrolled BIG-IP", exact=True)
+                expect(review).to_have_count(int(eligible))
+                if eligible:
+                    expect(review).to_be_enabled()
+                    seen.add((module, task))
+                expect(flow.get_by_role("button", name="Approve and deploy", exact=False)).to_have_count(0)
+                page.once("dialog", lambda dialog: dialog.accept())
+                click(flow, "Clear plan")
+                page.click("#allModules")
+                continue
+            elif module == "vcmp":
+                expect(flow).to_contain_text("requires compatible physical hardware")
+            elif (module, task) == ("analytics", "Statistics"):
+                expect(flow).to_contain_text("384 of 384 requests matched the TMM counters")
+                flow.get_by_text("Compare your counter readings", exact=True).click()
+                click(flow, "Compare settings")
+                expect(flow).to_contain_text("Readings match the supplied traffic limits")
+                expect(flow.get_by_role("button", name="Add to change plan", exact=True)).to_have_count(0)
+                shot("statistics")
+            else:
+                flow.get_by_text("Compare settings and review recovery", exact=True).click()
+                click(flow, "Compare settings")
+                expect(flow).to_contain_text("MCPD acceptance and rollback remain unverified.")
+            expect(flow.locator("#flowError")).to_be_empty()
+            click(flow, "Back")
+        page.click("#flowClose")
+        assert seen == live, seen.symmetric_difference(live)
+        print(f"PASS 62 wizard tasks, 36 command forms, {len(seen)} eligible standalone actions "
+              "and schedule status true held", flush=True)
+
         click(page, "Deployment status")
         click(app, "Check deployment status")
         deadline = time.monotonic() + 160
@@ -213,7 +355,7 @@ def main():
     args = parser.parse_args()
     if not 18000 <= args.port <= 60000 or not __debug__:
         parser.error("Use a dedicated port between 18000 and 60000 and enable Python assertions")
-    proc, lines, read_token = controller(args)
+    proc, lines, read_token, additional, modules = controller(args)
     try:
         line = lines.get(timeout=35)
         prefix = "Sign in with the local Studio token from "
@@ -242,7 +384,7 @@ def main():
             time.sleep(.25)
         else:
             raise RuntimeError("Disposable controller loopback port unavailable")
-        walkthrough(args, token)
+        walkthrough(args, token, additional, modules)
     finally:
         if proc.poll() is None:
             proc.stdin.write("STOP\n")

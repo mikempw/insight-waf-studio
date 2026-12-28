@@ -1,0 +1,142 @@
+// Attended transaction validation on the two disposable, isolated copies.
+// The supervisor owns the VM identity, management reservation and copy
+// lifetime. No caller-supplied names, addresses, commands or inverse text.
+import {readFileSync} from 'node:fs';
+import {once} from 'node:events';
+import {createInterface} from 'node:readline';
+import {extendedOperation} from '../public/extended-operations.mjs';
+import {hash} from '../lib/live-verify.mjs';
+import {openGuest} from '../lib/plan-runtime.mjs';
+import {validatedProbe} from './rc91-transient-trial.mjs';
+
+const modules='afm,asm,avr,gtm,ltm';
+const check=x=>{if(!x)throw Error('MODULE_SURVEY_INCOMPLETE')};
+const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+function sample(module,task){
+ const op=extendedOperation(module,task);
+ const forward=op.compile(op),name=op.kind+' '+op.object;
+ check(forward.startsWith('create '+name+' ')&&op.parse(forward));
+ return [forward,'delete '+name];
+}
+function batch(id,...pairs){
+ return [id,pairs.map(([create])=>create),pairs.map(([,remove])=>remove).reverse()];
+}
+
+const pool=sample('gtm','DNS pool');
+const address=sample('afm','Address list');
+const rules=sample('afm','Rule list');
+const fixtures=[
+ batch('dns',sample('ltm-dns','DNS profile')),
+ batch('cache',sample('ltm-dns','Cache')),
+ batch('resolver',sample('ltm-dns','Resolver')),
+ batch('datacenter',sample('gtm','Data center')),
+ batch('gtm-pool',pool),
+ batch('wide-ip',pool,sample('gtm','Wide IP')),
+ batch('address-list',address),
+ batch('rule-list',address,rules),
+ batch('policy',address,rules,sample('afm','Firewall policy')),
+ batch('analytics',sample('avr','Analytics profile')),
+ batch('logging',sample('security','Logging profile')),
+ batch('category',sample('urldb','Category')),
+ batch('app',sample('app','Application service')),
+ // Namespace control only. DoS is not independently provisioned here.
+ batch('dos',sample('afm','DoS profile')),
+ // rc30-topics.json records the field and value. The earlier named
+ // parent returned 01020036. This detached control assumes no parent.
+ batch('bot-strict',['create security bot-defense profile /Common/qa_bot api-access-strict-mitigation disabled',
+  'delete security bot-defense profile /Common/qa_bot'])
+];
+export const vectors=()=>structuredClone(fixtures);
+export const surveyScope=()=>hash(JSON.stringify(fixtures));
+const pin='5520b0698a35fd3aa3d995a867de1293d9032b6b8b7778cba1afcf603094e7a9';
+
+export function surveyProgram(ref){
+ check(arguments.length===1&&ref?.disposableCopy===true&&ref.modules===modules&&
+  [ref.boot,ref.saved,ref.running].every(hex)&&surveyScope()===pin);
+ const lock=readFileSync(new URL('../lib/live-guard.sh',import.meta.url),'utf8')
+  .replaceAll('\r\n','\n').replace(/commit_current\(\)\{[\s\S]*?\n\}\n/,'');
+ const commands=fixtures.map(([id,forward,inverse])=>{
+  check(/^[a-z][a-z0-9-]*$/.test(id)&&forward.length===inverse.length&&forward.length>=1&&forward.length<=3);
+  const args=[...forward,...inverse];
+  check(args.every(cmd=>/^(?:create|delete) [a-zA-Z0-9_./:{} -]{1,500}$/.test(cmd)));
+  return 'probe_pair '+id+' '+forward.length+' '+args.map(cmd=>"'"+cmd+"'").join(' ');
+ });
+ const script=['set -o pipefail','boot='+ref.boot,'saved='+ref.saved,'running='+ref.running,
+  lock,validatedProbe(),String.raw`
+exec 3<&0 </dev/null
+unset LC_ALL
+expected=$first
+same(){ local now; now=$(snapshot) && [[ "$now" = "$1" ]]; }
+levels(){
+ tmsh -q list sys provision level | awk '
+  /^sys provision / {
+   if(inblock || NF!=4 || $4!="{" || seen[$3]++)exit 1
+   name=$3;inblock=1;got=0;next
+  }
+  $1=="level" {
+   if(!inblock || NF!=2 || got++)exit 1
+   if($2=="nominal"){active[name]=1;n++}else if($2!="none")exit 1
+   next
+  }
+  $1=="}" && NF==1 {if(!inblock || !got)exit 1;inblock=0;next}
+  NF {exit 1}
+  END {if(inblock || n!=5 || !active["afm"] || !active["asm"] || !active["avr"] || !active["gtm"] || !active["ltm"])exit 1}'
+}
+unchanged(){
+ local actual
+ guard_submission && levels && actual=$(sha256sum /config/bigip.conf /config/bigip_base.conf | digest) &&
+  [[ "$actual" = "$saved" ]]
+}
+[[ $mode = PTY && $first = "17.5.1.6 0.0.25 nominal Standalone $running "* ]] && unchanged || exit 80
+discard(){
+ local result
+ result=$(interactive_check "$@") || [[ $result = STAGE ]] || exit 81
+ [[ $result = CLEAN || $result = STAGE || $result = INCONCLUSIVE || $result =~ ^REJECTED[[:space:]]01[[:xdigit:]]{6}:3$ ]] || exit 82
+ echo "$result"
+}
+probe_pair(){
+ local id=$1 n=$2 permit a b=SKIPPED
+ shift 2
+ (( $# == 2*n )) || exit 83
+ IFS= read -r -u 3 -t 45 permit && [[ $permit = "CHECK $id" ]] || exit 83
+ unchanged || exit 84
+ a=$(discard "${'${@:1:n}'}") || exit 85
+ unchanged || exit 86
+ if [[ $a = CLEAN ]];then
+  b=$(discard "$@") || exit 87
+  unchanged || exit 88
+ fi
+ echo "$id|$a|$b"
+}`,...commands,'unchanged && echo UNCHANGED'].join('\n');
+ check(!/submit cli transaction(?! validate-only)|\bcommit(?:_\w+)?\b|\b(?:save|load) sys config/.test(script));
+ return script;
+}
+
+export async function survey(guest,confirm,ref){
+ check(arguments.length===3&&typeof confirm==='function');
+ const script=surveyProgram(ref);
+ const expected='PTY 17.5.1.6 0.0.25 nominal Standalone '+ref.running+' ';
+ const child=openGuest(guest,script),closed=once(child,'close');
+ const out=createInterface({input:child.stdout})[Symbol.asyncIterator]();
+ const next=async()=> (await out.next()).value;
+ const checks=[];
+ const verdict=s=>typeof s==='string'&&/^(?:CLEAN|STAGE|INCONCLUSIVE|REJECTED 01[0-9a-fA-F]{6}:3)$/.test(s);
+ try{
+  const first=await next();
+  check(first?.startsWith(expected)&&/^[a-f0-9]{64} [a-f0-9]{64}$/.test(first.slice(expected.length)));
+  for(const [id] of fixtures){
+   check(await confirm()!==false);
+   child.stdin.write('CHECK '+id+'\n');
+   const [name,forward,combined,...extra]=(await next()||'').split('|');
+   check(name===id&&!extra.length&&verdict(forward)&&(forward==='CLEAN'?verdict(combined):combined==='SKIPPED'));
+   checks.push({id,forward,combined});
+  }
+  child.stdin.end();
+  check(await next()==='UNCHANGED'&&(await out.next()).done&&(await closed)[0]===0);
+  return {result:'OBSERVED',status:'DISCARDED',version:'17.5.1.6',build:'0.0.25',modules,
+   validationOnly:true,productionApproved:false,cleanup:true,checks};
+ }finally{
+  if(!child.stdin.writableEnded)child.stdin.end();
+  await closed;
+ }
+}

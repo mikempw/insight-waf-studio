@@ -25,16 +25,31 @@ export function script(site){
 }
 export function trialHttp(args){return http(args,'st94','/')}
 function http(args,site,path){
- const input=`import http.client
+ const input=`import http.client,signal,time
+def expired(*_):
+ raise TimeoutError()
+signal.signal(signal.SIGALRM,expired)
 for _ in range(16):
  c=http.client.HTTPConnection("198.18.77.3",80,timeout=2)
+ r=None
+ result="?"
+ started=time.monotonic()
  try:
+  signal.setitimer(signal.ITIMER_REAL,2)
   c.request("GET","${path}",headers={"Connection":"close"})
   r=c.getresponse()
   body=r.read(8)
-  print(body.decode() if r.status==200 and body in [b"A",b"B"] else "X" if r.status==503 and body==b"B" else "?",end="")
- except (OSError,http.client.HTTPException): print("?",end="")
- finally: c.close()
+  # A bounded read may return a short body without raising IncompleteRead.
+  if r.isclosed() and r.length in (None,0):
+   if r.status==200 and body in (b"A",b"B"): result=body.decode()
+   elif r.status==503 and body==b"B": result="X"
+ except (OSError,http.client.HTTPException): result="?"
+ finally:
+  signal.setitimer(signal.ITIMER_REAL,0)
+  elapsed=time.monotonic()-started
+  if r is not None: r.close()
+  c.close()
+ print(result if elapsed<2 else "?",end="")
 `;
  const r=spawnSync('/usr/bin/ssh',[...args,'ip netns exec '+site+'client python3 -'],{input,encoding:'utf8',timeout:40000});
  assert.equal(r.status,0);

@@ -21,18 +21,87 @@ inventory(){
 }
 # Bind all other objects even for creates with appliance-assigned defaults.
 other(){
- local result media=${2:-raw}
+ local result media=${2:-raw} category=none
+ if [[ ${extension_kind:-} = 'sys url-db url-category' || ${extension_kind:-} = 'auth partition' ]]; then
+  category=$(tmsh -q list sys provision level | awk '
+   /^sys provision / {module=$3}
+   $1=="level" && $2!="none" {if($2!="nominal") exit 1; active[module]++; n++}
+   END {if(n!=2||active["ltm"]!=1)exit 1
+    if(active["apm"]==1)print "apm";else if(active["asm"]==1)print "asm";else exit 1}') || return 1
+ fi
  result=$(tmsh -q -c 'cd /; list recursive' |
  { if [[ $format = 2 ]]; then studio_domain_listing "$1" "$keys" | stable_virtual_time; else cat; fi; } |
- { if [[ $media = active ]]; then studio_media_listing "$interface_refs"; else cat; fi; } | awk -v keys="$keys" '
+ { if [[ $media = active ]]; then studio_media_listing "$interface_refs"; else cat; fi; } | awk -v keys="$keys" -v address="${extension_address:-}" -v kind="${extension_kind:-}" -v profile="$category" -v phase="$1" -v object="${extension_name:-}" '
  BEGIN {n=split(keys,k,"|"); for(i=1;i<=n;i++) touched[k[i]]=1}
  /^[^[:space:]}]/ {
   key=$0
   sub(/ \{.*$/,"",key)
   if(match(key,/ [a-zA-Z0-9_-][a-zA-Z0-9_.-]*\//)) key=substr(key,1,RSTART) "/" substr(key,RSTART+1)
+  # A firewall address list is also visible in the network and shared
+  # namespaces. All three views must agree, with one empty host entry.
+  if (kind=="security firewall address-list" &&
+      (key=="net address-list " object || key=="security shared-objects address-list " object || key==kind " " object)) {
+   if (phase!="changed" || !length(address) || views[key]++ ||
+       $0!=substr(key,1,length(key)-length(object)) substr(object,2) " {" ||
+       getline<=0 || $0!="    addresses {" ||
+       getline<=0 || $0!="        " address " { }" ||
+       getline<=0 || $0!="    }" || getline<=0 || $0!="}")exit 1
+   view_count++
+   next
+  }
+  # APM creates exactly two empty classification entries with this name.
+  # Refuse a preexisting entry or an entry with any additional properties.
+  if (kind=="sys url-db url-category" && (key=="ltm classification category " object || key=="ltm classification url-category " object)) {
+   if(phase!="changed" || profile!="apm" || $0!="ltm classification " $3 " " substr(object,2) " { }")exit 1
+   generated[$3]++
+   next
+  }
+  # An APM partition creates two stock resource sandboxes. Verify
+  # every line before projecting them away. No contents, custom path,
+  # additional properties or pre-existing names can be discarded.
+  if (kind=="auth partition" && index(key,"apm resource sandbox /" object "/")==1) {
+   if (phase!="changed" || profile!="apm")exit 1
+   if ($0=="apm resource sandbox " object "/citrix-client-package {") {
+    uri="citrix";descr="Sandbox for Citrix client package files";citrix++
+   } else if ($0=="apm resource sandbox " object "/hosted-content {") {
+    uri="share";descr="Sandbox for static contents";hosted++
+   } else exit 1
+   if(getline<=0||$0!="    base-uri /" object "/public/" uri||
+      getline<=0||$0!="    description \"" descr "\""||
+      getline<=0||$0!="    partition " object||getline<=0||$0!="}")exit 1
+   next
+  }
   skip=(key in touched)
+  # Preserve every other property on singletons. Match only a top-level
+  # server list and its nested lines, including the empty-list form.
+  field=""
+  if (skip && key=="sys ntp") field="servers"
+  if (skip && key=="sys syslog") field="remote-servers"
+  if (skip && key=="sys dns") field="name-servers"
+  if (skip && key=="sys url-db download-schedule /Common/urldb") field="status"
+  if (field!="") {
+   skip=0
+   # TMOS prints an empty singleton on one line and a populated one
+   # across several. Normalize just the exact empty representation.
+   if ($0~/ \{ \}$/) {sub(/ \}$/, "", $0);print;print "}";next}
+  }
  }
+ field!="" && $0 ~ ("^    " field " ") {
+  if (field=="status") {if ($0 !~ /^    status (true|false)$/) exit 1}
+  else if ($0 ~ /\{$/) inside=1
+  else if ($0 !~ / (none|\{ [^{}]* \})$/) exit 1
+  next
+ }
+ inside && /^    }$/ {inside=0;next}
+ inside && /^        / {next}
+ inside {exit 1}
  !skip {print}
+ END {
+  if(inside)exit 1
+  if(kind=="security firewall address-list" && phase=="changed" && view_count!=3)exit 1
+  if(profile=="apm" && phase=="changed" && kind=="auth partition" && (citrix!=1 || hosted!=1))exit 1
+  if(profile=="apm" && phase=="changed" && kind=="sys url-db url-category" && (generated["category"]!=1 || generated["url-category"]!=1))exit 1
+ }
  /^}/ {skip=0}' | digest) || return 1
  printf '%s\n' "$result"
 }

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {controllerMatches,planBuild,pairedTransactions,planQualification} from '../lib/plan-qualification.mjs';
+import {previousBuild,currentBuild,controllerMatches,planBuild,pairedTransactions,planQualification} from '../lib/plan-qualification.mjs';
 import {existsSync,readFileSync} from 'node:fs';
 import {nativePath} from '../lib/plan-runtime.mjs';
 import qualified from '../evidence/wizard-controller.json' with {type:'json'};
@@ -20,7 +20,9 @@ test('an altered controller launcher or receipt handler invalidates the packaged
 });
 
 test('both enrolled VE results and the tested build are required for the Studio adapter',()=>{
- assert.equal(planBuild(),qualified.implementation);
+ assert.equal(previousBuild,qualified.implementation);
+ assert.equal(planBuild(),currentBuild);
+ assert.notEqual(previousBuild,currentBuild);
  assert.equal(qualified.previous,current.implementation);
  assert.deepEqual(qualified.results,current.results);
  assert.deepEqual(qualified.service,current.service);

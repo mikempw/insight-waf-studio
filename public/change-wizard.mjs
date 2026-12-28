@@ -1,4 +1,8 @@
+import {renderExercise} from './operation-exercise.mjs';
+import {comparisonFor,taskComparison} from './task-comparison.mjs';
 import {planActions} from './plan-actions.mjs';
+import {surveyReview,moduleRequirement,moduleGuidance} from './survey-review106.mjs';
+import {extendedOperation,extendedQualified,moduleScoped,moduleProfile} from './extended-operations.mjs';
 import {declarationReview} from './declaration-review.mjs';
 import {recordedBatch,editorRows,profileRows,routeRows} from './recorded-batches.mjs';
 import {generatedRecovery,boundRecovery,combinedConstraint} from './rollback-evidence.mjs';
@@ -37,7 +41,7 @@ export function provision(text){
  for(const m of text.matchAll(/(?:^|\n)\s*(?:sys\s+)?provision\s+(?:\/Common\/)?([\w.-]+)\s*\{([^{}]*)\}/gi)){
    const key=m[1].toLowerCase();
    if(key.length>40||found.size>=100)continue;
-   found.set(key,m[2].match(/\blevel\s+(\w+)/)?.[1]||'unspecified');
+   found.set(key,found.has(key)?'ambiguous':m[2].match(/\blevel\s+(\w+)/)?.[1]||'unspecified');
  }
  return found;
 }
@@ -66,6 +70,18 @@ function specFor(module,task){
  if(!Object.hasOwn(schema,task)||!catalog.some(([id,,...tasks])=>id===module&&tasks.includes(task)))return null;
  return schema[task];
 }
+function extensionFor(module,task){
+ if(!catalog.some(([id,,...tasks])=>id===module&&tasks.includes(task))||specFor(module,task))return;
+ return extendedOperation(module,task);
+}
+function extensionHold(op){
+ const review=surveyReview(op.module,op.task);
+ if(review)return review.outcome+' '+review.remedy;
+ if(op.hold)return op.hold;
+ if(op.task==='Application service')return 'MCPD rejected the combined inverse with 01020036. Keep the service out of a deployment plan.';
+ if(op.kind==='ltm rule')return 'TMSH refused inline iRule creation before MCPD validation. Review the rule as a declaration instead.';
+ return 'Verification and rollback are unavailable for this task. Remove it to verify the other changes separately.';
+}
 function ipv4(value){
  return typeof value==='string'&&value.split('.').length===4&&value.split('.').every(n=>/^(0|[1-9]\d{0,2})$/.test(n)&&+n<256);
 }
@@ -74,7 +90,14 @@ function servicePort(port){
 }
 export function compileStep(x){
  const spec=specFor(x.module,x.task);
- if(!spec)return null;
+ if(!spec){
+   const op=extensionFor(x.module,x.task);
+   if(!op?.compile||(x.object===undefined&&x.value===undefined))return null;
+   const command=op.compile(x);
+   assert(typeof command==='string'&&command.length<=1024&&/^(create|modify) [A-Za-z0-9_./:{} -]+$/.test(command),
+    'This task cannot produce a single bounded command.');
+   return command;
+ }
  assert(typeof x.object==='string'&&typeof x.value==='string','Expected text fields.');
  assert(x.object.length<=180&&path.test(x.object),'Use a full object path such as /Common/shop.');
  if((['tag','interface','mtu'].includes(spec[3])&&x.object==='/Common/vlan')||(spec[3]==='self-ip'&&x.value==='/Common/vlan'))
@@ -201,7 +224,7 @@ export function ruleModel(changes){
  const made=new Set(),objects=new Map(),names=new Set(),addresses=new Set();
  for(const x of changes){
   const command=compileStep(x);
-  assert(command&&command===x.command,'This change has no offline rule model.');
+  assert(specFor(x.module,x.task)&&command&&command===x.command,'This change has no offline rule model.');
   const kind=specFor(x.module,x.task)[2];
   if(command.startsWith('create '))made.add(kind+' '+x.object);
   for(const text of [x.object,x.value,x.address])if(text){
@@ -355,6 +378,16 @@ const prerequisites=new Map([
 ]);
 export function contract(module,task){
  const spec=specFor(module,task);
+ const op=extensionFor(module,task);
+ if(op){
+  const qualified=extendedQualified(module,task);
+  // Keep the original Rust/WASM model scope separate from typed previews.
+  return {version:1,module,task,extension:true,mode:qualified?'qualified':'candidate',
+   fields:[op.objectLabel,op.valueLabel,...(op.addressLabel?[op.addressLabel]:[])],
+   reviewDependencies:[...new Set([...(prerequisites.get(module)||[]),...(moduleScoped(module,task)?moduleProfile:op.requires||[])])].filter(id=>id!==module),
+   validation:'intent only',modelTargets:[],qualifiedVersions:[],apply:false,mcp:[],
+   rollback:qualified?'Requires enrolled target review of the exact inverse':'Rollback unverified'};
+ }
  const modeled=!!spec;
  return {version:1,module,task,fields:spec?spec.slice(0,2).concat(spec[3]==='gateway'?['IPv4 gateway']:spec[3]==='self-ip'?['Self IPv4 / prefix']:spec[3]==='members'?['Service port']:spec[3]==='destination'?['Destination IPv4','Service port',...(module==='ssl'?['Client SSL profile']:[])]:[]):['Object or service','Desired change'],
    reviewDependencies:prerequisites.get(module)||[],validation:spec?spec[3]:'intent only',
@@ -364,20 +397,55 @@ export function contract(module,task){
 }
 export function prepare(edits,levels=new Map()){
  const rowsCreated=new Set(),holds=[],byKey=new Map(),ordered=[],seen=new Set();
+ const extensionKeys=new Set();
  if(['swg','urldb'].every(id=>edits.some(e=>e.module===id))){
    holds.push('TMOS 17.5.1.6 rejected simultaneous SWG and URL database provisioning (01071ad3). Check which features are available under the current allocation. Verify available disk before changing levels.');
  }
  const rows=edits.map(({module,task,object,value,port,address,profile,requires})=>{
-   const adapter=contract(module,task),command=compileStep({module,task,object,value,port,address,profile});
+   const adapter=contract(module,task),op=extensionFor(module,task);
+   const input={module,task,object,value,port,address,profile};
    const inventoryLevel=levels.get(['ssl','sys-file'].includes(module)?'ltm':module);
    const key=module+' / '+task+' / '+object;
+   let command=null,preview=null;
+   if(op){
+     try{preview=compileStep(input)}catch(e){holds.push(task+' · '+e.message)}
+     if(adapter.mode==='candidate')holds.push(task+' · Preview only. '+extensionHold(op));
+     else if(module==='urldb'&&task==='Database settings'&&value==='true')
+       holds.push('Automatic updates can only be re-enabled by restoring a previously enabled schedule. Choose false to review a new change.');
+     else if(preview)command=preview;
+     else holds.push('Complete the typed fields for '+task+'.');
+     if(preview){
+       const target=op.kind+' '+object.toLowerCase();
+       if(extensionKeys.has(target))holds.push('Combine repeated edits to '+object+'.');
+       extensionKeys.add(target);
+     }
+     for(const id of op.requires||[])if(levels.has(id)&&levels.get(id)!=='nominal')
+       holds.push(task+' requires nominal '+id.toUpperCase()+' provisioning. Check the target inventory.');
+   }else command=compileStep(input);
    if(adapter.validation==='destination'&&rowsCreated.has(object))holds.push('Only one virtual server creation is allowed per path.');
    if(adapter.validation==='destination')rowsCreated.add(object);
    if(byKey.has(key))holds.push('Consolidate duplicate edit '+key);
    if(module==='ilx')holds.push('iRules LX is offline only. A workspace persisted after validate-only and discard on TMOS 17.5.1.6. Check workspace archives separately after cleanup.');
-   if(!command)holds.push(key+' needs a qualified adapter and recovery check.');
-   if(inventoryLevel&&!['nominal','minimum','dedicated'].includes(inventoryLevel))holds.push('Check provisioning for '+module);
-   const row={key,module,task,object,value,port,address,profile,inventoryLevel,command,adapter,dependsOn:requires?[requires]:[]};
+   if(!op&&!command)holds.push(key+' needs a qualified adapter and recovery check.');
+   // The paired VEs provide the URL category namespace through ASM or
+   // APM even with the separate URLDB provisioning level set to none.
+   const scopedDatabase=module==='urldb'&&['Category','Database settings'].includes(task)&&levels.get('ltm')==='nominal'&&
+     ['asm','apm'].some(id=>levels.get(id)==='nominal');
+   if(!scopedDatabase&&inventoryLevel&&!['nominal','minimum','dedicated'].includes(inventoryLevel))holds.push('Check provisioning for '+module);
+   if(adapter.mode==='qualified'&&moduleScoped(module,task)){
+    // A missing optional pasted inventory still permits a fresh controller
+    // review. A supplied inventory must agree with every required level.
+    if(levels.size&&(moduleProfile.some(id=>levels.get(id)!=='nominal')||
+      [...levels].some(([id,level])=>!moduleProfile.includes(id)&&level!=='none')))
+     holds.push('Check provisioning. '+moduleRequirement);
+   }else if(adapter.mode==='qualified'){
+    const other=[...levels].filter(([id,level])=>level!=='none'&&!['ltm','asm','apm'].includes(id));
+    if(other.length||['ltm','asm','apm'].some(id=>levels.has(id)&&!['none','nominal'].includes(levels.get(id)))||
+      (levels.has('ltm')&&levels.get('ltm')!=='nominal')||
+      (levels.has('asm')&&levels.has('apm')&&levels.get('asm')===levels.get('apm')))
+     holds.push('Check provisioning. This task requires nominal LTM plus either ASM or APM alone.');
+   }
+   const row={key,module,task,object,value,port,address,profile,inventoryLevel,command,...(op?{preview}:{}),adapter,dependsOn:requires?[requires]:[]};
    byKey.set(key,row);return row;
  });
  const vlans=new Map(),ports=new Set(),profiles=new Map();
@@ -397,6 +465,15 @@ export function prepare(edits,levels=new Map()){
    }
  }
  for(const row of rows){
+   if(row.adapter.extension){
+     const parent={
+      'gtm/Wide IP':'gtm / DNS pool','lc/Link':'gtm / Data center',
+      'afm/Rule list':'afm / Address list','afm/Firewall policy':'afm / Rule list',
+      'apm/Access profile':'apm / Access policy'
+     }[row.module+'/'+row.task];
+     const id=parent+' / '+row.value;
+     if(parent&&byKey.has(id)&&!row.dependsOn.includes(id))row.dependsOn.push(id);
+   }
    if(row.adapter.validation==='gateway'){
      for(const local of rows.filter(x=>x.adapter.validation==='self-ip')){
        const [ip,bits]=local.address.split('/');
@@ -435,7 +512,12 @@ export function prepare(edits,levels=new Map()){
    stack.delete(row);seen.add(row);ordered.push(row);
  }
  for(const row of rows)visit(row,new Set());
+ if(rows.length>1&&rows.some(row=>row.adapter.extension&&row.adapter.mode==='qualified'))
+   holds.push('Review this qualified task in a single-change plan. Remove the other changes before live review.');
+ if(rows.some(row=>row.adapter.extension)&&(rows.length>32||rows.map(r=>r.preview||r.command).join('\n').length>32000))
+   holds.push('Split this plan into batches of at most 32 commands and 32,000 characters.');
  if(!rows.length)holds.push('Add a change first.');
+ if(holds.length)for(const row of rows)if(row.adapter.extension)row.command=null;
  return {changes:ordered,holds,rollbackOrder:ordered.map(r=>r.key).reverse()};
 }
 export const strategies=['Offline simulation','Configuration dry run','Trusted sandbox VE','Single device','HA group','Canary','Rolling fleet'];
@@ -501,6 +583,7 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
  let step=0,edits=[],levels=new Map(),current=null,targets='',url='',provider='GitHub',branch='main',model='Offline only';
  let simple=true,goal='',quick=[],drafts={};
  let rules=null,baseline=null,checked=null,checking=false,practice=false;
+ let view=0;
  const planFile=el('input');planFile.type='file';planFile.id='planFile';
  function discardCheck(){rules=null;checked=null;approved=null}
  function offlineEvidence(revision){
@@ -545,6 +628,7 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
    dialog.close();content.replaceChildren();buttons.replaceChildren();updateLauncher();
  }
  function draw(){
+   const revisionView=++view;
    content.replaceChildren();buttons.replaceChildren();$('flowError').textContent='';
    const visible=simple?[0,1,5,6,7,8]:stages.map((_,i)=>i);
    $('flowSteps').className=simple?'guidedSteps':'';
@@ -673,9 +757,10 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
        for(const [k,label,...tasks] of list.values()){
          if(![k,label,...tasks].join(' ').toLowerCase().includes(search.value.toLowerCase().trim()))continue;
          const select=btn('',()=>{current={module:k,label,tasks,task:tasks[0],object:'',value:''};go(1)});
-         select.className=tasks.some(task=>specFor(k,task))?'canCheck':k==='asm'?'canEdit':'planOnly';
+         const modeled=tasks.some(task=>specFor(k,task)),typed=tasks.some(task=>extensionFor(k,task)||comparisonFor(k,task));
+         select.className=modeled?'canCheck':typed||k==='asm'?'canEdit':'planOnly';
          select.append(el('b',k.toUpperCase()+' · '+label),el('span',(levels.has(k)?'Level '+levels.get(k)+' · ':'')+
-           (tasks.some(task=>specFor(k,task))?'Selected TMSH checks':k==='asm'?'Policy editor':'Plan only')));
+           (modeled?'Selected TMSH checks':typed?'Typed previews':k==='asm'?'Policy editor':'Plan only')));
          grid.append(select);
        }
        const total=grid.children.length;
@@ -695,8 +780,15 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
        draw();
      },c.tasks);
      const spec=specFor(c.module,c.task);
+     const op=extensionFor(c.module,c.task);
      const waf=c.module==='asm'&&c.task==='WAF policy';
-     if(waf){
+     if(c.module==='vcmp')note('vCMP requires compatible physical hardware. A Virtual Edition cannot host a guest or allocate hardware slots.');
+     taskComparison({module:c.module,task:c.task,content,el,drafts:declarationDrafts,work,dialog,$,download});
+     const statistics=c.module==='analytics'&&c.task==='Statistics';
+     if(statistics){
+       // A counter interval has no device edit, inverse or approval.
+       next('Return to modules',()=>{current=null;go(0)});
+     }else if(waf){
        const name=work.state().doc?.policy?.name;
        note(name?'Active Studio draft · '+name:'Create a policy or open a declarative JSON file. Then return to Configure a BIG-IP.');
        const open=id=>{dialog.close();$(id).click()};
@@ -705,6 +797,47 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
        c.object=name;
        field('Intended deployment',c.value||'Inactive policy',v=>c.value=v,['Inactive policy','Update inactive policy','Attach at a later stage']);
        if(!c.value)c.value='Inactive policy';
+     }else if(op){
+       const qualified=extendedQualified(c.module,c.task);
+       note(qualified?'Use Single device for a fresh review on an enrolled controller. This preview does not verify deployment or rollback.':
+        'Candidate preview only. '+extensionHold(op));
+       if(qualified&&moduleScoped(c.module,c.task)){
+         note(moduleRequirement);
+         note(moduleGuidance(c.module,c.task));
+       }else if(op.requires?.length)note('Required provisioning · '+op.requires.join(', ')+' at nominal level.');
+       if(c.module==='sys-file')note('The example creates a detached profile using the built-in default certificate and key. Do not attach it to a customer service. Never paste certificate contents or private keys.');
+       if(c.module==='sys'&&c.task==='Logging')note('This sends appliance logs to the selected host on port 514. Use a trusted destination on an isolated network.');
+       if(c.module==='sys'&&c.task==='NTP')note('Changing the time source can affect authentication and logging. Use a trusted time server.');
+       if(qualified)note('Use an enrolled service that should return the same response before and after this change.');
+       if(c.module==='sys'&&c.task==='DNS resolvers')note('This replaces the resolver list. Use a reachable DNS server. The controller can restore an empty list or one IPv4 resolver. Check name resolution separately.');
+       if(c.module==='urldb'&&c.task==='Database settings')note('Choose false to pause automatic URL database updates. The controller checks that updates are enabled first and restores that setting on rollback.');
+       if(c.module==='auth'&&c.task==='Partition')note('Only a new empty partition with the default route domain is eligible. No user, role or access settings are changed.');
+       if(c.module==='cm')note('Only empty groups are covered. Membership, synchronization and failover are excluded.');
+       const preview=el('pre');
+       preview.className='commandPreview';preview.setAttribute('aria-live','polite');
+       const refresh=()=>{
+         if(!c.object||!c.value||(op.addressLabel&&!c.address)){
+           preview.textContent='Complete the fields to preview the command.';
+           return;
+         }
+         try{preview.textContent=compileStep(c)||'No command is available for this task.'}
+         catch(e){preview.textContent=e.message}
+       };
+       const update=key=>v=>{c[key]=v;invalidate();refresh()};
+       if(op.singleton)c.object=op.object;
+       const name=field(op.objectLabel,c.object,update('object'),null,op.object);
+       name.readOnly=!!op.singleton;
+       field(op.valueLabel,c.value,update('value'),null,op.value);
+       if(op.addressLabel)field(op.addressLabel,c.address||'',update('address'),null,op.address);
+       content.append(btn('Use example values',()=>{
+         c.object=op.object;c.value=op.value;
+         if(op.addressLabel)c.address=op.address;
+         draw();
+       }),el('h3','Command preview'),preview);
+       const invalidate=renderExercise({content,el,op,read:()=>({
+        module:c.module,task:c.task,object:c.object,value:c.value,address:c.address
+       })});
+       refresh();
      }else{
        if(c.label==='Additional module')field('Module identifier',c.module==='other'?'':c.module,v=>c.module=v.toLowerCase(),null,'Module name');
        if(!spec)note('Describe the change without secrets. Use the separate declaration check below to inspect configuration syntax. Deployment remains blocked.');
@@ -721,31 +854,33 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
        if(parent)valueInput.readOnly=true;
        if(spec?.[3]==='tag')tagChoice(valueInput);
      }
-     if(spec?.[3]==='gateway'){
-       field('IPv4 gateway',c.address||'',v=>c.address=v,null,'198.51.100.1');
-       note('Add a VLAN and a self IP on the gateway subnet to this plan, or load a baseline during verification. Reachability is not tested.');
+     if(!statistics){
+      if(spec?.[3]==='gateway'){
+        field('IPv4 gateway',c.address||'',v=>c.address=v,null,'198.51.100.1');
+        note('Add a VLAN and a self IP on the gateway subnet to this plan, or load a baseline during verification. Reachability is not tested.');
+      }
+      if(spec?.[3]==='domain-id')note('Create an empty route domain. Check the current inventory for ID conflicts.');
+      if(spec?.[3]==='self-ip'){
+        note('Create a self IP on a VLAN. Port lockdown is set to Allow None. No management services will be opened.');
+        field('Self IPv4 / prefix',c.address||'',v=>c.address=v,null,'192.0.2.1/24');
+      }
+      if(spec?.[3]==='destination'){
+        field('Destination IPv4',c.address||'',v=>c.address=v);
+        if(c.module==='ssl')field('Client SSL profile',c.profile||'',v=>c.profile=v,null,'/Common/clientssl');
+      }
+      if(['members','destination'].includes(spec?.[3]))field('Service port',c.port||'',v=>c.port=v);
+      declarationReview({content,module:c.module,task:c.task,el,verifier,drafts:declarationDrafts});
+      const choices=edits.filter((x,i)=>i!==c.index).map(x=>x.module+' / '+x.task+' / '+x.object);
+      if(c.requires&&!choices.includes(c.requires))choices.push(c.requires);
+      if(choices.length)field('Depends on',c.requires||'None',v=>c.requires=v==='None'?'':v,['None',...choices]);
+      next('Add to change plan',()=>{
+        assert(c.object&&c.value,'Complete the object and desired change.');
+        if(c.label==='Additional module')assert(/^[a-z][a-z0-9_-]{0,39}$/.test(c.module)&&c.module!=='other','Enter the module identifier.');
+        const {index,alternatives,...entry}=c;compileStep(entry);
+        if(index===undefined)edits.push(entry);else edits[index]=entry;
+        current=null;go(0);
+      });
      }
-     if(spec?.[3]==='domain-id')note('Create an empty route domain. Check the current inventory for ID conflicts.');
-     if(spec?.[3]==='self-ip'){
-       note('Create a self IP on a VLAN. Port lockdown is set to Allow None. No management services will be opened.');
-       field('Self IPv4 / prefix',c.address||'',v=>c.address=v,null,'192.0.2.1/24');
-     }
-     if(spec?.[3]==='destination'){
-       field('Destination IPv4',c.address||'',v=>c.address=v);
-       if(c.module==='ssl')field('Client SSL profile',c.profile||'',v=>c.profile=v,null,'/Common/clientssl');
-     }
-     if(['members','destination'].includes(spec?.[3]))field('Service port',c.port||'',v=>c.port=v);
-     declarationReview({content,module:c.module,task:c.task,el,verifier,drafts:declarationDrafts});
-     const choices=edits.filter((x,i)=>i!==c.index).map(x=>x.module+' / '+x.task+' / '+x.object);
-     if(c.requires&&!choices.includes(c.requires))choices.push(c.requires);
-     if(choices.length)field('Depends on',c.requires||'None',v=>c.requires=v==='None'?'':v,['None',...choices]);
-     next('Add to change plan',()=>{
-       assert(c.object&&c.value,'Complete the object and desired change.');
-       if(c.label==='Additional module')assert(/^[a-z][a-z0-9_-]{0,39}$/.test(c.module)&&c.module!=='other','Enter the module identifier.');
-       const {index,alternatives,...entry}=c;compileStep(entry);
-       if(index===undefined)edits.push(entry);else edits[index]=entry;
-       current=null;go(0);
-     });
    }else if(step===2){
      const local=globalThis.document?.documentElement?.dataset?.edition==='offline';
      field('Strategy (planning only)',strategy,v=>{strategy=v;model=v===strategies[2]?'Offline then isolated VE':'Offline only';draw()},local?strategies.filter(v=>v!==strategies[2]):strategies);
@@ -770,7 +905,11 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
      next('Review plan',()=>{gitSettings(provider,url,branch,directory,approval,authentication);go(5)});
    }else{
      const {changes,holds,rollbackOrder}=prepare(simple?quick:edits,levels);
-     if(model!=='Offline only'&&changes.some(x=>!x.adapter.mcp.length))holds.push('Use offline simulation. The trusted VE adapter accepts selected LTM and TLS listener changes only.');
+     const extended=changes.some(x=>x.adapter.extension);
+     const qualified=()=>!extended||(changes.length===1&&extendedQualified(changes[0].module,changes[0].task));
+     if(model!=='Offline only'&&changes.some(x=>!x.adapter.mcp.length))holds.push(extended?
+      'The trusted VE check does not cover this plan. Choose Offline only to keep the preview.':
+      'Use offline simulation. The trusted VE adapter accepts selected LTM and TLS listener changes only.');
      const batch=changes.map(x=>x.command).join('\n');
      const plan={schema:'studio/change-plan-v2',status:holds.length?'BLOCKED':'UNVERIFIED',rollbackRequired:true,
        strategy,mode:model,targets:targets.split(',').map(x=>x.trim()).filter(Boolean),
@@ -780,7 +919,9 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
      const revision=JSON.stringify(plan);
      const offline=model==='Offline only';
    if((checked&&checked.revision!==revision)||(rules&&rules.revision!==revision))discardCheck();
-   const getEvidence=()=>offlineEvidence(revision)||verifier.evidence(batch,revision);
+   // The offline model has no verifier for these typed extensions. Never
+   // reuse a result from a prior plan or submit just the modeled subset.
+   const getEvidence=()=>extended?null:offlineEvidence(revision)||verifier.evidence(batch,revision);
    const evidence=!holds.length&&getEvidence();
      const tx=evidence?.tx;
      function saveProof(undo){
@@ -812,11 +953,11 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
        return button;
      }
      const constraint=combinedConstraint(tx);
-     const live=livePlans?.()&&!practice&&!constraint&&!plan.repository&&!holds.length&&
+     const live=livePlans?.()&&!practice&&!constraint&&!plan.repository&&!holds.length&&qualified()&&
       (simple||strategy==='Single device')&&!evidence?.waf;
      const offerLive=()=>{
        const currentRules=rules,screen=step;
-       planActions(content,api,batch,()=>dialog.open&&step===screen&&getEvidence()===evidence&&rules===currentRules&&livePlans(),
+       planActions(content,api,batch,()=>dialog.open&&step===screen&&view===revisionView&&qualified()&&getEvidence()===evidence&&rules===currentRules&&livePlans(),
          simple?null:plan.targets[0]);
      };
      const {ready,message}=simulationReview(evidence,model,changes.length);
@@ -828,9 +969,13 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
        content.append(status);
      }
      if(step===5){
-       heading.textContent=holds.length?'Resolve plan issues':offline?'Review and verify your change':'Review before trusted verification';
-       if(!holds.length)note(offline?'Verify offline checks the proposed commands against the built-in TMOS 17.5.1.6 model. No file or connection is required.':'Confirm the proposed changes, then inspect the configured lab device.');
-       if(holds.length)note('Edit the plan to resolve these issues before verification.');
+       heading.textContent=extended?'Review proposed commands':holds.length?'Resolve plan issues':offline?'Review and verify your change':'Review before trusted verification';
+       if(extended){
+         if(changes.some(x=>moduleScoped(x.module,x.task)))note(moduleRequirement);
+         note('No verification has run. The offline engine cannot verify this entire plan or its rollback.');
+         if(!holds.length&&!live)note('Use Single device with an enrolled controller and no repository to request a live review.');
+       }else if(!holds.length)note(offline?'Verify offline checks the proposed commands against the built-in TMOS 17.5.1.6 model. No file or connection is required.':'Confirm the proposed changes, then inspect the configured lab device.');
+       if(holds.length&&!extended)note('Edit the plan to resolve these issues before verification.');
        for(const reason of holds)note(reason);
        if(plan.rollout.waves.length){
          note('Proposed sequence only. No target has been contacted.');
@@ -852,6 +997,7 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
            row.append(el('strong',(i+1)+'. '+x.task+' '+x.object),el('span',summary[x.adapter.validation]));
          }else row.append(el('strong',(i+1)+'. '+x.key),el('span',(x.dependsOn.length?x.dependsOn.join(', ')+' → ':'')+x.value));
          content.append(row);
+         if(extended&&holds.length&&i<32&&(x.preview||x.command))content.append(el('pre',x.preview||x.command));
          if(!simple&&x.adapter.reviewDependencies.length)note('Related configuration includes '+x.adapter.reviewDependencies.map(id=>catalog.find(c=>c[0]===id)?.[1]||id).join(', ')+'.');
        }
        if(!holds.length){
@@ -861,7 +1007,9 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
        }
        const details=el('details');details.append(el('summary','Plan JSON'),el('pre',JSON.stringify(plan,null,2)));content.append(details);
        details.append(btn('Export plan',()=>download('bigip-change-plan.json',JSON.stringify(plan,null,2))));
-       if(!holds.length&&offline){
+       if(extended){
+         if(live)offerLive();
+       }else if(!holds.length&&offline){
          const area=el('section');area.className='planVerify';
          if(rules){
            const report=el('section');report.className='planFindings';report.id='ruleReport';

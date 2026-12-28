@@ -10,8 +10,9 @@ import {sha,verifyDirectory,writePrivate,syncDir} from '../lib/rc88-saved-config
 import {sandboxClosure} from '../scripts/rc94-audit.mjs';
 import {poolImplementation} from '../lib/rc94-admission.mjs';
 import {deploymentJournal} from '../lib/rc88-deployment-journal.mjs';
-import {connect,isolated,isolatedCopy,observe} from './rc94-isolated.mjs';
+import {connect,isolated,isolatedCopy,isolatedModule,observe} from './rc94-isolated.mjs';
 import {qaScope,exercise106} from './qa106.mjs';
+import {moduleWave,moduleTarget,moduleWorkerTarget} from './module106-grant.mjs';
 import {cutScope} from './cut106.mjs';
 import {negativeScope} from './negative106.mjs';
 import {driftScope} from './drift106.mjs';
@@ -30,7 +31,10 @@ export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
   'attended-waf-recovery.mjs','attended-waf-copy.mjs','attended-waf-explicit.mjs','attended-waf-export.sh','attended-waf.mjs','attended-waf.sh','rc46-lab.sh','rc34-asm.mjs','rc30-asm-services.mjs',
   'attended-matrix.mjs','ve-corpus.mjs','../offline/src/probe.sh','attended-wizard.mjs','attended-service-recovery.mjs','attended-self.mjs','attended-http.mjs','attended-idle.mjs','interface-recovery.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
-  'fixture106-recovery.mjs','cut106.mjs','cut106-child.mjs','cut106-container.mjs','qa106-fixtures.mjs',
+  'module106-provision.mjs','module106-survey.mjs','module106-grant.mjs','module106-exercise.mjs',
+  '../lib/gtm-model106.mjs','../lib/gtm-inventory106.sh','../lib/afm-model106.mjs','../lib/afm-inventory106.sh',
+  '../lib/profiles-model106.mjs','../lib/profiles-inventory106.sh',
+  'rc94-isolate.py','extended106-trial.mjs','stage106-cases.mjs','irule106-diagnostics.mjs','../lib/fixed-rule106.mjs','module106-diagnostics.mjs','fixture106-recovery.mjs','cut106.mjs','cut106-child.mjs','cut106-container.mjs','qa106-fixtures.mjs',
   'negative106.mjs','negative106-child.mjs','negative106-container.mjs','rc91-transient-trial.mjs',
   'drift106.mjs','drift106-child.mjs','drift106-container.mjs','ui106-child.mjs','ui106-browser.mjs','ui-live106.py',
   'qa106.mjs','qa106-child.mjs','qa106-container.mjs','scope106.mjs',
@@ -38,6 +42,10 @@ export function trialCode(){
   '../delivery/controller.mjs','../delivery/service.mjs','../delivery/sidecar.mjs','../delivery/workflows.cjs',
   '../delivery/temporal.mjs','../delivery/postgres.mjs','../delivery/ledger.mjs','../delivery/binary.mjs',
   '../delivery/package-lock.json','../lib/plan-qualification.mjs','../lib/verified-plan.mjs','../lib/plan-runtime.mjs','../lib/plan-journal.mjs','../lib/plan-mcp.mjs','../package-lock.json','../lib/studio-mcp.mjs','../lib/plan-tools.mjs','../lib/plan-guest.sh','../lib/plan-times.sh','../lib/plan-profiles.sh','../lib/plan-defaults.sh','../lib/plan-domain.sh','../lib/plan-interface.sh','../lib/plan-media.sh','../lib/plan-monitor.sh',
+  '../lib/extended-model.mjs','../lib/scoped-model106.mjs','../lib/empty-model106.mjs','../lib/virtual-statistics106.mjs','../lib/settings-model106.mjs','../lib/empty-inventory106.sh','../lib/settings-inventory106.sh','../lib/plan-extensions.sh','../lib/extended-qualification.mjs','../lib/additional-qualification106.mjs',
+  '../public/operation-exercise.mjs','../public/operation-examples-a.mjs','../public/operation-examples-b.mjs',
+  '../public/task-comparison.mjs','../public/platform-task-review.mjs','../public/waf-task-review.mjs','../public/sslo-task-review.mjs','../public/service-task-review.mjs','../public/access-task-review.mjs','../public/reporting-task-review.mjs',
+  '../public/extended-operations.mjs','../public/survey-review106.mjs','../public/access-operations.mjs','../public/afm-operations.mjs','../public/dns-operations.mjs','../public/ltm-operations.mjs','../public/platform-operations.mjs','../public/shared-operations.mjs','../public/system-operations.mjs',
   '../public/change-wizard.mjs','../public/rollback-evidence.mjs','../lib/live-qualification.mjs','../evidence/live-1.0.json','../lib/live-priority.mjs','../lib/live-guest.sh','../lib/live-guard.sh','../lib/live-verify.mjs',
   'plan-cleanup.mjs','rc94-isolated.mjs','rc94-workflow.mjs','rc94-guard.sh','rc50-channel.sh','rc50-journal.mjs','rc91-transaction-replay.mjs',
   '../offline/bin/linux-x86_64/bigip-offline','../scripts/rc94-audit.mjs']
@@ -71,6 +79,7 @@ tc filter show dev tap${id}i0 egress|grep -q 'pref 30'`:''}`);
 cat /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64`)===r.boot);
 }
 export function campaignScope(platform,wave){
+ if(typeof wave!=='string'||moduleWave(wave))return null;
  if(wave==='negative')return negativeScope(platform);
  if(wave==='drift')return driftScope(platform);
  return cutScope(platform,wave)||qaScope(platform,wave);
@@ -78,6 +87,8 @@ export function campaignScope(platform,wave){
 export async function exercise(scope,host,sockets,anchor,step,side){
  const grant=trialGrant(scope);
  check(grant.code===trialCode()&&sandboxClosure(grant.binding)?.activeSandboxHolds===0);
+ check(typeof step==='string'&&(grant.platformTrial?.wave==null||
+  (typeof grant.platformTrial.wave==='string'&&!moduleWave(grant.platformTrial.wave))));
  const links=[0,1].map(i=>connect(host,sockets,anchor,i));
  check(['1','2'].includes(side));
  const index=Number(side)-1;
@@ -89,6 +100,52 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   syncDir(root);
  };
  const current=()=>same(grant,trialGrant(scope));
+ if(Object.hasOwn(grant,'moduleWorker')||step.startsWith('module-qa-')){
+  const ref=moduleWorkerTarget(grant,side,step);
+  const spec=grant.moduleWorker;
+  const {moduleExercise}=await import('./module106-exercise.mjs');
+  check(scope==='workflow94'&&current()&&grant.expires>Date.now()+1050000);
+  const key=step+side;
+  let seq=0;
+  const stage=name=>record(key+'-stage-'+(++seq),name);
+  record(key+'-intent',{step,side,fixture:grant.wizardFixture,wave:spec.wave});
+  const result=await isolatedModule(links[index],index,ref,'guard',async(guest,client,confirm)=>{
+   const reserved=async()=>{check(current());await confirm();check(current());return true};
+   await reserved();
+   return moduleExercise(guest,client,reserved,ref,stage,spec);
+  });
+  const {platform,wave}=spec,{batches}=result;
+  check(current()&&same(result,{status:'OBSERVED',version:'17.5.1.6',build:'0.0.25',modules:ref.modules,
+   platform,wave,batches,cleanup:true,productionApproved:false})&&Array.isArray(batches)&&
+   batches.length===(wave==='reports'?2:3));
+  for(const [index,row] of batches.entries()){
+   const history=['REVIEWED','DISPATCHING','RETAINED'];
+   if(wave!=='reports'&&index<2)history.push('COVERED','RETAINED');
+   history.push('RESTORING','RESTORED');
+   check(typeof row?.digest==='string'&&/^[a-f0-9]{64}$/.test(row.digest)&&same(row,{
+    group:wave,index,digest:row.digest,samples:Array(4).fill('A'.repeat(16)),history,replayRejected:true}));
+  }
+  record(key+'-result',result);
+  return {...result,result:'OBSERVED'};
+ }
+ if(Object.hasOwn(grant,'moduleTrial')||step==='module-survey'||step==='module-provision'){
+  const {surveyScope,survey}=await import('./module106-survey.mjs');
+  const {provision}=await import('./module106-provision.mjs');
+  const ref=moduleTarget(grant,side,step,surveyScope());
+  check(scope==='workflow94'&&current()&&grant.expires>Date.now()+660000);
+  const apply=step==='module-provision';
+  record(step+side+'-intent',{step,side,fixture:grant.wizardFixture});
+  const result=await isolatedModule(links[index],index,ref,apply?'provision':'guard',async(guest,client,confirm)=>{
+   const reserved=async()=>{check(current());await confirm();check(current());return true};
+   return apply?provision(guest,reserved,ref):survey(guest,reserved,ref);
+  });
+  check(current()&&result.productionApproved===false);
+  if(apply)check(result.result==='REQUESTED'&&result.deploymentEnabled===false&&
+   result.provisioningVerified===false&&result.rollbackVerified===false);
+  else check(result.result==='OBSERVED'&&result.cleanup===true&&result.validationOnly===true);
+  record(step+side+'-result',result);
+  return apply?{...result,result:'OBSERVED',status:'REQUESTED'}:result;
+ }
  if(scope==='ha94'){
   check(['ltm','interfaces','trust','group','bootstrap','sync','service','mirror','mirrored','match','priority','inverse','handoff','remove','inspect'].includes(step));
   for(const [i,link] of links.entries()){
@@ -149,6 +206,19 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record('guard-result',result);
   return result;
  }
+ if(step==='extended-survey'||step==='recovery-survey'||step==='stage-survey'){
+  const probes=await import('./extended106-trial.mjs');
+  const {surveyScope,survey}=step==='recovery-survey'?
+   {surveyScope:probes.recoveryScope,survey:probes.recoverySurvey}:step==='stage-survey'?
+   {surveyScope:probes.stageScope,survey:probes.stageSurvey}:probes;
+  check(scope==='workflow94'&&grant.wizardFixture===surveyScope()&&grant.expires>Date.now()+540000);
+  record(step+side+'-intent',{step,side,validationOnly:true});
+  const result=await isolated(links[index],index,grant.references[index],(guest,client,confirm)=>
+   survey(guest,async()=>{check(current());await confirm()},grant.references[index]));
+  check(current()&&result.cleanup===true);
+  record(step+side+'-result',result);
+  return result;
+ }
  const matrix=matrixScope(step);
  if(matrix){
   check(scope==='workflow94'&&index===0&&grant.wizardFixture===matrix&&grant.expires>Date.now()+1860000);
@@ -183,7 +253,8 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   return result;
  }
  if(step==='cleanup-fixture'){
-  check(grant.wizardFixture==='qa106-scheduled-drift'&&side==='1'&&grant.cleanup.side===side);
+  check((side==='1'&&['qa106-scheduled-drift','qa106-ntp-recovery'].includes(grant.wizardFixture)||
+   side==='2'&&['qa106-category-recovery','qa106-partition-recovery'].includes(grant.wizardFixture))&&grant.cleanup.side===side);
   const {cleanupFixture}=await import('./fixture106-recovery.mjs');
   const result=await isolated(links[index],index,ref,(guest,client,confirm)=>
    cleanupFixture(guest,client,async()=>{check(current());await confirm()},grant,root),grant.cleanup.dirty);

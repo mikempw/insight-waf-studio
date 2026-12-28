@@ -1,0 +1,200 @@
+{
+  "version": "1.06",
+  "scope": "5520b0698a35fd3aa3d995a867de1293d9032b6b8b7778cba1afcf603094e7a9",
+  "reports": [
+    {
+      "slot": 1,
+      "source": "fd42b4b17b09b5deb615634b5e38e2315b263ff8",
+      "grant": "9727120547595440dbd05f5136f2d7e359945b2ed1e4eef581c783aa1434e0ed",
+      "trial": "9a3cf8d0de188553bb896d3e54b1e4fe58984021274c8cb90e258427b5dda828",
+      "started": 1798472729815,
+      "finished": 1798472889853,
+      "disposableCopy": true,
+      "managementRestored": true,
+      "result": {
+        "result": "OBSERVED",
+        "status": "DISCARDED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "afm,asm,avr,gtm,ltm",
+        "validationOnly": true,
+        "productionApproved": false,
+        "cleanup": true,
+        "checks": [
+          {
+            "id": "dns",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "cache",
+            "forward": "CLEAN",
+            "combined": "REJECTED 01020036:3"
+          },
+          {
+            "id": "resolver",
+            "forward": "CLEAN",
+            "combined": "REJECTED 01020036:3"
+          },
+          {
+            "id": "datacenter",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "gtm-pool",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "wide-ip",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "address-list",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "rule-list",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "policy",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "analytics",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "logging",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "category",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "app",
+            "forward": "CLEAN",
+            "combined": "REJECTED 01020036:3"
+          },
+          {
+            "id": "dos",
+            "forward": "CLEAN",
+            "combined": "REJECTED 01070295:3"
+          },
+          {
+            "id": "bot-strict",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          }
+        ]
+      }
+    },
+    {
+      "slot": 2,
+      "source": "333289075f536a39735ac8cf2b6b58c215bcbbf9",
+      "grant": "fa461e16c5f0382e55e02e915ac4dea1be78160a3b4183ce9bc9b16421b4f4c3",
+      "trial": "f2667ce1b557777daa09978ce6fc6a49809a4fee2076e02da1b0a34f4e37862f",
+      "started": 1798485541488,
+      "finished": 1798485719183,
+      "disposableCopy": true,
+      "managementRestored": true,
+      "result": {
+        "result": "OBSERVED",
+        "status": "DISCARDED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "afm,asm,avr,gtm,ltm",
+        "validationOnly": true,
+        "productionApproved": false,
+        "cleanup": true,
+        "checks": [
+          {
+            "id": "dns",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "cache",
+            "forward": "CLEAN",
+            "combined": "REJECTED 01020036:3"
+          },
+          {
+            "id": "resolver",
+            "forward": "CLEAN",
+            "combined": "REJECTED 01020036:3"
+          },
+          {
+            "id": "datacenter",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "gtm-pool",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "wide-ip",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "address-list",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "rule-list",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "policy",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "analytics",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "logging",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "category",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "app",
+            "forward": "CLEAN",
+            "combined": "REJECTED 01020036:3"
+          },
+          {
+            "id": "dos",
+            "forward": "CLEAN",
+            "combined": "REJECTED 01070295:3"
+          },
+          {
+            "id": "bot-strict",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          }
+        ]
+      }
+    }
+  ]
+}

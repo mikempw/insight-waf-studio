@@ -1,0 +1,112 @@
+// Recorded lab findings for example configurations on TMOS 17.5.1.6.
+// The 1.06 surveys discarded all transactions. These summaries never inspect
+// a draft, issue a command or decide whether a device may be changed.
+import {extendedQualified,moduleScoped} from './extended-operations.mjs';
+
+const entries=new Map();
+function note(module,task,outcome,remedy){
+ entries.set(module+'/'+task,Object.freeze({outcome,remedy}));
+}
+
+const combined='Both lab VEs accepted creation alone. MCPD rejected creation and deletion together with 01020036:3. All four combinations of absolute and relative names gave the same result.';
+note('ltm-dns','Cache',combined,
+ 'Keep the transparent cache detached. Check its exact name and profile references, then require a separate removal test and full restoration in an isolated lab.');
+note('ltm-dns','Resolver',combined,
+ 'Check the resolver cache and its DNS profile references in an isolated lab. Verify removal and the original DNS answers. System DNS resolvers are a separate setting.');
+note('app','Application service',combined,
+ 'Check the empty service and its application folder for dependent objects. Require proof that removal restores both. A service without a template cannot verify a template deployment.');
+
+const inline='TMSH on both VEs reported a syntax error during staging for three inline iRule spellings. The quoted body reached validation with an inconclusive response. There is no definitive MCPD verdict.';
+for(const [module,task] of [['ltm','iRule'],['irules','Rule reference']]){
+ note(module,task,inline,
+  'Review the fixed rule as a declaration. Check rule syntax, event context and dependencies in a lab before testing removal.');
+}
+note('irules','Rule attachment','The inline rule stopped during staging. The survey did not test this attachment.',
+ 'Confirm an existing rule and an HTTP virtual server. Preserve the ordered rule list and compare traffic before attachment and after restoration.');
+
+const paired='A separate APM test accepted the linked pair but MCPD rejected the combined reversal with 01070295:3.';
+note('apm','Access policy','MCPD rejected the standalone policy on the APM VE with 01071c08:3. '+paired,
+ 'Check the policy and its consuming access profile together. Verify the profile can be removed before the policy and confirm session recovery in an APM lab.');
+note('apm','Access profile','MCPD rejected the unlinked profile on the APM VE with 01071146:3. '+paired,
+ 'Resolve the access policy and default log setting. Check the pair together and require a separate removal test with existing and new sessions.');
+
+const staged='TMSH stopped the example during staging on both VEs. The survey has no MCPD verdict.';
+note('gtm','DNS pool',staged,
+ 'Confirm DNS provisioning and the GTM A pool namespace. Check the fallback address, DNS responses and restoration before using this pool.');
+note('gtm','Data center',staged,
+ 'Confirm DNS provisioning and access to GTM data centers. Verify the site starts absent, remains empty and can be removed without changing another site.');
+note('gtm','Wide IP','Neither lab profile exposed GTM A pools. The survey did not test this Wide IP.',
+ 'Confirm DNS provisioning and the referenced A pool. Check pool order, answer selection, fallback and restored answers.');
+note('gtm','DNS listener','Neither survey profile included GTM. The listener has no paired survey result.',
+ 'Confirm the VLAN, address and DNS and UDP profiles. Test queries on the intended VLAN and verify both listener removal and restored answers.');
+note('lc','Link',staged,
+ 'Confirm Link Controller provisioning and the referenced data center. Check router address ownership, route withdrawal and restoration.');
+
+note('afm','Address list','The ASM VE validated the example and its combined inverse. The APM VE stopped during staging.',
+ 'Check AFM provisioning and list membership. Verify dependent rules and removal with a controlled traffic test.');
+const firewall='Both VEs stopped the description-only example during staging. The populated rules have no paired survey result.';
+note('afm','Rule list',firewall,
+ 'Confirm AFM provisioning and the source address list. Check rule order, allowed and denied traffic, and recovery before removing that list.');
+note('afm','Firewall policy',firewall,
+ 'Resolve AFM address lists and rule lists before the policy. Check policy bindings, allowed and denied traffic, then verify recovery in reverse order.');
+for(const [module,task] of [['afm','DoS profile'],['security','DoS protection']]){
+ note(module,task,'The ASM VE accepted creation alone. MCPD rejected the combined reversal with 01070295:3 for all four name combinations. The APM VE stopped during staging.',
+  'Confirm DoS provisioning and keep the profile detached. Verify separate removal and restoration in a lab. A description alone cannot demonstrate traffic protection.');
+}
+
+note('security','Logging profile','The ASM VE validated the detached profile and its combined inverse. The APM VE stopped during staging.',
+ 'Check ASM provisioning, profile dependencies and log destinations. Verify event delivery and recovery separately. System remote logging uses a different setting.');
+note('swg','URL filter','The APM VE validated the example and its combined inverse. The ASM VE stopped during staging.',
+ 'Confirm SWG provisioning and category bindings. Verify allowed and denied URLs, audit events and restored behavior.');
+note('avr','Analytics profile',staged,
+ 'Confirm AVR provisioning and the parent analytics profile. Verify sampling and reporting, then check that removal restores the original service.');
+const syntax='Both original profiles reported an unexpected token during staging. There is no MCPD verdict. Check that the required module is active before retrying.';
+note('fps','Protection profile',syntax,
+ 'Confirm FPS provisioning and profile visibility. Test a controlled alert, a clean request and recovery of the previous alert route.');
+note('pem','Enforcement policy',syntax,
+ 'Confirm PEM provisioning and subscriber policy dependencies. Check matched, unmatched and expired sessions before and after restoration.');
+note('cgnat','Translation settings',syntax,
+ 'Confirm CGNAT provisioning and the translation pool. Verify member ranges, port allocation, connection limits and release after removal.');
+note('cgnat','LSN pool',syntax,
+ 'Confirm CGNAT provisioning and a nonoverlapping member range. Check address allocation, translation and release before relying on recovery.');
+
+note('analytics','Telemetry export','Both VEs validated the edit and combined inverse. An earlier first-use test left an empty analytics stanza after reversal.',
+ 'Check that the original analytics stanza exists. Preserve all three export settings and verify receiver delivery, cessation and exact restoration.');
+
+const empty='Both VEs validated the empty object and its combined inverse in discarded transactions.';
+note('cm','Traffic group',empty,
+ 'Keep the group detached. Confirm no traffic ownership or HA order and verify complete removal before considering failover separately.');
+note('cm','Device group',empty,
+ 'Use a new empty sync-only group. Check membership, trust and synchronization state before and after recovery.');
+note('auth','Partition',empty,
+ 'Use a new empty partition. Check the generated folder and default route domain. Verify removal leaves the original access assignments intact.');
+note('sys','DNS resolvers','The add and delete test was inconclusive. Both VEs validated replacement and the combined inverse.',
+ 'Capture the original resolver list. Check name resolution and verify restoration of that exact list in a lab.');
+note('urldb','Database settings','Both VEs validated disabling downloads and the combined inverse in discarded transactions.',
+ 'Confirm the schedule is enabled first. Check licensing and verify the original schedule and update behavior after restoration.');
+
+// Preserve the earlier two-profile findings for diagnostics. Eligibility
+// on a different profile never changes a recorded staging outcome.
+export function originalSurveyReview(module,task){
+ if(typeof module!=='string'||typeof task!=='string'||module.includes('/')||task.includes('/'))return null;
+ return entries.get(module+'/'+task)??null;
+}
+
+export const moduleRequirement='Requires a Standalone BIG-IP on TMOS 17.5.1.6 build 0.0.25. Only AFM, ASM, AVR, GTM and LTM may be active, all at nominal level.';
+const moduleNotes=new Map([
+ ['gtm/Data center','Create an empty site. Server links and site failover need separate testing.'],
+ ['gtm/DNS pool','Create one fallback IPv4 pool. Test DNS answers independently. Remove any Wide IP reference before undoing the pool.'],
+ ['gtm/Wide IP','Choose an existing fallback IPv4 pool. Review the Wide IP separately and roll it back before the pool. Check DNS answers independently.'],
+ ['afm/Address list','Create a single-address list. Remove any referencing rules before undoing it.'],
+ ['afm/Rule list','Use the existing single-address list. Roll back any referencing policy before removing the rule list.'],
+ ['afm/Firewall policy','Use the existing rule list and its address list. Verify traffic enforcement separately. Remove the detached policy first.'],
+ ['avr/Analytics profile','Create a detached profile inheriting /Common/analytics. Check event collection and reporting separately.'],
+ ['security/Logging profile','Create a detached security logging profile. Verify event delivery separately. This does not configure system syslog.']
+]);
+export function moduleGuidance(module,task){
+ return moduleScoped(module,task)?moduleNotes.get(module+'/'+task):null;
+}
+
+export function surveyReview(module,task){
+ return extendedQualified(module,task)?null:originalSurveyReview(module,task);
+}
