@@ -8,7 +8,7 @@ import {openGuest} from '../lib/plan-runtime.mjs';
 import {validatedProbe} from './rc91-transient-trial.mjs';
 
 const create=(id,kind,name,body)=>[id,'create '+kind+' /Common/'+name+' '+body,'delete '+kind+' /Common/'+name];
-const fixtures=[
+const initial=[
  create('dns','ltm profile dns','studio_dns','defaults-from /Common/dns'),
  create('irule','ltm rule','qa_rule','{ when HTTP_REQUEST { return } }'),
  create('category','sys url-db url-category','qa_category','display-name qa'),
@@ -34,6 +34,27 @@ const fixtures=[
  ['nameserver','modify sys dns name-servers add { 192.0.2.18 }','modify sys dns name-servers delete { 192.0.2.18 }'],
  ['telemetry','modify analytics global-settings offbox-protocol tcp offbox-tcp-addresses replace-all-with { 192.0.2.18 } offbox-tcp-port 514','modify analytics global-settings offbox-protocol none offbox-tcp-addresses none offbox-tcp-port 0']
 ];
+const corrections=[
+ create('chain-explicit','ltm profile client-ssl','studio_chain','defaults-from /Common/clientssl cert /Common/default.crt key /Common/default.key chain /Common/ca-bundle.crt'),
+ create('chain-set','ltm profile client-ssl','studio_chain','defaults-from /Common/clientssl cert-key-chain add { default { cert /Common/default.crt key /Common/default.key chain /Common/ca-bundle.crt } }'),
+ create('app','sys application service','qa_app','template none'),
+ create('irule-body','ltm rule','qa_rule','when HTTP_REQUEST { return }'),
+ ['dns-first','modify sys dns name-servers replace-all-with { 192.0.2.18 }','modify sys dns name-servers none'],
+ ['dns-pair','modify sys dns name-servers replace-all-with { 192.0.2.18 }','modify sys dns name-servers replace-all-with { 192.0.2.19 }'],
+ ['ntp-address','modify sys ntp servers replace-all-with { 192.0.2.17 }','modify sys ntp servers none'],
+ create('template','sys application template','qa_template','description qa'),
+ create('traffic-group','cm traffic-group','qa_group','description qa'),
+ create('device-group','cm device-group','qa_group','type sync-only'),
+ create('access-ldap','apm aaa ldap','qa_directory','use-pool disabled server 192.0.2.17'),
+ create('per-request','apm policy access-policy','qa_request','type per-request'),
+ create('bot-defense','security bot-defense profile','qa_bot','defaults-from /Common/bot-defense-balanced'),
+ create('swg-profile','apm profile access','qa_swg','type swg-explicit'),
+ create('link','gtm link','qa_link','datacenter /Common/qa_dc router-addresses add { 192.0.2.36 }'),
+ create('rule-list','security firewall rule-list','qa_rules','description qa'),
+ create('policy','security firewall policy','qa_policy','description qa')
+];
+const fixtures=corrections;
+export const vectors=group=>structuredClone(group==='initial'?initial:group==='corrections'?corrections:[]);
 const check=x=>{if(!x)throw Error('SURVEY_INCOMPLETE')};
 export const surveyScope=()=>hash(JSON.stringify(fixtures));
 export function surveyProgram(ref){

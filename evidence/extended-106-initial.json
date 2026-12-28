@@ -1,0 +1,275 @@
+{
+  "version": "1.06",
+  "source": "1b13663006e2bfd5e5d56f0db0298ee1c8077d92",
+  "scope": "444311acf42dbb24ead0a89ce748cafc668aac6a9137abf3ff14e605fde121bb",
+  "grant": "906a24221db8b74f2a0885a366fd578fbfe822b28d0fe933b3b78ef9326abe0b",
+  "code": "88227ac43918811686d5b56240ee5219022fd712ca0463a946b3c6769eda0823",
+  "matched": true,
+  "observed": 1798451831249,
+  "results": [
+    {
+      "result": "OBSERVED",
+      "status": "DISCARDED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "asm,ltm",
+      "validationOnly": true,
+      "productionApproved": false,
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "dns",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "irule",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "category",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "logging",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "dos",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01070295:3"
+        },
+        {
+          "id": "address-list",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "url-filter",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "cache",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "resolver",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "analytics",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "datacenter",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "gtm-pool",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "fps",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "lsn",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "pem",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "access-policy",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "access",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "chain",
+          "forward": "REJECTED 01070315:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "partition",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "ntp",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "schedule",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "syslog",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "nameserver",
+          "forward": "CLEAN",
+          "combined": "INCONCLUSIVE"
+        },
+        {
+          "id": "telemetry",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        }
+      ]
+    },
+    {
+      "result": "OBSERVED",
+      "status": "DISCARDED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "apm,ltm",
+      "validationOnly": true,
+      "productionApproved": false,
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "dns",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "irule",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "category",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "logging",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "dos",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "address-list",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "url-filter",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "cache",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "resolver",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "analytics",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "datacenter",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "gtm-pool",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "fps",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "lsn",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "pem",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "access-policy",
+          "forward": "REJECTED 01071c08:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "access",
+          "forward": "REJECTED 01071146:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "chain",
+          "forward": "REJECTED 01070315:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "partition",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "ntp",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "schedule",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "syslog",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "nameserver",
+          "forward": "CLEAN",
+          "combined": "INCONCLUSIVE"
+        },
+        {
+          "id": "telemetry",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        }
+      ]
+    }
+  ]
+}
