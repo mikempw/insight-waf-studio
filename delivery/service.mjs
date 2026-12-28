@@ -1,5 +1,6 @@
 import {fork} from 'node:child_process';
 import {once} from 'node:events';
+import {setTimeout as delay} from 'node:timers/promises';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -109,8 +110,8 @@ export async function startService({home,readStage,external,onFailure=()=>{}}){
    if(!await healthy())throw Error('TEMPORAL_UNAVAILABLE');
    const request=jobs.open(action,receipt,execute);
    try{
-    const handle=await bounded(client.workflow.start('studioDeliveryV1',{workflowId:request.id,taskQueue:jobs.queue,
-     workflowIdReusePolicy:'REJECT_DUPLICATE'}),15000);
+    const handle=await connection.withDeadline(Date.now()+15000,()=>client.workflow.start('studioDeliveryV1',{
+     workflowId:request.id,taskQueue:jobs.queue,workflowIdReusePolicy:'REJECT_DUPLICATE'}));
     const deadline=Date.now()+(action==='check'?50000:660000);
     const outcome=await connection.withDeadline(deadline,()=>handle.result());
     if(request.error)throw request.error;
@@ -118,7 +119,17 @@ export async function startService({home,readStage,external,onFailure=()=>{}}){
     return request.result;
    }finally{jobs.release(request.id)}
   }
-  await submit('check',null,async()=>({status:'CHECKED'}));
+  // A frontend can answer describeNamespace before it can start a workflow.
+  // Only the device-free readiness probe may be resubmitted. Each attempt
+  // gets its own ID and releases the previous in-memory authorization.
+  const readyBy=Date.now()+60000;
+  for(let attempt=1;;attempt++){
+   try{await submit('check',null,async()=>({status:'CHECKED'}));break}
+   catch(error){
+    if(failed||closing||attempt>=4||Date.now()>=readyBy)throw error;
+    await delay(1000*attempt);
+   }
+  }
   // Wait for the service's durable reconciliation as well as the local
   // journal. An interrupted activity is never reissued to a new session.
   async function confirmRecovery(id){

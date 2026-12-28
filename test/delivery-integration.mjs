@@ -1,4 +1,4 @@
-// Requires the packaged CLI and installed delivery dependencies. No device.
+// Requires the packaged Temporal Server and installed delivery dependencies. No device.
 import {test} from 'node:test';
 
 import assert from 'node:assert/strict';
@@ -14,7 +14,20 @@ import {DatabaseSync} from 'node:sqlite';
 const receipt='a'.repeat(64);
 if(process.send&&process.argv[2]==='interrupted'){
  const {startService}=await import(pathToFileURL(resolve('delivery/service.mjs')));
+ // Simulate a frontend that answers namespace reads before the first
+ // workflow can start. No BIG-IP action can be dispatched by this check.
+ const {WorkflowClient}=await import(pathToFileURL(resolve('delivery/node_modules/@temporalio/client/lib/index.js')));
+ const start=WorkflowClient.prototype.start;
+ WorkflowClient.prototype.start=async function(){
+  WorkflowClient.prototype.start=start;
+  throw Error('Injected cold-start failure');
+ };
  const home=process.argv[3],service=await startService({home,readStage:()=>null});
+ const audit=new DatabaseSync(join(home,'deliveries.sqlite'),{readOnly:true});
+ const checks=audit.prepare("SELECT stage FROM deliveries WHERE op='check' ORDER BY rowid").all();
+ audit.close();
+ assert.equal(checks[0].stage,'NOT_SENT');
+ assert.equal(checks.at(-1).stage,'CHECKED');
  await service.submit('deploy',receipt,async()=>{
   appendFileSync(join(home,'write-count'),'1');
   process.send('sent');
