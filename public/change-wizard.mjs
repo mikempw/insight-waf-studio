@@ -422,7 +422,18 @@ export function prepare(edits,levels=new Map()){
    if(byKey.has(key))holds.push('Consolidate duplicate edit '+key);
    if(module==='ilx')holds.push('iRules LX is offline only. A workspace persisted after validate-only and discard on TMOS 17.5.1.6. Check workspace archives separately after cleanup.');
    if(!op&&!command)holds.push(key+' needs a qualified adapter and recovery check.');
-   if(inventoryLevel&&!['nominal','minimum','dedicated'].includes(inventoryLevel))holds.push('Check provisioning for '+module);
+   // The paired VEs provide the URL category namespace through ASM or
+   // APM even with the separate URLDB provisioning level set to none.
+   const category=module==='urldb'&&task==='Category'&&levels.get('ltm')==='nominal'&&
+     ['asm','apm'].some(id=>levels.get(id)==='nominal');
+   if(!category&&inventoryLevel&&!['nominal','minimum','dedicated'].includes(inventoryLevel))holds.push('Check provisioning for '+module);
+   if(adapter.mode==='qualified'){
+    const other=[...levels].filter(([id,level])=>level!=='none'&&!['ltm','asm','apm'].includes(id));
+    if(other.length||['ltm','asm','apm'].some(id=>levels.has(id)&&!['none','nominal'].includes(levels.get(id)))||
+      (levels.has('ltm')&&levels.get('ltm')!=='nominal')||
+      (levels.has('asm')&&levels.has('apm')&&levels.get('asm')===levels.get('apm')))
+     holds.push('Check provisioning. This task requires nominal LTM plus either ASM or APM alone.');
+   }
    const row={key,module,task,object,value,port,address,profile,inventoryLevel,command,...(op?{preview}:{}),adapter,dependsOn:requires?[requires]:[]};
    byKey.set(key,row);return row;
  });
@@ -495,6 +506,7 @@ export function prepare(edits,levels=new Map()){
  if(rows.some(row=>row.adapter.extension)&&(rows.length>32||rows.map(r=>r.preview||r.command).join('\n').length>32000))
    holds.push('Split this plan into batches of at most 32 commands and 32,000 characters.');
  if(!rows.length)holds.push('Add a change first.');
+ if(holds.length)for(const row of rows)if(row.adapter.extension)row.command=null;
  return {changes:ordered,holds,rollbackOrder:ordered.map(r=>r.key).reverse()};
 }
 export const strategies=['Offline simulation','Configuration dry run','Trusted sandbox VE','Single device','HA group','Canary','Rolling fleet'];

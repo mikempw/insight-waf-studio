@@ -186,6 +186,9 @@ def walkthrough(args, token):
         else:
             page.click("#flowClose")
         page.click("#allModules")
+        live = {("ltm-dns", "DNS profile"), ("sys", "NTP"), ("sys", "Logging"),
+                ("sys-file", "Chain reference"), ("urldb", "Category")}
+        seen = set()
         for module, label, task, typed in tasks:
             flow.get_by_text(module.upper() + " · " + label, exact=True).click()
             flow.locator("#flowContent select").first.select_option(label=task)
@@ -195,6 +198,21 @@ def walkthrough(args, token):
                 click(flow, "Run worked example")
                 expect(flow).to_contain_text("No command ran, no device was contacted and rollback remains unverified.")
                 expect(flow.locator(".commandPreview")).to_have_text(re.compile(r"^(?:create|modify) "))
+                click(flow, "Add to change plan")
+                click(flow, "Continue to dry run")
+                flow.locator("#flowContent select").first.select_option(label="Single device")
+                click(flow, "Choose targets")
+                flow.get_by_label("Planned device names or groups").fill("192.0.2.21")
+                click(flow, "Repository")
+                click(flow, "Review plan")
+                expect(flow.locator("#flowError")).to_be_empty()
+                if flow.get_by_role("button", name="Check on enrolled BIG-IP", exact=True).count():
+                    seen.add((module, task))
+                expect(flow.get_by_role("button", name="Approve and deploy", exact=False)).to_have_count(0)
+                page.once("dialog", lambda dialog: dialog.accept())
+                click(flow, "Clear plan")
+                page.click("#allModules")
+                continue
             elif module == "vcmp":
                 expect(flow).to_contain_text("requires compatible physical hardware")
             else:
@@ -204,7 +222,8 @@ def walkthrough(args, token):
             expect(flow.locator("#flowError")).to_be_empty()
             click(flow, "Back")
         page.click("#flowClose")
-        print("PASS 62 wizard tasks including hardware restrictions and offline comparisons", flush=True)
+        assert seen == live, seen.symmetric_difference(live)
+        print("PASS 62 wizard tasks, 36 command reviews and five eligible standalone actions", flush=True)
 
         click(page, "Deployment status")
         click(app, "Check deployment status")

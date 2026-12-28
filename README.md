@@ -1,5 +1,7 @@
 # Insight BIG-IP Studio 1.06
 
+See [wizard coverage and remaining limits](TASK-LIMITS-106.md) for the 62 additional tasks. Five now support a single live change with mandatory rollback on the two measured standalone VE profiles. The other 57 remain outside live deployment.
+
 [Temporal delivery](STUDIO-DEPLOYMENT.md#temporal-delivery-in-studio) is bundled with each connected Windows, Linux and Docker controller. Check its status in Studio. The bundled single-host service uses Temporal Server, mutual TLS and a private PostgreSQL cluster. Plan for downtime if the controller host fails. The offline editor runs independently.
 
 See the [1.06 paired qualification results](MCP-QUALIFICATION.md#studio-106-paired-trials) for Windows, Linux and Docker. Seven fixed proposals ran on both VEs from each controller. The separate Chrome workflow covers creating and rolling back a node.

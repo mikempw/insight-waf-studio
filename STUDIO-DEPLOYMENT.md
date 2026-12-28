@@ -79,10 +79,24 @@ The operator makes 16 independent GET requests to the enrolled service IPv4 addr
 ## Review, deploy and recover
 
 - Start **Configure a BIG-IP**, enter the change and choose **Verify offline**. A file-free check can use **Check on enrolled BIG-IP** immediately. This reads the real inventory and replaces local assumptions. For a file-based check, proceed through rollback to approval. Advanced plans must select **Single device** and name the enrolled management address. A raw transaction with a generated inverse can request the same review from Change verification.
-- Studio compiles the proposal again, checks strict native Rust and WASM results for both generated and explicit rollback, rejects blocking decisions and validates the exact forward and combined transaction with MCPD. It binds the original device and boot, hashes of running configuration and inventory, operator, service policy, proposal and rollback. The real baseline stays on the controller. A sample, browser success flag, replay record, Git approval or validation-only result cannot authorize deployment.
+- Studio compiles the proposal again. The original transaction adapters require strict native Rust and WASM results for generated and explicit rollback. The five additional single-operation adapters use a separate field model described below. Studio rejects blocking decisions and validates the exact forward and combined transaction with MCPD. It binds the original device and boot, hashes of running configuration and inventory, operator, service policy, proposal and rollback. The real baseline stays on the controller. A sample, browser success flag, replay record, Git approval or validation-only result cannot authorize deployment.
 - Check the enrolled addresses, commands, inverse and risk warnings. **Approve and deploy** authorizes the reviewed running change once, within five minutes. Studio repeats target verification, stages the transaction, checks the running state immediately before submit, checks readback and the inverse, and tests the service. A failed readback or probe triggers rollback of a known stable post-image. Startup configuration is unchanged.
 - Use **Roll back** on the result or reopen **Configure a BIG-IP** and choose **Check deployment status**. Later changes must start from the exact last retained state. Undo them newest first. Keep the original enrollment and service policy for recovery. Rollback receipts do not expire with the review window.
 - If a disconnect, unexpected device change or uncertain submission leaves a pending journal entry, inspect the actual state and controller history before any further write. Never replay an uncertain transaction, remove the journal or start a second history. A successful rollback requires matching configuration and service checks.
+
+## Single-operation changes in 1.06
+
+Choose one of these tasks under **All modules**, add it to an otherwise empty plan and choose **Single device**. Enter the enrolled management address, skip the repository step and use **Check on enrolled BIG-IP**. The [paired evidence](evidence/extended-106-live.json) covers standalone TMOS 17.5.1.6 build 0.0.25 with nominal LTM and either nominal ASM or nominal APM. No additional provisioned module is supported for these five operations.
+
+| Wizard task | Required state and limits |
+| --- | --- |
+| DNS profile | Create a detached profile inheriting from `/Common/dns`. Check actual DNS traffic separately. |
+| Chain reference | Create a detached profile with built-in certificate, key and CA bundle references. Lab use only. Never use the default key for a customer service. |
+| NTP | The current server list must be explicitly empty. Use a trusted host. Check time synchronization independently. |
+| Logging | Requires an empty remote server list. The new destination uses port 514. Confirm routing, confidentiality and log receipt before relying on it. |
+| Category | Create an empty custom URL category. APM also generates two empty classification objects. The guard rejects pre-existing, missing, duplicate or nonempty companion objects. |
+
+The controller checks a scoped object listing, computes an inverse, models the expected fields and requires exact recovery of the original projection. It also binds the full configuration snapshot and verifies service health. These checks cannot establish DNS resolution, TLS handshakes, time synchronization, log delivery or category enforcement. The service probe watches the enrolled service. Use the [coverage table](TASK-LIMITS-106.md) for the other tasks.
 
 ## What can be checked
 

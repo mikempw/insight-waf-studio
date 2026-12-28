@@ -187,3 +187,19 @@ test('only a qualified form in the current single-device revision can request en
  assert.equal(mixed.button('Verify offline'),undefined);
  assert.deepEqual(mixed.calls,[]);
 });
+
+test('both paired URL category profiles can review a single entry while conflicting inventory and mixed plans stay preview-only',()=>{
+ const op=get('Category'),input=row(op);
+ for(const active of ['apm','asm']){
+  const levels=new Map([['ltm','nominal'],['asm','none'],['apm','none'],['urldb','none']]);
+  levels.set(active,'nominal');
+  assert.equal(wizard.prepare([input],levels).changes[0].command,op.compile(input));
+  for(const module of ['gtm',active==='apm'?'asm':'apm']){
+   const held=wizard.prepare([input],new Map(levels).set(module,'nominal'));
+   assert.ok(held.holds.length);
+   assert.equal(held.changes[0].command,null);
+  }
+  const mixed=wizard.prepare([input,row(get('NTP'))],levels);
+  assert.ok(mixed.changes.every(x=>!x.command&&!!x.preview));
+ }
+});

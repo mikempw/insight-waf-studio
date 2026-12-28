@@ -282,6 +282,13 @@ if(args.length===0){
   product.status='HOLD';
  }
  const {paired106}=await import('./qualification-106.mjs');
+ product.studioTransactions.extendedTrialsVerified=standalone.length===5&&standalone.length===extendedSamples.length;
+ if(!product.studioTransactions.extendedTrialsVerified){
+  product.blockers.push('Restore the verified 1.06 single-operation transcript.');
+  product.deploymentEnabled=false;
+  product.productionReady=false;
+  product.status='HOLD';
+ }
  product.studioTransactions.pairedTrialsVerified=paired106();
  if(!product.studioTransactions.pairedTrialsVerified){
   product.blockers.push('Restore the original seven Studio 1.06 evidence files.');
