@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 test "$#" = 1 || { echo 'usage: bash scripts/package-operator.sh OUTPUT.tar.gz' >&2;exit 2; }
 node --input-type=module -e "import {qualification} from './lib/live-qualification.mjs';if(!qualification().ready)throw Error('Check paired evidence and native binary')"
 node --input-type=module -e "import {planQualification} from './lib/plan-qualification.mjs';if(!planQualification())throw Error('Check the verified-plan operator and paired evidence')"
-node --input-type=module -e "import {verifyBinary} from './delivery/binary.mjs';verifyBinary()"
+node --input-type=module -e "import {verifyBinary} from './delivery/binary.mjs';import {verifyPostgres} from './delivery/postgres.mjs';verifyBinary();verifyPostgres()"
 manifest=$(node scripts/operator-files.mjs)
 mapfile -t files <<< "$manifest"
 for file in "${files[@]}";do test -f "$file" && test ! -L "$file" || exit 1;done

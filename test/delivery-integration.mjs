@@ -1,5 +1,6 @@
 // Requires the packaged CLI and installed delivery dependencies. No device.
 import {test} from 'node:test';
+
 import assert from 'node:assert/strict';
 import {fork} from 'node:child_process';
 import {once} from 'node:events';
@@ -20,20 +21,23 @@ if(process.send&&process.argv[2]==='interrupted'){
   await new Promise(()=>{});
  });
 }else test('real Temporal service persists history, survives worker loss, and never repeats an uncertain write',
- {timeout:90000},async()=>{
+ {timeout:230000},async()=>{
   const {startService}=await import(pathToFileURL(resolve('delivery/service.mjs')));
-  const home=mkdtempSync(join(tmpdir(),'studio-temporal-'));
+  const parent=mkdtempSync(join(tmpdir(),'studio-temporal-')),home=join(parent,'private');
+  const {privatePaths}=await import(pathToFileURL(resolve('lib/controller-store.mjs')));
+  privatePaths(home,[],true);
   const child=fork(new URL(import.meta.url),['interrupted',home],{execArgv:[],windowsHide:true});
   const closed=once(child,'exit');
   try{
    assert.equal(await Promise.race([once(child,'message').then(([v])=>v),closed.then(()=>false)]),'sent');
   }finally{child.kill('SIGKILL');await closed}
-  await sleep(1800);
+  await sleep(3500);
   const service=await startService({home,readStage:id=>id===receipt?'DISPATCHING':null});
   try{
    assert.equal(service.latest().stage,'UNCONFIRMED');
    assert.equal(readFileSync(join(home,'write-count'),'utf8'),'1');
-   assert.ok(readFileSync(join(home,'temporal.sqlite')).length>0);
+   assert.equal(await service.confirmRecovery(),'UNCONFIRMED');
+   assert.equal(readFileSync(join(home,'write-count'),'utf8'),'1');
    const restored=await service.submit('rollback',receipt,()=>({status:'RESTORED',receipt}));
    assert.equal(restored.status,'RESTORED');
    const recovered=await service.submit('deploy',receipt,()=>({status:'RECOVERED_FAILURE',reason:'SERVICE'}));
@@ -44,5 +48,5 @@ if(process.send&&process.argv[2]==='interrupted'){
      .map(r=>r.stage),['UNCONFIRMED','RESTORED','RECOVERED_FAILURE']);
    }finally{db.close()}
   }finally{await service.close()}
-  rmSync(home,{recursive:true,maxRetries:5});
+  rmSync(parent,{recursive:true,maxRetries:5});
  });

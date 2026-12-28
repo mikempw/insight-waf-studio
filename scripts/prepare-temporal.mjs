@@ -1,17 +1,29 @@
-// Build time only. Never download executable code when Studio starts.
-import {asset,archiveHash,binary,verifyBinary} from '../delivery/binary.mjs';
+// Build time only. The installed controller never downloads code or schemas.
+import {asset,archiveHash,binary,sqlBinary,verifyBinary} from '../delivery/binary.mjs';
 import {createHash} from 'node:crypto';
 import {mkdirSync,readFileSync,writeFileSync,existsSync} from 'node:fs';
-import {dirname,join} from 'node:path';
+import {basename,dirname,join} from 'node:path';
 import {execFileSync} from 'node:child_process';
-const dest=dirname(binary),source=join(dest,asset);
+
+if(!['linux','win32'].includes(process.platform)||process.arch!=='x64')throw Error('TEMPORAL_PLATFORM');
+const dest=dirname(binary);
 mkdirSync(dest,{recursive:true});
-if(!existsSync(source)){
- const response=await fetch('https://github.com/temporalio/cli/releases/download/v1.11.0/'+asset,{signal:AbortSignal.timeout(180000)});
- if(!response.ok)throw Error('Temporal CLI download failed');
- writeFileSync(source,new Uint8Array(await response.arrayBuffer()),{flag:'wx'});
+async function obtain(name,url,expected){
+ const path=join(dest,name);
+ let data;
+ if(existsSync(path))data=readFileSync(path);
+ else{
+  const response=await fetch(url,{signal:AbortSignal.timeout(180000)});
+  if(!response.ok)throw Error('Temporal Server download failed');
+  data=new Uint8Array(await response.arrayBuffer());
+ }
+ if(createHash('sha256').update(data).digest('hex')!==expected)throw Error('Unexpected Temporal Server file: '+name);
+ if(!existsSync(path))writeFileSync(path,data,{flag:'wx'});
+ return path;
 }
-if(createHash('sha256').update(readFileSync(source)).digest('hex')!==archiveHash)throw Error('Unexpected Temporal archive');
-execFileSync('tar',['-xf',source,'-C',dest,'LICENSE',process.platform==='win32'?'temporal.exe':'temporal']);
+const source=await obtain(asset,'https://github.com/temporalio/temporal/releases/download/v1.33.0/'+asset,archiveHash);
+await obtain('LICENSE','https://raw.githubusercontent.com/temporalio/temporal/v1.33.0/LICENSE',
+ '6aab9afd99ceb1dcaf6a0d91386b46baef9bce17ae4006044e0f231e31430b69');
+execFileSync('tar',['-xf',source,'-C',dest,basename(binary),basename(sqlBinary)],{windowsHide:true});
 verifyBinary();
-console.log('Verified Temporal CLI 1.11.0 for '+process.platform);
+console.log('Verified Temporal Server and embedded SQL schemas 1.33.0 for '+process.platform);

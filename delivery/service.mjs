@@ -1,11 +1,10 @@
 import {fork} from 'node:child_process';
 import {once} from 'node:events';
-import {createConnection} from 'node:net';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {setTimeout as delay} from 'node:timers/promises';
 import {DatabaseSync} from 'node:sqlite';
+import {present,privatePaths,writePrivate} from '../lib/controller-store.mjs';
 import {deliveryLedger} from './ledger.mjs';
 import {Client,Connection} from '@temporalio/client';
 import {Worker,Runtime,NativeConnection,DefaultLogger} from '@temporalio/worker';
@@ -17,12 +16,9 @@ function bounded(promise,ms){
   timer=setTimeout(()=>reject(Error('DELIVERY_UNCONFIRMED')),ms);
  })]).finally(()=>clearTimeout(timer));
 }
-function reachable(port){
- return new Promise(resolve=>{
-  const sock=createConnection({host:'127.0.0.1',port});
-  const done=value=>{sock.destroy();resolve(value)};
-  sock.once('connect',()=>done(true)).once('error',()=>done(false)).setTimeout(500,()=>done(false));
- });
+function secureOptions(address,dir){
+ return {address,tls:{serverRootCACertificate:readFileSync(join(dir,'ca.pem')),
+  clientCertPair:{crt:readFileSync(join(dir,'client.pem')),key:readFileSync(join(dir,'client.key'))}}};
 }
 export async function startService({home,readStage,external,onFailure=()=>{}}){
  const lease=new DatabaseSync(join(home,'owner.sqlite'));
@@ -43,26 +39,38 @@ export async function startService({home,readStage,external,onFailure=()=>{}}){
  }
  try{
   lease.exec('BEGIN EXCLUSIVE');
+  const binding=join(home,'local-store.json');
+  if(!external&&present(binding)){
+   privatePaths(home,['local-store.json','deliveries.sqlite']);
+   if(!present(join(home,'postgres','identity')))throw Error('DELIVERY_STORAGE');
+  }
   db=new DatabaseSync(join(home,'deliveries.sqlite'));
   const jobs=deliveryLedger(db,readStage);
+  db.exec(`CREATE TABLE IF NOT EXISTS unresolved_activity(id TEXT PRIMARY KEY) STRICT;
+   INSERT OR IGNORE INTO unresolved_activity SELECT id FROM deliveries WHERE op!='check' AND stage='RUNNING';`);
+  const interrupted=db.prepare('SELECT id FROM unresolved_activity').all();
   jobs.recover();
   let opts,namespace='default';
   if(external){
    namespace=external.namespace;
-   opts={address:external.address,tls:{serverRootCACertificate:readFileSync(join(home,'ca.pem')),
-    clientCertPair:{crt:readFileSync(join(home,'client.pem')),key:readFileSync(join(home,'client.key'))}}};
+   opts=secureOptions(external.address,home);
   }else{
    const env=Object.fromEntries(['SystemRoot','WINDIR','TEMP','TMP','TMPDIR','HOME','USERPROFILE','PATH'].filter(k=>process.env[k]).map(k=>[k,process.env[k]]));
    guardian=fork(new URL('./sidecar.mjs',import.meta.url),[],{env,execArgv:[],cwd:home,silent:true,windowsHide:true});
    guardian.once('exit',fail);
-   const [port]=await Promise.race([once(guardian,'message'),once(guardian,'exit').then(()=>{throw Error('TEMPORAL_START')})]);
-   for(let i=0;!await reachable(port);i++){
-    if(i>=150||failed)throw Error('TEMPORAL_UNAVAILABLE');
-    await delay(100);
-   }
-   opts={address:'127.0.0.1:'+port};
+   const [reply]=await bounded(Promise.race([once(guardian,'message'),
+    once(guardian,'exit').then(()=>{throw Error('TEMPORAL_START')})]),120000);
+   if(failed||!Number.isInteger(reply.port)||reply.port<1024||reply.port>65535)
+    throw Error(reply.error==='DATABASE'?'TEMPORAL_DATABASE':'TEMPORAL_START');
+   const identity=readFileSync(join(home,'postgres','identity'),'utf8');
+   const bound=JSON.stringify({queue:jobs.queue,identity});
+   if(!present(binding))writePrivate(binding,bound);
+   if(readFileSync(binding,'utf8')!==bound)throw Error('DELIVERY_STORAGE');
+   opts=secureOptions('127.0.0.1:'+reply.port,join(home,'temporal'));
+   opts.tls.serverNameOverride='localhost';
   }
-  Runtime.install({shutdownSignals:[],logger:new DefaultLogger('ERROR')});
+  Runtime.install({shutdownSignals:[],logger:new DefaultLogger('ERROR'),
+   telemetryOptions:{logging:{filter:'error',forward:{}}}});
   connection=await Connection.connect(opts);
   native=await NativeConnection.connect(opts);
   const client=new Client({connection,namespace,identity:'studio'});
@@ -72,7 +80,10 @@ export async function startService({home,readStage,external,onFailure=()=>{}}){
    maxConcurrentActivityTaskExecutions:2,maxConcurrentWorkflowTaskExecutions:2,
    activities:{
     async dispatch(){
-     try{await jobs.dispatch(current())}catch{throw Error('DISPATCH_UNCONFIRMED')}
+     const ctx=Context.current();
+     const pulse=setInterval(()=>ctx.heartbeat(),3000);
+     try{ctx.heartbeat();await jobs.dispatch(current())}catch{throw Error('DISPATCH_UNCONFIRMED')}
+     finally{clearInterval(pulse)}
     },
     async reconcile(){
      try{return jobs.reconcile(current())}catch{throw Error('JOURNAL_PENDING')}
@@ -93,13 +104,29 @@ export async function startService({home,readStage,external,onFailure=()=>{}}){
    try{
     const handle=await bounded(client.workflow.start('studioDeliveryV1',{workflowId:request.id,taskQueue:jobs.queue,
      workflowIdReusePolicy:'REJECT_DUPLICATE'}),15000);
-    const outcome=await bounded(handle.result(),action==='check'?30000:660000);
+    const deadline=Date.now()+(action==='check'?50000:660000);
+    const outcome=await connection.withDeadline(deadline,()=>handle.result());
     if(request.error)throw request.error;
     if(!request.result||request.result.status!==outcome)throw Error('DELIVERY_UNCONFIRMED');
     return request.result;
    }finally{jobs.release(request.id)}
   }
   await submit('check',null,async()=>({status:'CHECKED'}));
-  return {submit,close,healthy,latest:jobs.latest};
+  // Wait for the service's durable reconciliation as well as the local
+  // journal. An interrupted activity is never reissued to a new session.
+  async function confirmRecovery(id){
+   const record=id?db.prepare("SELECT id,stage FROM deliveries WHERE id=?").get(id):
+    db.prepare("SELECT id,stage FROM deliveries WHERE op!='check' ORDER BY rowid DESC LIMIT 1").get();
+   if(!record||!['RETAINED','RESTORED','RECOVERED_FAILURE','UNCONFIRMED','NOT_SENT'].includes(record.stage))
+    throw Error('DELIVERY_UNCONFIRMED');
+   const outcome=await connection.withDeadline(Date.now()+60000,()=>client.workflow.getHandle(record.id).result());
+   if(outcome!==record.stage)throw Error('DELIVERY_UNCONFIRMED');
+   return outcome;
+  }
+  for(const {id} of interrupted){
+   await confirmRecovery(id);
+   db.prepare('DELETE FROM unresolved_activity WHERE id=?').run(id);
+  }
+  return {submit,close,healthy,latest:jobs.latest,confirmRecovery};
  }catch(error){await close();throw error}
 }
