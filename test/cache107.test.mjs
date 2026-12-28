@@ -141,7 +141,7 @@ test('program retains lock, per-probe permission, validation-only, PTY discard a
 });
 test('only all-empty namespaces or an exact independent retained fixture can reach the probe',{skip},()=>{
  const script=['set -o pipefail','tmsh(){',
-  ' [[ $1 = -q && $2 = -c && $3 = "cd /; list ltm dns cache $kind recursive" ]] || return 1',
+  ' [[ $1 = -q && $2 = -c && $3 = "cd /; list recursive ltm dns cache $kind" ]] || return 1',
   ' case "$kind" in',
   '  transparent) printf "%s" "$transparent" ;;',
   '  resolver) printf "%s" "$resolver" ;;',

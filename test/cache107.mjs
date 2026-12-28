@@ -63,7 +63,7 @@ function inventory(state){
   '  if [[ $kind = '+target+' ]]; then',
   "   expected='"+key(id)+" { description Regional }'",
   '  fi',
-  '  observed=$(tmsh -q -c "cd /; list ltm dns cache $kind recursive" </dev/null 2>&1 | LC_ALL=C awk \'',
+  '  observed=$(tmsh -q -c "cd /; list recursive ltm dns cache $kind" </dev/null 2>&1 | LC_ALL=C awk \'',
   '   {if(NR>12 || length($0)>256 || !NF || $0~/[^a-zA-Z0-9_.\\/{} \\t-]/)exit 1',
   '    for(i=1;i<=NF;i++)row=row (row==""?"":" ") $i}',
   '   END{sub(/ Common\\//," /Common/",row);print row}',

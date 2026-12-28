@@ -63,8 +63,8 @@ note('avr','Analytics profile',staged,
 const syntax='Both original profiles reported an unexpected token during staging. There is no MCPD verdict. Check that the required module is active before retrying.';
 note('fps','Protection profile',syntax,
  'Confirm FPS provisioning and profile visibility. Test a controlled alert, a clean request and recovery of the previous alert route.');
-note('pem','Enforcement policy',syntax,
- 'Confirm PEM provisioning and subscriber policy dependencies. Check matched, unmatched and expired sessions before and after restoration.');
+note('pem','Enforcement policy',syntax+' On a temporary copy, provisioning passed but TMSH reported ModuleNotLicensed and the log identified PEM. No policy was submitted.',
+ 'Check the PEM entitlement before provisioning. Confirm subscriber policy dependencies. Check matched, unmatched and expired sessions before and after restoration.');
 note('cgnat','Translation settings',syntax,
  'Confirm CGNAT provisioning and the translation pool. Verify member ranges, port allocation, connection limits and release after removal.');
 note('cgnat','LSN pool',syntax,
