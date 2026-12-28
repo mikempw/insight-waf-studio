@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import {setTimeout as sleep} from 'node:timers/promises';
 process.umask(0o077);
 const edges=process.argv[2]==='edges';
+const script=process.argv[2]==='browser'?'/qa/ui106-child.mjs':'/qa/qa106-child.mjs';
 for(const mode of edges?['deploy','recover']:['recover']){
  const home='/home/node/'+mode;
  mkdirSync(home,{mode:0o700});
@@ -16,7 +17,7 @@ for(const mode of edges?['deploy','recover']:['recover']){
  server.listen('/pipes/'+mode+'.sock');
  const [socket]=await once(server,'connection');
  server.close();
- const child=spawn(process.execPath,['/qa/qa106-child.mjs',home],{
+ const child=spawn(process.execPath,[script,home],{
   stdio:['pipe','pipe','inherit'],timeout:408000});
  const stopped=once(child,'close');
  child.stdin.on('error',()=>{});

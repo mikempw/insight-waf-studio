@@ -12,6 +12,9 @@ import {poolImplementation} from '../lib/rc94-admission.mjs';
 import {deploymentJournal} from '../lib/rc88-deployment-journal.mjs';
 import {connect,isolated,isolatedCopy,observe} from './rc94-isolated.mjs';
 import {qaScope,exercise106} from './qa106.mjs';
+import {cutScope} from './cut106.mjs';
+import {negativeScope} from './negative106.mjs';
+import {driftScope} from './drift106.mjs';
 import {temporalScope} from './temporal-attended.mjs';
 import {explicitScope} from './attended-waf-explicit.mjs';
 import {matrixScope,matrixTrial} from './attended-matrix.mjs';
@@ -27,6 +30,9 @@ export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
   'attended-waf-recovery.mjs','attended-waf-copy.mjs','attended-waf-explicit.mjs','attended-waf-export.sh','attended-waf.mjs','attended-waf.sh','rc46-lab.sh','rc34-asm.mjs','rc30-asm-services.mjs',
   'attended-matrix.mjs','ve-corpus.mjs','../offline/src/probe.sh','attended-wizard.mjs','attended-service-recovery.mjs','attended-self.mjs','attended-http.mjs','attended-idle.mjs','interface-recovery.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
+  'cut106.mjs','cut106-child.mjs','cut106-container.mjs','qa106-fixtures.mjs',
+  'negative106.mjs','negative106-child.mjs','negative106-container.mjs','rc91-transient-trial.mjs',
+  'drift106.mjs','drift106-child.mjs','drift106-container.mjs','ui106-child.mjs','ui106-browser.mjs','ui-live106.py',
   'qa106.mjs','qa106-child.mjs','qa106-container.mjs','scope106.mjs',
   'live-priority-ve.mjs','temporal-child.mjs','temporal-attended.mjs','temporal-pipe.mjs','temporal-docker.mjs',
   '../delivery/controller.mjs','../delivery/service.mjs','../delivery/sidecar.mjs','../delivery/workflows.cjs',
@@ -63,6 +69,11 @@ tc filter show dev tap${id}i0 egress|grep -q 'pref 30'`:''}`);
  check(host===r.config+'\n'+r.point);
  check(read(link.guest,`test "$(cat /sys/class/net/eth0/address)" = '${mac}'
 cat /proc/sys/kernel/random/boot_id|sha256sum|cut -c1-64`)===r.boot);
+}
+export function campaignScope(platform,wave){
+ if(wave==='negative')return negativeScope(platform);
+ if(wave==='drift')return driftScope(platform);
+ return cutScope(platform,wave)||qaScope(platform,wave);
 }
 export async function exercise(scope,host,sockets,anchor,step,side){
  const grant=trialGrant(scope);
@@ -147,7 +158,7 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record(step+'-result',result);
   return result;
  }
- const qa=step.startsWith('qa106-')&&qaScope(step.slice(6),grant.platformTrial?.wave);
+ const qa=step.startsWith('qa106-')&&campaignScope(step.slice(6),grant.platformTrial?.wave);
  if(qa)check(grant.wizardFixture===qa&&grant.platformTrial.platform===step.slice(6)&&grant.platformTrial.side===side);
  const temporal=step.startsWith('temporal-')&&temporalScope(step.slice(9));
  if(temporal)check(!grant.platformTrial?.wave&&grant.wizardFixture===temporal&&grant.platformTrial?.platform===step.slice(9)&&

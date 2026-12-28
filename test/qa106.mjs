@@ -10,23 +10,28 @@ import {openGuest} from '../lib/plan-runtime.mjs';
 import {decodeInventory,hash} from '../lib/live-verify.mjs';
 import {compileProposal,qualifyTransaction} from '../lib/verified-plan.mjs';
 import {attendedLines,builder} from './temporal-attended.mjs';
-import {fixtureGroups,platforms} from './scope106.mjs';
+import {fixtureGroups as fixedGroups,platforms} from './scope106.mjs';
+import {mixedBatch} from './qa106-fixtures.mjs';
+import {launchBrowser} from './ui106-browser.mjs';
+const fixtureGroups={...fixedGroups,mixed:[mixedBatch],browser:[fixedGroups.service[0].split('\n')[0]]};
 import {wizardHttp} from './attended-http.mjs';
 const check=x=>{if(!x)throw Error('QA_UNCONFIRMED')};
 const snapshot=/^17\.5\.1\.6 0\.0\.25 (?:nominal|minimum|dedicated) Standalone(?: [a-f0-9]{64}){3}$/;
-const waves={core:['service'],edges:['interface','ssl','network','priority']};
+const waves={mixed:['mixed'],browser:['browser'],core:['service'],edges:['interface','ssl','network','priority']};
 export function qaScope(platform,wave){
  return platforms.includes(platform)&&Object.hasOwn(waves,wave)?
   hash(JSON.stringify([platform,wave,waves[wave].map(g=>fixtureGroups[g])])):null;
 }
-function launch({node,folder,storage,platform,child},phase){
+function launch({node,folder,storage,platform,child,wave},phase){
+ const file=wave==='browser'?'ui106-child.mjs':'qa106-child.mjs';
  const opts={stdio:['pipe','pipe','pipe'],timeout:402000,windowsHide:true};
  const win=platform==='win32';
- check(child.endsWith('/qa106-child.mjs')&&node.endsWith(win?'/node.exe':'/node'));
+ check(child.endsWith('/'+file)&&node.endsWith(win?'/node.exe':'/node'));
+ if(win)check(/^\/mnt\/[a-z]\//.test(storage)&&node===join(folder,'node.exe')&&child===join(folder,'..',file));
  if(platform==='docker')return spawn(process.execPath,['test/temporal-pipe.mjs',storage,phase],opts);
  const dir=join(storage,phase);
  if(!win)privatePaths(dir,[],true);
- return spawn(node,[win?'../qa106-child.mjs':child,win?dir[5].toUpperCase()+':'+dir.slice(6):dir],{...opts,cwd:folder});
+ return spawn(node,[win?'../'+file:child,win?dir[5].toUpperCase()+':'+dir.slice(6):dir],{...opts,cwd:folder});
 }
 export async function exercise106(spec,guest,client,confirm,ref,stage,management){
  const {platform,wave}=spec;
@@ -99,26 +104,40 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
   if(terminal==='RETAINED'){check(mode==='deploy');retained.push(current)}
   if(terminal==='RESTORED'&&mode==='rollback')check(retained.pop()?.plan===plan);
  }
- send({platform,target:ref.target});
+ const ui=wave==='browser';
+ const port=19601+platforms.indexOf(platform)*2+Number(spec.side)-1;
+ let browser,finished=false;
+ const advance=()=>{
+  check(!current&&!channel);
+  current=schedule.shift();
+  if(!current){check(!ui);send({action:'finish',change:''});return}
+  const {action,change,result}=current;
+  const deploy=action==='deploy';
+  opens=deploy?['inspect','review','inspect','deploy']:['rollback'];
+  verbs=deploy?['CLOSE','APPLY','RETAIN']:['RESTORE'];
+  phases=deploy?['before','before','after']:['before'];
+  const marker=result.group+'-'+result.index+'-'+action;
+  stage(marker);
+  console.error('Qualification step',marker);
+  if(!ui)send({action,change});
+ };
+ send({platform,target:ref.target,...(ui?{port}:{})});
  try{
   for await(const line of attendedLines(app,()=>channel)){
    check(line.length<2048&&!complete);
    const r=JSON.parse(line);
    await confirm();
    if(r.type==='confirm')send({ok:true});
-   else if(r.type==='ready'){
-    check(!current&&!channel);
-    current=schedule.shift();
-    if(!current){send({action:'finish',change:''});continue}
-    const {action,change,result}=current;
-    const deploy=action==='deploy';
-    opens=deploy?['inspect','review','inspect','deploy']:['rollback'];
-    verbs=deploy?['CLOSE','APPLY','RETAIN']:['RESTORE'];
-    phases=deploy?['before','before','after']:['before'];
-    const marker=result.group+'-'+result.index+'-'+action;
-    stage(marker);
-    console.error('Qualification step',marker);
-    send({action,change});
+   else if(!ui&&r.type==='ready')advance();
+   else if(ui&&r.type==='browser'){
+    check(!browser&&r.port===port&&/^[a-f0-9]{64}$/.test(r.token));
+    advance();
+    browser=launchBrowser(port,r.token).then(()=>true,()=>{app.stdin.end();return false});
+   }else if(ui&&r.type==='ready-to-finish'){
+    check(!finished&&browser&&await browser);
+    check(!channel&&!opens.length&&!verbs.length&&!phases.length&&!schedule.length&&current.action==='rollback');
+    finished=true;
+    send({finish:true});
    }else if(r.type==='open'){
     check(!channel&&opens.length);
     mode=opens.shift();
@@ -149,6 +168,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
      (i===2&&current.result.group==='priority'?'B':'A').repeat(16))));
     channel.stdin.write(verb+'\n');
     await frame(verb!=='APPLY');
+    if(ui&&verb==='RETAIN'){check(!opens.length&&!verbs.length&&!phases.length);current=null;advance()}
    }else if(r.type==='probe'){
     check(phases.length&&r.phase===phases.shift());
     const {result,plan}=current;
@@ -156,7 +176,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
     const sample=management?management(r.phase==='after'?plan.changed.split(' ')[4]:ref.running):wizardHttp(client,stage);
     result.samples.push(sample);
     send({passed:sample===(management?'MANAGEMENT':expected)});
-   }else if(r.type==='done'){
+   }else if(!ui&&r.type==='done'){
     const {action,result}=current;
     check(!channel&&!opens.length&&!phases.length&&!verbs.length&&r.proposal===result.digest);
     const history=['REVIEWED','DISPATCHING','RETAINED'];
@@ -171,6 +191,12 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
     check(r.status===history.at(-1)&&same(r.history,history));
     current=null;
    }else if(r.type==='complete'){
+    if(ui){
+     check(finished&&same(r.history,['REVIEWED','DISPATCHING','RETAINED','RESTORING','RESTORED'])&&
+       same(r.delivery,['RETAINED','RESTORED']));
+     Object.assign(current.result,{history:r.history,delivery:r.delivery,signOut:true});
+     current=null;
+    }
     check(!current&&!schedule.length&&!channel);
     complete=true;
     app.stdin.end();

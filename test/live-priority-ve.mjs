@@ -7,6 +7,9 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
 import {recoveryProgram} from './rc49-service.mjs';
+import {cutTrial,cutScope} from './cut106.mjs';
+import {negativeTrial} from './negative106.mjs';
+import {driftTrial} from './drift106.mjs';
 import {exercise106} from './qa106.mjs';
 import {temporalTrial} from './temporal-attended.mjs';
 import {wizardScope,wizardTrial} from './attended-wizard.mjs';
@@ -66,9 +69,15 @@ export async function qualifyLive(guest,client,confirm,ref,path,stage,plans=fals
    }finally{db.close()}
   }
   if(plans&&typeof plans==='object'){
-   const measured=plans.wave?{wave:plans.wave,platform:plans.platform,
-    batches:await exercise106(plans,guest,client,confirm,ref,stage)}:
-    await temporalTrial(plans,guest,client,confirm,ref,stage);
+   const {platform,wave}=plans;
+   const run=async()=>{
+    if(!wave)return temporalTrial(plans,guest,client,confirm,ref,stage);
+    if(cutScope(platform,wave))return cutTrial({...plans,scenario:wave},guest,client,confirm,ref,stage);
+    if(wave==='negative')return negativeTrial(plans,guest,client,confirm,ref,stage);
+    if(wave==='drift')return driftTrial(plans,guest,client,confirm,ref,stage);
+    return {platform,batches:await exercise106(plans,guest,client,confirm,ref,stage)};
+   };
+   const measured={...(wave?{wave}:{}),...await run()};
    stage('closing');
    child.stdin.end('CLOSE\n');
    assert.equal(await next(),'RESTORED');
