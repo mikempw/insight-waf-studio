@@ -35,15 +35,20 @@ function launch({node,folder,storage,platform,child,wave},phase){
  if(!win)privatePaths(dir,[],true);
  return spawn(node,[win?'../'+file:child,win?dir[5].toUpperCase()+':'+dir.slice(6):dir],{...opts,cwd:folder});
 }
-// Optional diagnostics for the isolated, synthetic TMM service only.
+import {virtualStatisticsCommand,parseVirtualStatistics,compareVirtualStatistics} from '../lib/virtual-statistics106.mjs';
+// Verify the two idle controls against TMM counters for the isolated, synthetic TMM service only.
 // Emit numeric counters, never arbitrary device output. They cannot replace
 // an observed HTTP response or authorize any operation.
 function statistics(guest){
- const r=spawnSync('/usr/bin/ssh',[...guest,'tmsh -q show ltm virtual /Common/qa_vip raw field-fmt'],
+ const r=spawnSync('/usr/bin/ssh',[...guest,virtualStatisticsCommand+' && sha256sum /proc/sys/kernel/random/boot_id'],
   {encoding:'utf8',timeout:10000,maxBuffer:65536,stdio:['ignore','pipe','ignore']});
  const rows=(r.stdout||'').split('\n').map(s=>s.trim()).filter(line=>
   /^(?:ltm virtual (?:\/Common\/)?qa_vip \{|(?:clientside\.(?:tot|cur)-conns|tot-requests|reset-stats-time) +[0-9]{1,20})$/.test(line));
- console.error('Qualification step counters',r.status,rows.slice(0,5).join(' '));
+ const epoch=r.stdout?.trimEnd().split('\n').at(-1)?.split(' ')[0];
+ check(!r.error&&r.status===0&&rows.length===4&&/^[a-f0-9]{64}$/.test(epoch));
+ const record=parseVirtualStatistics(rows.join('\n    ')+'\n}');
+ console.error('Qualification step counters',r.status,rows.join(' '));
+ return {record,epoch};
 }
 export async function exercise106(spec,guest,client,confirm,ref,stage,management){
  const {platform,wave}=spec;
@@ -69,17 +74,22 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
  if(wave==='names'||wave==='empty'){
   // Keep cold controls separate. No header-dependent diagnostic may
   // substitute for the ordinary service path, or vice versa.
-  statistics(guest);
+  const first=statistics(guest),samples={};
   for(const traced of [false,true]){
    await delay(25000);
    await confirm();
    const observed=wizardHttp(client,stage,traced);
+   samples[traced?'traced':'plain']=observed;
    stage((traced?'traced-':'plain-')+observed);
    if(observed!=='A'.repeat(16))throw Error('SERVICE');
   }
   await delay(5000);
   await confirm();
-  statistics(guest);
+  const last=statistics(guest);
+  check(first.epoch===ref.boot&&last.epoch===ref.boot);
+  const counters=compareVirtualStatistics({before:first.record,after:last.record,samples,
+   beforeEpoch:first.epoch,afterEpoch:last.epoch});
+  if(counters.status!=='MATCH')throw Error('SERVICE_COUNTERS');
  }else if(wave==='settings'||wave==='extended'){
   // Count both complete no-change samples. Never retry, suppress or
   // reinterpret a timeout as success. No operator is started on failure.

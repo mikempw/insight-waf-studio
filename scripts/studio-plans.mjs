@@ -21,14 +21,20 @@ export function servicePolicy(text){
 }
 function sample(host,expected){
  return new Promise(resolve=>{
+  // A late event-loop turn can deliver a buffered response before the
+  // timer callback. One monotonic budget covers connect through the body.
+  const deadline=performance.now()+2500;
   let bytes=0;
   const parts=[];
+  const fail=()=>{resolve(false);req.destroy()};
   const req=get({host,family:4,port:80,path:'/',agent:false,headers:{Connection:'close'}},res=>{
-   res.on('data',b=>{bytes+=b.length;if(bytes>1048576)req.destroy();else parts.push(b)});
-   res.on('end',()=>resolve(res.complete&&res.statusCode===200&&bytes>0&&bytes<=1048576&&hash(Buffer.concat(parts))===expected));
    res.on('error',()=>resolve(false));
+   if(performance.now()>=deadline||res.statusCode!==200)return fail();
+   res.on('data',b=>{bytes+=b.length;if(bytes>1048576||performance.now()>=deadline)fail();else parts.push(b)});
+   res.on('end',()=>resolve(res.complete&&bytes>0&&bytes<=1048576&&
+    performance.now()<deadline&&hash(Buffer.concat(parts))===expected));
   });
-  const timer=setTimeout(()=>req.destroy(),2500);
+  const timer=setTimeout(fail,Math.max(0,Math.ceil(deadline-performance.now())));
   req.on('error',()=>resolve(false));
   req.on('close',()=>{clearTimeout(timer);resolve(false)});
  });
@@ -72,7 +78,12 @@ async function perform(action,args,user,valid){
     const change=action==='review'?args.change:JSON.parse(db.prepare('SELECT plan FROM changes WHERE id=? AND target=?').get(args.receipt,target)?.plan??'{}').change;
     check(change,'CONSUMED');
     const rows=compileProposal(change);
-    if(rows[0].extension)requireExtendedQualification(rows);
+    if(rows[0].extension){
+     // Detached objects and settings must preserve the enrolled service.
+     // Do not impose this new precondition on an existing rollback.
+     check(policy.before===policy.after,'EXTENDED_SERVICE_POLICY');
+     requireExtendedQualification(rows);
+    }
    }
    const result=await callPlan(action,args,{guest,db,actor,target,
     confirm(){check(valid()&&JSON.stringify(current)===JSON.stringify(enroll()),'ENROLLMENT_CHANGED')},
