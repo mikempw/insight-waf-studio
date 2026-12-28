@@ -2,6 +2,7 @@
 // supervisor owns the pinned sessions, fixture, allowed frames and cleanup.
 import {EventEmitter} from 'node:events';
 import {PassThrough} from 'node:stream';
+import {createHash} from 'node:crypto';
 import {registerHooks} from 'node:module';
 import {createInterface} from 'node:readline';
 import {DatabaseSync} from 'node:sqlite';
@@ -18,54 +19,97 @@ let phase='startup';
 function fail(){
  process.stderr.write('Temporal trial stopped at '+phase+'\n',()=>process.exit(1));
 }
-process.once('uncaughtException',fail);
-process.once('unhandledRejection',fail);
-process.stdout.on('error',fail);
-process.umask(0o077);
-
 // A confirmation or health read can be outstanding while a guest is open.
 // Never send the inventory, program, receipt or journal over the control pipe.
-const input=createInterface({input:process.stdin,crlfDelay:Infinity});
-let pending,channel;
-function send(message){
- return new Promise((done,reject)=>process.stdout.write(JSON.stringify(message)+'\n',err=>err?reject(err):done()));
-}
-function receive(kind,request){
- check(!pending);
- return new Promise((done,reject)=>{
-  pending={kind,done};
-  if(request)send(request).catch(reject);
- });
-}
-input.on('line',text=>{
- const value=JSON.parse(text);
- check(value&&typeof value==='object'&&!Array.isArray(value));
- const keys=Object.keys(value).sort().join(',');
- if(keys==='line'){
-  check(channel&&typeof value.line==='string'&&value.line.length<=45000000&&!/[\r\n]/.test(value.line));
-  if(['CLOSED','RETAINED','RESTORED'].includes(value.line))channel.finished=true;
-  channel.stdout.write(value.line+'\n');
- }else if(keys==='closed'){
-  check(channel&&Number.isSafeInteger(value.closed));
+export function attendedEndpoint({input=process.stdin,output=process.stdout,onFault,
+ hash=s=>createHash('sha256').update(s).digest('hex')}){
+ check(typeof onFault==='function');
+ const messages=createInterface({input,crlfDelay:Infinity});
+ let pending,channel,ended=false;
+ function finish(code){
   const child=channel;
   channel=null;
   child.stdout.end();
-  child.emit('close',value.closed);
- }else{
-  check(pending&&keys===pending.kind);
-  const request=pending;
-  pending=null;
-  request.done(value);
+  child.emit('close',code);
  }
-});
-input.on('close',()=>{if(pending||channel)fail()});
-async function confirm(){
- check((await receive('ok',{type:'confirm'})).ok===true);
-}
-async function probe(phase){
- check(phase==='before'||phase==='after');
- const {sample}=await receive('sample',{type:'probe',phase});
- return sample===(phase==='before'?'A':'B').repeat(16);
+ function abort(){
+  if(ended)return;
+  ended=true;
+  pending?.reject(Error('SUPERVISOR_CLOSED'));
+  pending=null;
+  if(channel)finish(null);
+  messages.close();
+  onFault();
+ }
+ messages.on('error',abort);
+ output.on('error',abort);
+ messages.on('close',()=>{
+  if(pending||channel)abort();
+  ended=true;
+ });
+ async function send(message){
+  check(!ended);
+  await new Promise((done,reject)=>output.write(JSON.stringify(message)+'\n',err=>err?reject(err):done()));
+ }
+ async function receive(kind,request){
+  check(!ended&&!pending);
+  return new Promise((done,reject)=>{
+   pending={kind,done,reject};
+   if(request)send(request).catch(abort);
+  });
+ }
+ messages.on('line',text=>{
+  try{
+   const value=JSON.parse(text);
+   check(!ended&&value&&typeof value==='object'&&!Array.isArray(value));
+   const keys=Object.keys(value).sort().join(',');
+   if(keys==='line'){
+    check(channel&&typeof value.line==='string'&&value.line.length<=45000000&&!/[\r\n]/.test(value.line));
+    if(['CLOSED','RETAINED','RESTORED'].includes(value.line))channel.finished=true;
+    channel.stdout.write(value.line+'\n');
+   }else if(keys==='closed'){
+    check(channel&&Number.isSafeInteger(value.closed));
+    finish(value.closed);
+   }else{
+    check(pending&&keys===pending.kind);
+    const request=pending;
+    pending=null;
+    request.done(value);
+   }
+  }catch{abort()}
+ });
+ async function confirm(){
+  check((await receive('ok',{type:'confirm'})).ok===true);
+ }
+ async function probe(phase){
+  check(phase==='before'||phase==='after');
+  const {sample}=await receive('sample',{type:'probe',phase});
+  return sample===(phase==='before'?'A':'B').repeat(16);
+ }
+ function guest(program){
+  check(!ended&&!channel&&!pending);
+  const child=channel=new EventEmitter();
+  child.stdout=new PassThrough();
+  let eof=false;
+  child.stdin={write(line){
+   check(!eof&&channel===child&&['APPLY\n','CLOSE\n','RETAIN\n','RESTORE\n'].includes(line));
+   send({type:'verb',verb:line.trimEnd()}).catch(abort);
+  },end(){
+   // The plan adapter ends stdin in both finish() and finally. If a
+   // precondition failed, the guest is still waiting for a command.
+   if(eof||channel!==child||child.finished)return;
+   eof=true;
+   send({type:'eof'}).catch(abort);
+  }};
+  send({type:'open',hash:hash(program)}).catch(abort);
+  return child;
+ }
+ function close(){
+  check(!pending&&!channel);
+  messages.close();
+  output.off('error',abort);
+ }
+ return {send,receive,confirm,probe,guest,close};
 }
 async function adapter(){
  const url=file('lib/plan-mcp.mjs')+'?attended-temporal';
@@ -81,6 +125,7 @@ async function adapter(){
 
 async function run(){
  check(process.argv.length===4&&['deploy','recover'].includes(mode)&&isAbsolute(directory));
+ const {send,receive,guest,confirm,probe,close}=attendedEndpoint({onFault:fail});
  const home=resolve(directory);
  const {target,platform}=await receive('platform,target');
  check(digest(target)&&['linux','win32','docker'].includes(platform)&&
@@ -97,21 +142,6 @@ async function run(){
  const {hash,change,undo}=await import(file('lib/live-verify.mjs'));
  const {callPlan}=await adapter();
  const {startService}=await import(file('delivery/service.mjs'));
- const guest=program=>{
-  check(!channel&&!pending);
-  const child=channel=new EventEmitter();
-  child.stdout=new PassThrough();
-  child.stdin={write(line){
-   check(channel===child&&['APPLY\n','CLOSE\n','RETAIN\n','RESTORE\n'].includes(line));
-   send({type:'verb',verb:line.trimEnd()}).catch(fail);
-  },end(){
-   // Match SSH EOF when the installed adapter rejects a frame before
-   // sending a verb. The supervisor must close the guest immediately.
-   if(channel===child&&!child.finished)send({type:'eof'}).catch(fail);
-  }};
-  send({type:'open',hash:hash(program)}).catch(fail);
-  return child;
- };
  phase='journal';
  const path=join(home,'live.sqlite'),deliveries=join(home,'deliveries.sqlite');
  if(mode==='deploy'){
@@ -201,10 +231,15 @@ async function run(){
   await service?.close();
   db.close();
  }
- check(!channel&&!pending);
  await send(completed);
- input.close();
+ close();
  process.stdin.destroy();
  process.exit(0);
 }
-run().catch(fail);
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
+ process.once('uncaughtException',fail);
+ process.once('unhandledRejection',fail);
+ process.stdout.on('error',fail);
+ process.umask(0o077);
+ run().catch(fail);
+}

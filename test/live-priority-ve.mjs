@@ -7,6 +7,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
 import {recoveryProgram} from './rc49-service.mjs';
+import {exercise106} from './qa106.mjs';
 import {temporalTrial} from './temporal-attended.mjs';
 import {wizardScope,wizardTrial} from './attended-wizard.mjs';
 import {trialHttp} from './rc50-journal.mjs';
@@ -65,7 +66,9 @@ export async function qualifyLive(guest,client,confirm,ref,path,stage,plans=fals
    }finally{db.close()}
   }
   if(plans&&typeof plans==='object'){
-   const measured=await temporalTrial(plans,guest,client,confirm,ref,stage);
+   const measured=plans.wave?{wave:plans.wave,platform:plans.platform,
+    batches:await exercise106(plans,guest,client,confirm,ref,stage)}:
+    await temporalTrial(plans,guest,client,confirm,ref,stage);
    stage('closing');
    child.stdin.end('CLOSE\n');
    assert.equal(await next(),'RESTORED');

@@ -1,0 +1,169 @@
+// The supervisor chooses every action. The worker never submits scripts,
+// credentials, device selectors, fixture names or rollback instructions.
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {createInterface} from 'node:readline';
+import {isDeepStrictEqual as same} from 'node:util';
+import {join} from 'node:path';
+import {privatePaths} from '../lib/controller-store.mjs';
+import {openGuest} from '../lib/plan-runtime.mjs';
+import {decodeInventory,hash} from '../lib/live-verify.mjs';
+import {compileProposal,qualifyTransaction} from '../lib/verified-plan.mjs';
+import {attendedLines,builder} from './temporal-attended.mjs';
+import {fixtureGroups,platforms} from './scope106.mjs';
+import {wizardHttp} from './attended-http.mjs';
+const check=x=>{if(!x)throw Error('QA_UNCONFIRMED')};
+const waves={core:['service'],edges:['interface','ssl','network','priority']};
+export function qaScope(platform,wave){
+ return platforms.includes(platform)&&Object.hasOwn(waves,wave)?
+  hash(JSON.stringify([platform,wave,waves[wave].map(g=>fixtureGroups[g])])):null;
+}
+function launch({node,folder,storage,platform,child},phase){
+ const opts={stdio:['pipe','pipe','pipe'],timeout:402000,windowsHide:true};
+ const win=platform==='win32';
+ check(child.endsWith('/qa106-child.mjs')&&node.endsWith(win?'/node.exe':'/node'));
+ if(platform==='docker')return spawn(process.execPath,['test/temporal-pipe.mjs',storage,phase],opts);
+ const dir=join(storage,phase);
+ if(!win)privatePaths(dir,[],true);
+ return spawn(node,[win?'../qa106-child.mjs':child,win?dir[5].toUpperCase()+':'+dir.slice(6):dir],{...opts,cwd:folder});
+}
+export async function exercise106(spec,guest,client,confirm,ref,stage,management){
+ const {platform,wave}=spec;
+ check(qaScope(platform,wave));
+ const groups=waves[wave].filter(g=>(g==='interface')===!!management);
+ check(groups.length);
+ const make=await builder();
+ const records=[],schedule=[];
+ for(const group of groups){
+  const groupPlans=fixtureGroups[group].map((change,index)=>{
+   const result={group,index,digest:hash(change),samples:[]};
+   records.push(result);
+   return {change,rows:compileProposal(change),result,plan:{format:2,change}};
+  });
+  for(const p of groupPlans)schedule.push({...p,action:'deploy'});
+  for(const p of groupPlans.reverse())schedule.push({...p,action:'rollback'});
+ }
+ await confirm();
+ const app=launch(spec,management?'deploy':'recover'),exit=once(app,'close');
+ app.stdin.on('error',()=>{});
+ app.stderr.on('data',b=>{
+  const safe=b.toString().match(/QA106 [a-z]{1,25} [A-Z_]{2,35}/);
+  if(safe)console.error('Qualification step',safe[0]);
+ });
+ let current,opens,verbs,phases,channel,lines,closed,mode,complete=false;
+ const send=value=>app.stdin.write(JSON.stringify(value)+'\n');
+ async function frame(end){
+  let i=0;
+  const {plan,change}=current;
+  while(true){
+   const {value:line,done}=await lines.next();
+   if(done)break;
+   check(line.length<=45000000);
+   if(line.startsWith('PTY ')){
+    const snap=line.slice(4);
+    if(!plan.original)plan.original=snap;
+    check(snap===(mode==='rollback'?plan.changed:plan.original));
+   }
+   if(line.startsWith('INFO ')){
+    const untouched=line.split(' ')[2];
+    check(/^[0-9a-f]{64}$/.test(untouched));
+    if(!plan.untouched)plan.untouched=untouched;
+    check(untouched===plan.untouched);
+   }
+   if(mode==='inspect'&&i===2){
+    const {undo}=await qualifyTransaction(decodeInventory(line),change,plan.original);
+    if(!plan.undo)plan.undo=undo;
+    check(undo===plan.undo);
+   }
+   if(line.startsWith('APPLIED ')){
+    check(mode==='deploy'&&!plan.changed);
+    plan.changed=line.slice(8);
+    check(plan.changed!==plan.original);
+   }
+   i++;
+   send({line});
+   if(!end&&['READY','REVERSIBLE','MONITOR_FAILED','INVENTORY_FAILED'].includes(line))return;
+  }
+  const [code]=await closed;
+  channel=null;
+  send({closed:code});
+  check(end&&code===0);
+ }
+ send({platform,target:ref.target});
+ try{
+  for await(const line of attendedLines(app,()=>channel)){
+   check(line.length<2048&&!complete);
+   const r=JSON.parse(line);
+   await confirm();
+   if(r.type==='confirm')send({ok:true});
+   else if(r.type==='ready'){
+    check(!current&&!channel);
+    current=schedule.shift();
+    if(!current){send({action:'finish',change:''});continue}
+    const {action,change,result}=current;
+    const deploy=action==='deploy';
+    opens=deploy?['inspect','review','inspect','deploy']:['rollback'];
+    verbs=deploy?['CLOSE','APPLY','RETAIN']:['RESTORE'];
+    phases=deploy?['before','before','after']:['before'];
+    const marker=result.group+'-'+result.index+'-'+action;
+    stage(marker);
+    console.error('Qualification step',marker);
+    send({action,change});
+   }else if(r.type==='open'){
+    check(!channel&&opens.length);
+    mode=opens.shift();
+    const program=make(mode,current.plan,current.rows);
+    check(r.hash===hash(program));
+    channel=openGuest(guest,program);
+    closed=once(channel,'close');
+    lines=createInterface({input:channel.stdout})[Symbol.asyncIterator]();
+    await frame(mode==='inspect');
+   }else if(r.type==='eof'){
+    if(!channel)continue;
+    channel.stdin.end();
+    const [code]=await closed;
+    channel=null;
+    send({closed:code});
+   }else if(r.type==='verb'){
+    const verb=verbs.shift(),n=current.result.samples.length;
+    if(channel&&mode==='deploy'&&verb==='RETAIN'&&r.verb==='RESTORE'){
+     channel.stdin.write('RESTORE\n');
+     await frame(true);
+     throw Error('QA_RECOVERED_FAILURE');
+    }
+    check(channel&&verb===r.verb&&n===({CLOSE:1,APPLY:2,RETAIN:3,RESTORE:3})[verb]);
+    channel.stdin.write(verb+'\n');
+    await frame(verb!=='APPLY');
+   }else if(r.type==='probe'){
+    check(phases.length&&r.phase===phases.shift());
+    const {result,plan}=current;
+    const expected=(result.group==='priority'&&r.phase==='after'?'B':'A').repeat(16);
+    const sample=management?management(r.phase==='after'?plan.changed.split(' ')[4]:ref.running):wizardHttp(client,stage);
+    result.samples.push(sample);
+    send({passed:sample===(management?'MANAGEMENT':expected)});
+   }else if(r.type==='done'){
+    const {action,result}=current;
+    check(!channel&&!opens.length&&!phases.length&&!verbs.length&&r.proposal===result.digest);
+    const history=['REVIEWED','DISPATCHING','RETAINED'];
+    if(action==='rollback'){
+     if(result.group==='service'&&result.index<2)history.push('COVERED','RETAINED');
+     history.push('RESTORING','RESTORED');
+     result.history=history;
+    }else result.replayRejected=true;
+    check(r.status===history.at(-1)&&same(r.history,history));
+    current=null;
+   }else if(r.type==='complete'){
+    check(!current&&!schedule.length&&!channel);
+    complete=true;
+    app.stdin.end();
+   }else check(false);
+  }
+  check((await exit)[0]===0&&complete);
+  return records;
+ }finally{
+  if(channel){channel.stdin.end();await closed}
+  app.stdin.end();
+  if(app.exitCode===null&&app.signalCode===null)app.kill();
+  await exit;
+ }
+}

@@ -11,6 +11,7 @@ import {sandboxClosure} from '../scripts/rc94-audit.mjs';
 import {poolImplementation} from '../lib/rc94-admission.mjs';
 import {deploymentJournal} from '../lib/rc88-deployment-journal.mjs';
 import {connect,isolated,isolatedCopy,observe} from './rc94-isolated.mjs';
+import {qaScope,exercise106} from './qa106.mjs';
 import {temporalScope} from './temporal-attended.mjs';
 import {explicitScope} from './attended-waf-explicit.mjs';
 import {matrixScope,matrixTrial} from './attended-matrix.mjs';
@@ -26,6 +27,7 @@ export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
   'attended-waf-recovery.mjs','attended-waf-copy.mjs','attended-waf-explicit.mjs','attended-waf-export.sh','attended-waf.mjs','attended-waf.sh','rc46-lab.sh','rc34-asm.mjs','rc30-asm-services.mjs',
   'attended-matrix.mjs','ve-corpus.mjs','../offline/src/probe.sh','attended-wizard.mjs','attended-service-recovery.mjs','attended-self.mjs','attended-http.mjs','attended-idle.mjs','interface-recovery.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
+  'qa106.mjs','qa106-child.mjs','qa106-container.mjs','scope106.mjs',
   'live-priority-ve.mjs','temporal-child.mjs','temporal-attended.mjs','temporal-pipe.mjs','temporal-docker.mjs',
   '../delivery/controller.mjs','../delivery/service.mjs','../delivery/sidecar.mjs','../delivery/workflows.cjs',
   '../delivery/temporal.mjs','../delivery/postgres.mjs','../delivery/ledger.mjs','../delivery/binary.mjs',
@@ -145,12 +147,14 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record(step+'-result',result);
   return result;
  }
+ const qa=step.startsWith('qa106-')&&qaScope(step.slice(6),grant.platformTrial?.wave);
+ if(qa)check(grant.wizardFixture===qa&&grant.platformTrial.platform===step.slice(6)&&grant.platformTrial.side===side);
  const temporal=step.startsWith('temporal-')&&temporalScope(step.slice(9));
  if(temporal)check(grant.wizardFixture===temporal&&grant.platformTrial?.platform===step.slice(9)&&
   grant.platformTrial.side===side&&grant.scope==='workflow94');
  const wizard=wizardScope(step);
  if(wizard)check(grant.wizardFixture===wizard);
- check(scope==='workflow94'&&(temporal||wizard||['clean','lost-ack','qualify','plans','cleanup-plans','cleanup-service','cleanup-interface','inventory','service-plan'].includes(step)));
+ check(scope==='workflow94'&&(qa||temporal||wizard||['clean','lost-ack','qualify','plans','cleanup-plans','cleanup-service','cleanup-interface','inventory','service-plan'].includes(step)));
  const ref=grant.references[index],key=step+side;
  const requestId='trial-'+intent.slice(0,24)+'-'+key;
  const epoch=sha(requestId+ref.boot);
@@ -184,12 +188,28 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record(key+'-result',result);
   return result;
  }
- if(temporal||wizard||step==='qualify'||step==='plans'||step==='inventory'||step==='service-plan'){
+ if(qa||temporal||wizard||step==='qualify'||step==='plans'||step==='inventory'||step==='service-plan'){
   if(step==='service-plan')check(grant.wizardFixture==='profile-review+studio_trial_node+studio_trial_pool+studio_trial_vip');
   if(step==='plans')check(grant.wizardFixture==='studio_trial_node+studio_trial_pool');
   let seq=0;
   const stage=name=>record(key+'-stage-'+(++seq),name);
   const result=await isolated(links[index],index,ref,async(guest,client,confirm)=>{
+   if(qa){
+    const authorized=async()=>{check(current());await confirm();check(current())};
+    const spec=grant.platformTrial;
+    const probes=[];
+    if(spec.wave==='edges'){
+     const management=running=>{
+      const seen=observe(links[index],index,running);
+      check(seen.running===running&&seen.saved===ref.saved&&seen.boot===ref.boot&&seen.modules===ref.modules);
+      return 'MANAGEMENT';
+     };
+     probes.push(...await exercise106(spec,guest,client,authorized,ref,stage,management));
+     management(ref.running);
+    }
+    const restored=await qualifyLive(guest,client,authorized,ref,prefix+key+'.sqlite',stage,spec);
+    return {...restored,batches:[...probes,...restored.batches]};
+   }
    if(step==='wizard-interface'){
     // The interface must start unused. The normal HTTP fixture owns 1.1.
     const file=prefix+key+'.sqlite';
