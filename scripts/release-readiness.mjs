@@ -246,11 +246,22 @@ if(args.length===0){
   blockers:[],targetAuthorized:false,operatorCommand:'Launch Studio.cmd'
  }:fixed;
  const {catalog,contract}=await import('../public/change-wizard.mjs');
+ const {extendedRow}=await import('../lib/extended-model.mjs');
+ const {extendedSamples}=await import('../public/extended-operations.mjs');
+ const {requireExtendedQualification}=await import('../lib/extended-qualification.mjs');
+ const standalone=extendedSamples.flatMap(command=>{
+  const row=extendedRow(command);
+  try{
+   requireExtendedQualification([row]);
+   return [{module:row.module,task:row.task}];
+  }catch{return []}
+ });
  product.studioTransactions={
   installationVerified:verified,targetAuthorized:false,
   scope:'Typed standalone transactions on TMOS 17.5.1.6 build 0.0.25',
   tasks:catalog.flatMap(([id,,...tasks])=>tasks.filter(task=>contract(id,task).validation!=='intent only')
-   .map(task=>({module:id,task}))).concat({module:'ltm',task:'Pool member priority'}),
+   .map(task=>({module:id,task}))).concat({module:'ltm',task:'Pool member priority'},standalone),
+  singleOperationOnly:standalone,
   workflow:'Sign in on the enrolled controller and select Check on enrolled BIG-IP. See STUDIO-DEPLOYMENT.md.',
   exclusions:['Arbitrary TMSH','Merges','Policy publication','HA or fleet','Startup configuration']
  };

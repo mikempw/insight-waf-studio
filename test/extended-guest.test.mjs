@@ -42,12 +42,13 @@ test('singleton scope preserves unrelated fields and objects across a change',{s
 });
 
 test('live model requires a complete inventory, a single change and exact readback',async()=>{
- const base='sys provision ltm { level nominal }\nltm profile dns Common/dns { }\n';
+ const base='sys provision ltm { level nominal }\nsys provision asm { level nominal }\nltm profile dns Common/dns { }\n';
  const [change,other]=extendedSamples;
  const rows=compileProposal(change);
  assert.throws(()=>compileProposal(change+'\n'+other),/SINGLE_OPERATION/);
  assert.throws(()=>compileProposal(change+'\nmodify ltm pool /Common/test monitor none'),/SINGLE_OPERATION/);
  await assert.rejects(qualifyTransaction('',change),/INVENTORY/);
+ await assert.rejects(qualifyTransaction(base+'sys provision gtm { level nominal }\n',change),/PROVISIONING/);
  const plan=await qualifyTransaction(base,change);
  assert.equal(plan.decision,'REVIEW');
  assert.equal(plan.undo,'delete ltm profile dns /Common/studio_dns');

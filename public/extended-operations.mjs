@@ -21,4 +21,4 @@ export const extendedSamples=Object.freeze(samples.map(([module,task,value])=>{
 }));
 // A preview cannot authorize a deployment. The controller independently
 // checks all six appliance observations and recomputes the inverse.
-export const extendedQualified=(module,task)=>false;
+export const extendedQualified=(module,task)=>samples.some(([m,t])=>module===m&&task===t);
