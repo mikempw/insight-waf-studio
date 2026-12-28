@@ -1,0 +1,105 @@
+{
+  "version": "1.07",
+  "source": "4604a36b21002b9b9f7ebf8ab11ee1eba156712e",
+  "grant": "038f74d4702b4f3c77936ed2fa6d4360293e3b6a00df76b392ada011107dd6ac",
+  "trial": "a44ca4b9224c94230a15c087510e74d6d25dbdefdc64f984e98dd85b03ef83fc",
+  "scope": "70fbac5153409d4f4a259d6495a78d3f4aa8113282004a5f88a660a2dd38c1aa",
+  "managementRestored": true,
+  "baselineMatched": true,
+  "results": [
+    {
+      "result": "OBSERVED",
+      "status": "DISCARDED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "asm,ltm",
+      "validationOnly": true,
+      "productionApproved": false,
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "bot-strict",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "bot-strict-collision",
+          "forward": "REJECTED 01020066:3",
+          "combined": "SKIPPED"
+        }
+      ]
+    },
+    {
+      "result": "OBSERVED",
+      "status": "DISCARDED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "apm,ltm",
+      "validationOnly": true,
+      "productionApproved": false,
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "filter",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "filter-collision",
+          "forward": "REJECTED 01020066:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "access-policy-only",
+          "forward": "REJECTED 01071c08:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "access-profile-only",
+          "forward": "REJECTED 01071146:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "access-pair",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01070295:3"
+        },
+        {
+          "id": "access-ltm-apm",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01070295:3"
+        },
+        {
+          "id": "ldap-address-only",
+          "forward": "REJECTED 01071175:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "ldap-direct",
+          "forward": "REJECTED 01071175:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "request-perflow",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "request-per-flow",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "swg-profile-only",
+          "forward": "REJECTED 01071146:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "swg-linked",
+          "forward": "REJECTED 01070734:3",
+          "combined": "SKIPPED"
+        }
+      ]
+    }
+  ]
+}

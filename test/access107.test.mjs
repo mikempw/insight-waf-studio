@@ -103,3 +103,26 @@ test('the two per-request candidates differ only in a type token and carry no cl
   assert.equal(observed(stages,candidate[0]),undefined);
  }
 });
+
+import original from '../evidence/original-107.json' with {type:'json'};
+import {originalScope,originalVectors} from './module106-survey.mjs';
+test('the two actual starting profiles have distinct verdicts and no committed evidence',()=>{
+ assert.equal(original.scope,originalScope());
+ assert.equal(original.managementRestored&&original.baselineMatched,true);
+ const expected=[
+  ['CLEAN','CLEAN'],['REJECTED 01020066:3','SKIPPED'],
+  ['REJECTED 01071c08:3','SKIPPED'],['REJECTED 01071146:3','SKIPPED'],
+  ['CLEAN','REJECTED 01070295:3'],['CLEAN','REJECTED 01070295:3'],
+  ['REJECTED 01071175:3','SKIPPED'],['REJECTED 01071175:3','SKIPPED'],
+  ['STAGE','SKIPPED'],['STAGE','SKIPPED'],
+  ['REJECTED 01071146:3','SKIPPED'],['REJECTED 01070734:3','SKIPPED']
+ ];
+ assert.deepEqual(original.results.map(r=>r.modules),['asm,ltm','apm,ltm']);
+ for(const [i,r] of original.results.entries()){
+  assert.equal(r.status,'DISCARDED');
+  assert.equal(r.validationOnly&&r.cleanup,true);
+  assert.equal(r.productionApproved,false);
+  assert.deepEqual(r.checks.map(c=>c.id),originalVectors(r.modules).map(row=>row[0]));
+  assert.deepEqual(r.checks.map(c=>[c.forward,c.combined]),expected.slice(0,i?12:2));
+ }
+});
