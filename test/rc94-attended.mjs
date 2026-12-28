@@ -31,7 +31,7 @@ export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
   'attended-waf-recovery.mjs','attended-waf-copy.mjs','attended-waf-explicit.mjs','attended-waf-export.sh','attended-waf.mjs','attended-waf.sh','rc46-lab.sh','rc34-asm.mjs','rc30-asm-services.mjs',
   'attended-matrix.mjs','ve-corpus.mjs','../offline/src/probe.sh','attended-wizard.mjs','attended-service-recovery.mjs','attended-self.mjs','attended-http.mjs','attended-idle.mjs','interface-recovery.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
-  'module106-provision.mjs','module106-survey.mjs','module106-grant.mjs','module106-exercise.mjs',
+  'profile107.mjs','module106-provision.mjs','module106-survey.mjs','module106-grant.mjs','module106-exercise.mjs',
   '../lib/gtm-model106.mjs','../lib/gtm-inventory106.sh','../lib/afm-model106.mjs','../lib/afm-inventory106.sh',
   '../lib/profiles-model106.mjs','../lib/profiles-inventory106.sh',
   'rc94-isolate.py','extended106-trial.mjs','stage106-cases.mjs','irule106-diagnostics.mjs','../lib/fixed-rule106.mjs','module106-diagnostics.mjs','fixture106-recovery.mjs','cut106.mjs','cut106-child.mjs','cut106-container.mjs','qa106-fixtures.mjs',
@@ -206,9 +206,11 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record('guard-result',result);
   return result;
  }
- if(step==='extended-survey'||step==='recovery-survey'||step==='stage-survey'){
+ if(step==='capacity-survey'||step==='extended-survey'||step==='recovery-survey'||step==='stage-survey'){
   const probes=await import('./extended106-trial.mjs');
-  const {surveyScope,survey}=step==='recovery-survey'?
+  const capacity=await import('./module106-survey.mjs');
+  const {surveyScope,survey}=step==='capacity-survey'?
+   {surveyScope:capacity.capacityScope,survey:capacity.capacitySurvey}:step==='recovery-survey'?
    {surveyScope:probes.recoveryScope,survey:probes.recoverySurvey}:step==='stage-survey'?
    {surveyScope:probes.stageScope,survey:probes.stageSurvey}:probes;
   check(scope==='workflow94'&&grant.wizardFixture===surveyScope()&&grant.expires>Date.now()+540000);

@@ -7,6 +7,7 @@ import {createInterface} from 'node:readline';
 import {extendedOperation} from '../public/extended-operations.mjs';
 import {hash} from '../lib/live-verify.mjs';
 import {openGuest} from '../lib/plan-runtime.mjs';
+import {capacityScope,provisioningVectors,originals} from './profile107.mjs';
 import {validatedProbe} from './rc91-transient-trial.mjs';
 
 const modules='afm,asm,avr,gtm,ltm';
@@ -53,12 +54,20 @@ const pin='5520b0698a35fd3aa3d995a867de1293d9032b6b8b7778cba1afcf603094e7a9';
 export function surveyProgram(ref){
  check(arguments.length===1&&ref?.disposableCopy===true&&ref.modules===modules&&
   [ref.boot,ref.saved,ref.running].every(hex)&&surveyScope()===pin);
+ return program(ref,fixtures,false);
+}
+export function capacityProgram(ref){
+ check(arguments.length===1&&originals.includes(ref?.modules)&&!Object.hasOwn(ref,'disposableCopy')&&
+  [ref.boot,ref.saved,ref.running].every(hex));
+ return program(ref,provisioningVectors(ref.modules),true);
+}
+function program(ref,fixtures,capacity){
  const lock=readFileSync(new URL('../lib/live-guard.sh',import.meta.url),'utf8')
   .replaceAll('\r\n','\n').replace(/commit_current\(\)\{[\s\S]*?\n\}\n/,'');
  const commands=fixtures.map(([id,forward,inverse])=>{
-  check(/^[a-z][a-z0-9-]*$/.test(id)&&forward.length===inverse.length&&forward.length>=1&&forward.length<=3);
+  check(/^[a-z][a-z0-9-]*$/.test(id)&&forward.length===inverse.length&&forward.length>=1&&forward.length<=(capacity?8:3));
   const args=[...forward,...inverse];
-  check(args.every(cmd=>/^(?:create|delete) [a-zA-Z0-9_./:{} -]{1,500}$/.test(cmd)));
+  check(args.every(cmd=>capacity?/^modify sys provision [a-z]+ level (?:none|nominal)$/.test(cmd):/^(?:create|delete) [a-zA-Z0-9_./:{} -]{1,500}$/.test(cmd)));
   return 'probe_pair '+id+' '+forward.length+' '+args.map(cmd=>"'"+cmd+"'").join(' ');
  });
  const script=['set -o pipefail','boot='+ref.boot,'saved='+ref.saved,'running='+ref.running,
@@ -80,7 +89,7 @@ levels(){
   }
   $1=="}" && NF==1 {if(!inblock || !got)exit 1;inblock=0;next}
   NF {exit 1}
-  END {if(inblock || n!=5 || !active["afm"] || !active["asm"] || !active["avr"] || !active["gtm"] || !active["ltm"])exit 1}'
+  END {if(inblock || n!=${ref.modules.split(',').length} || ${ref.modules.split(',').map(m=>'!active["'+m+'"]').join(' || ')})exit 1}'
 }
 unchanged(){
  local actual
@@ -114,7 +123,14 @@ probe_pair(){
 
 export async function survey(guest,confirm,ref){
  check(arguments.length===3&&typeof confirm==='function');
- const script=surveyProgram(ref);
+ return run(guest,confirm,ref,surveyProgram(ref),fixtures);
+}
+export {capacityScope};
+export function capacitySurvey(guest,confirm,ref){
+ check(arguments.length===3&&typeof confirm==='function');
+ return run(guest,confirm,ref,capacityProgram(ref),provisioningVectors(ref.modules));
+}
+async function run(guest,confirm,ref,script,fixtures){
  const expected='PTY 17.5.1.6 0.0.25 nominal Standalone '+ref.running+' ';
  const child=openGuest(guest,script),closed=once(child,'close');
  const out=createInterface({input:child.stdout})[Symbol.asyncIterator]();
@@ -133,7 +149,7 @@ export async function survey(guest,confirm,ref){
   }
   child.stdin.end();
   check(await next()==='UNCHANGED'&&(await out.next()).done&&(await closed)[0]===0);
-  return {result:'OBSERVED',status:'DISCARDED',version:'17.5.1.6',build:'0.0.25',modules,
+  return {result:'OBSERVED',status:'DISCARDED',version:'17.5.1.6',build:'0.0.25',modules:ref.modules,
    validationOnly:true,productionApproved:false,cleanup:true,checks};
  }finally{
   if(!child.stdin.writableEnded)child.stdin.end();
