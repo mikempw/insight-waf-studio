@@ -20,7 +20,9 @@ export function cleanupProgram(ref,{dirty,prior,journal,side}){
   file('../lib/live-guard.sh'),
   // Both isolated origins must finish the down-to-up transition
   // before the transport takes its two matching raw snapshots.
-  `for i in {1..30};do
+  // The previous disposable namespace may still have a cached ARP
+  // entry. Wait for natural expiry, without flushing appliance state.
+  `for i in {1..200};do
    healthy=$(tmsh -q list ltm pool /Common/qa_origin members | awk '$1=="state" && $2=="up" {n++} END{print n+0}') || exit 78
    [[ $healthy = 2 ]] && break
    sleep 1
