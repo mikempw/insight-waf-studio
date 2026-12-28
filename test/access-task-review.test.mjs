@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {reviews} from '../public/access-task-review.mjs';
+import {taskComparison} from '../public/task-comparison.mjs';
+import {originalScope,originalVectors} from './module106-survey.mjs';
+import original from '../evidence/original-107.json' with {type:'json'};
 import paired from '../evidence/extended-106-corrections.json' with {type:'json'};
 import prior from './rc29-apm-controls.json' with {type:'json'};
 import topics from './rc30-topics.json' with {type:'json'};
@@ -32,6 +35,51 @@ test('recorded staging failures remain distinct from the two profile-specific MC
   assert.ok(results.every(r=>r.combined==='SKIPPED'));
   assert.match(report.warnings[0],/staging/);
   for(const result of outcomes)if(result.startsWith('REJECTED'))assert.ok(report.warnings[0].includes(result.slice(9)));
+ }
+});
+
+test('APM comparisons distinguish the missing LDAP DN from the unresolved SWG configuration error',()=>{
+ assert.equal(original.scope,originalScope());
+ const report=original.results.find(r=>r.modules==='apm,ltm');
+ assert.deepEqual([report.version,report.build,report.status,report.validationOnly,report.productionApproved],
+  ['17.5.1.6','0.0.25','DISCARDED',true,false]);
+ const vectors=originalVectors(report.modules);
+ assert.deepEqual(report.checks.map(c=>c.id),vectors.map(v=>v[0]));
+ for(const [entry,id,forward] of [
+  [aaa,'ldap-address-only','REJECTED 01071175:3'],[aaa,'ldap-direct','REJECTED 01071175:3'],
+  [gateway,'swg-profile-only','REJECTED 01071146:3'],[gateway,'swg-linked','REJECTED 01070734:3'],
+  [request,'request-perflow','STAGE'],[request,'request-per-flow','STAGE']
+ ]){
+  assert.deepEqual(report.checks.find(c=>c.id===id),{id,forward,combined:'SKIPPED'});
+  const result=entry.review(entry.example);
+  if(forward==='STAGE')assert.match(result.warnings[0],/perflow and per-flow.*staging.*No MCPD verdict/);
+  else assert.ok(result.warnings[0].includes(forward.slice(9)));
+  assert.equal(result.deploymentEnabled||result.rollbackVerified||result.nativeVerified,false);
+ }
+ assert.deepEqual(prior.rows[0].codes,['01071175']);
+ assert.match(aaa.review(aaa.example).warnings[1],/administrator distinguished name.*protected credential on the device.*out of this plan/);
+ assert.match(vectors.find(v=>v[0]==='swg-linked')[1][1],/access-policy .*default-log-setting/);
+ assert.match(gateway.review(gateway.example).warnings[1],/generic configuration error.*cause is unknown.*SWG provisioned.*redacted diagnostic/);
+});
+
+test('Compare settings displays the recorded APM findings separately from the proposed change',()=>{
+ for(const [entry,expected] of [[aaa,/01071175:3.*administrator distinguished name/],
+  [gateway,/01070734:3.*cause is unknown/],[request,/perflow and per-flow.*No MCPD verdict/]]){
+  const labels=[];
+  let compare;
+  function el(tag,label){
+   if(label)labels.push(label);
+   const node={setAttribute(){},append(){},replaceChildren(){}};
+   if(tag==='button'&&label==='Compare settings')compare=node;
+   return node;
+  }
+  taskComparison({module:entry.module,task:entry.task,el,content:el('div'),drafts:new Map()});
+  compare.onclick();
+  const text=labels.join(' ');
+  assert.match(text,/Review required.*Proposed changes.*Warnings/);
+  assert.match(text,expected);
+  assert.match(text,/MCPD acceptance and rollback remain unverified/);
+  assert.doesNotMatch(text,/Add to change plan/);
  }
 });
 
@@ -81,8 +129,10 @@ test('AAA requires an isolated, protected directory and an independent recovery 
   assert.throws(()=>change(aaa,p=>p.after.address=address));
  for(const port of ['636',0,65536,636.5])assert.throws(()=>change(aaa,p=>p.before.port=port));
  blocked(aaa,p=>p.after.transport='unencrypted',/protected directory/);
- blocked(aaa,p=>p.signals.bindConfigured=false,/bind/);
+ blocked(aaa,p=>p.signals.bindConfigured=false,/administrator DN.*protected bind credential on the device/);
  blocked(aaa,p=>p.signals.backupLoginAvailable=false,/recovery login/);
+ assert.doesNotMatch(change(aaa,p=>p.signals.bindConfigured=false).blockers.join(' '),/recovery login/);
+ assert.doesNotMatch(change(aaa,p=>p.signals.backupLoginAvailable=false).blockers.join(' '),/bind credential/);
  blocked(aaa,p=>p.signals.trustVerified=false,/trusted server identity/);
 });
 
@@ -104,4 +154,16 @@ test('SWG and bot-defense reviews refuse absent dependencies and unsupported pro
  blocked(bot,p=>p.signals.apiClientsTested=false,/API clients/);
  blocked(bot,p=>p.signals.browserClientsTested=false,/browser requests/);
  assert.throws(()=>change(bot,p=>p.after.strictApiMitigation='enabled'));
+});
+
+import interrupted from '../evidence/protection-107-interrupted.json' with {type:'json'};
+test('a restored URL filter cannot establish a rollback for the interrupted bot profile',()=>{
+ assert.deepEqual(interrupted.attempts.map(r=>r.history.at(-1)),['RESTORED','DISPATCHING']);
+ assert.equal(interrupted.status,'UNCONFIRMED');
+ assert.equal(interrupted.productionApproved,false);
+ assert.equal(interrupted.remainingDigestMatched,false);
+ assert.equal(interrupted.restoration.savedMatched,true);
+ assert.equal(interrupted.restoration.runningMatched,false);
+ assert.equal(interrupted.restoration.temporaryStorageRemoved,true);
+ assert.match(bot.review(bot.example).warnings.join(' '),/Bot-defense rollback remains unverified/);
 });

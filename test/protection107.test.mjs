@@ -139,3 +139,24 @@ for(const [id,measured,scope,setting] of [
    {namespace:kind+'; quit'}])project(raw(name),{...patch,fail:true});
  });
 }
+
+test('unindented bot response pages remain in the exact profile, with independent sibling verification',{skip},()=>{
+ const profile=['security bot-defense profile Common/qa_bot {',
+  ...Array.from({length:81},(_,i)=>i<24?'<p>fixture</p>':'    nested '+i),'}',''].join('\n');
+ const sibling='ltm pool Common/other { }\n';
+ const observed='351792993586645532c28ac4614b38ef89251b5661e2fd33801a2b5d9bd2aa9b';
+ const mock=source.replace(observed,createHash('sha256').update(profile).digest('hex'));
+ const invoke=(input,phase='changed',reader=mock)=>spawnSync(bash,
+  ['--noprofile','--norc','-c',reader+'\nbot_profile_peers "$1" /Common/qa_bot','test',phase],
+  {input,encoding:'utf8',timeout:10000});
+ assert.notEqual(invoke(profile,'changed',source).status,0);
+ const restored=invoke(sibling+profile+sibling);
+ assert.equal(restored.status,0,restored.stderr);
+ assert.equal(restored.stdout,sibling+sibling);
+ assert.equal(invoke(sibling,'original').stdout,sibling);
+ assert.notEqual(invoke(profile,'original').status,0);
+ for(const invalid of [sibling,profile+profile,profile.replace('fixture','edited'),profile.replace('nested 35','}'),
+   profile.replace('nested 40','ltm pool Common/other { }'),profile.slice(0,-2)]){
+  assert.notEqual(invoke(invalid).status,0);
+ }
+});

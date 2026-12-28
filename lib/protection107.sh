@@ -62,3 +62,29 @@ protection_inventory() (
  fi
  printf '# studio-protection %s %s %s %s COMPLETE\n' "$kind" "$target" "$state" "$hash"
 )
+
+# The generated HTML in the measured profile contains 24 lines starting
+# at column one. Do not let them change the surrounding object boundary.
+# Match the complete measured stanza before excluding any bytes. Preserve
+# the separate digest of every other object, including generated siblings.
+bot_profile_peers() {
+ [[ $# = 2 && $2 = /Common/qa_bot && ( $1 = original || $1 = changed ) ]] || return 1
+ LC_ALL=C awk -v phase="$1" '
+ function fail(){bad=1; exit 1}
+ BEGIN{
+  verify="sha256sum | grep -Eq ^351792993586645532c28ac4614b38ef89251b5661e2fd33801a2b5d9bd2aa9b"
+ }
+ /^security bot-defense profile (\/?Common\/)?qa_bot( |$)/ {
+  if(phase!="changed" || seen++ || $0!="security bot-defense profile Common/qa_bot {")fail()
+  block=$0 "\n"
+  for(i=2;i<=83;i++){
+   if(getline<=0 || length($0)>32768 || ($0=="}")!=(i==83))fail()
+   block=block $0 "\n"
+  }
+  printf "%s",block | verify
+  if(close(verify)!=0)fail()
+  next
+ }
+ {print}
+ END{if(bad || (phase=="changed" && seen!=1))exit 1}'
+}

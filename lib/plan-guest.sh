@@ -31,6 +31,7 @@ other(){
  fi
  result=$(tmsh -q -c 'cd /; list recursive' |
  { if [[ $format = 2 ]]; then studio_domain_listing "$1" "$keys" | stable_virtual_time; else cat; fi; } |
+ { if [[ ${extension_kind:-} = "security bot-defense profile" ]]; then bot_profile_peers "$1" "$extension_name"; else cat; fi; } |
  { if [[ $media = active ]]; then studio_media_listing "$interface_refs"; else cat; fi; } | awk -v keys="$keys" -v address="${extension_address:-}" -v kind="${extension_kind:-}" -v profile="$category" -v phase="$1" -v object="${extension_name:-}" '
  BEGIN {n=split(keys,k,"|"); for(i=1;i<=n;i++) touched[k[i]]=1}
  /^[^[:space:]}]/ {
