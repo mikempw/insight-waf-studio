@@ -179,12 +179,21 @@ def walkthrough(args, token):
             .map(task=>[module,label,task,!!contract(module,task).extension]))
         }""")
         assert len(tasks) == 62
+        page.click("#configure")
+        if flow.get_by_role("button", name="Clear plan", exact=True).count():
+            page.once("dialog", lambda dialog: dialog.accept())
+            click(flow, "Clear plan")
+        else:
+            page.click("#flowClose")
         page.click("#allModules")
         for module, label, task, typed in tasks:
             flow.get_by_text(module.upper() + " · " + label, exact=True).click()
             flow.locator("#flowContent select").first.select_option(label=task)
             if typed:
                 click(flow, "Use example values")
+                flow.get_by_text("Practice inverse and readback checks offline", exact=True).click()
+                click(flow, "Run worked example")
+                expect(flow).to_contain_text("No command ran, no device was contacted and rollback remains unverified.")
                 expect(flow.locator(".commandPreview")).to_have_text(re.compile(r"^(?:create|modify) "))
             elif module == "vcmp":
                 expect(flow).to_contain_text("requires compatible physical hardware")

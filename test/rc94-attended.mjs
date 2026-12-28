@@ -39,6 +39,8 @@ export function trialCode(){
   '../delivery/temporal.mjs','../delivery/postgres.mjs','../delivery/ledger.mjs','../delivery/binary.mjs',
   '../delivery/package-lock.json','../lib/plan-qualification.mjs','../lib/verified-plan.mjs','../lib/plan-runtime.mjs','../lib/plan-journal.mjs','../lib/plan-mcp.mjs','../package-lock.json','../lib/studio-mcp.mjs','../lib/plan-tools.mjs','../lib/plan-guest.sh','../lib/plan-times.sh','../lib/plan-profiles.sh','../lib/plan-defaults.sh','../lib/plan-domain.sh','../lib/plan-interface.sh','../lib/plan-media.sh','../lib/plan-monitor.sh',
   '../lib/extended-model.mjs','../lib/plan-extensions.sh','../lib/extended-qualification.mjs',
+  '../public/operation-exercise.mjs','../public/operation-examples-a.mjs','../public/operation-examples-b.mjs',
+  '../public/task-comparison.mjs','../public/platform-task-review.mjs','../public/waf-task-review.mjs','../public/sslo-task-review.mjs','../public/service-task-review.mjs','../public/access-task-review.mjs','../public/reporting-task-review.mjs',
   '../public/extended-operations.mjs','../public/access-operations.mjs','../public/afm-operations.mjs','../public/dns-operations.mjs','../public/ltm-operations.mjs','../public/platform-operations.mjs','../public/shared-operations.mjs','../public/system-operations.mjs',
   '../public/change-wizard.mjs','../public/rollback-evidence.mjs','../lib/live-qualification.mjs','../evidence/live-1.0.json','../lib/live-priority.mjs','../lib/live-guest.sh','../lib/live-guard.sh','../lib/live-verify.mjs',
   'plan-cleanup.mjs','rc94-isolated.mjs','rc94-workflow.mjs','rc94-guard.sh','rc50-channel.sh','rc50-journal.mjs','rc91-transaction-replay.mjs',

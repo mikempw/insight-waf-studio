@@ -1,3 +1,4 @@
+import {renderExercise} from './operation-exercise.mjs';
 import {comparisonFor,taskComparison} from './task-comparison.mjs';
 import {planActions} from './plan-actions.mjs';
 import {extendedOperation,extendedQualified} from './extended-operations.mjs';
@@ -788,7 +789,7 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
          try{preview.textContent=compileStep(c)||'No command is available for this task.'}
          catch(e){preview.textContent=e.message}
        };
-       const update=key=>v=>{c[key]=v;refresh()};
+       const update=key=>v=>{c[key]=v;invalidate();refresh()};
        if(op.singleton)c.object=op.object;
        const name=field(op.objectLabel,c.object,update('object'),null,op.object);
        name.readOnly=!!op.singleton;
@@ -799,6 +800,9 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
          if(op.addressLabel)c.address=op.address;
          draw();
        }),el('h3','Command preview'),preview);
+       const invalidate=renderExercise({content,el,op,read:()=>({
+        module:c.module,task:c.task,object:c.object,value:c.value,address:c.address
+       })});
        refresh();
      }else{
        if(c.label==='Additional module')field('Module identifier',c.module==='other'?'':c.module,v=>c.module=v.toLowerCase(),null,'Module name');

@@ -1,0 +1,122 @@
+// Local examples and scoped text comparisons only. The form provides a
+// typed operation, never a command, a transport, a receipt or a target.
+import {extendedOperation} from './extended-operations.mjs';
+import {examples as first} from './operation-examples-a.mjs';
+import {examples as second} from './operation-examples-b.mjs';
+
+const examples=[...first,...second],limit=65536;
+const check=(ok,reason)=>{if(!ok)throw Error(reason)};
+const sampleFor=({module,task})=>examples.find(s=>s.module===module&&s.task===task);
+const command=(s,verbs)=>typeof s==='string'&&s.length<=1024&&verbs.includes(s.split(' ')[0])&&
+ /^[A-Za-z0-9_./:{} -]+$/.test(s);
+
+// Deliberately narrower than a device export. No quoting, interpolation,
+// scripts, credential properties or inline key material. Never echo a
+// rejected listing, expose it as a report or persist it in the plan.
+function snippet(text){
+ const reason='Use a short, sanitized object listing like the example. Remove credentials, scripts and key material.';
+ check(typeof text==='string'&&text.length<=limit&&text.trim().length>0,reason);
+ const raw=text.replaceAll('\r\n','\n');
+ check(!/[^A-Za-z0-9_./:{} \t\n-]/.test(raw)&&!/:\/\/|-----|(?:^|\s)(?:create|modify|delete|run|load|save|submit|tmsh)\s/i.test(raw),reason);
+ check(!/\b(?:password|passphrase|secret|token|credential|authorization|admin-dn|private-key|key-data|api-key|encrypted-password)\b/i.test(raw),reason);
+ check(!/(?:^|\s)key\s+(?!\/?Common\/default\.key(?:\s|$))/i.test(raw),reason);
+ check(!/sys\s+file\s+ssl-key\s+(?!\/?Common\/default\.key\s+\{\s*\})/i.test(raw),reason);
+ return raw;
+}
+function typed(draft){
+ const {module,task,object,value,address}=draft;
+ const op=extendedOperation(module,task);
+ check(op,'Choose a registered operation.');
+ const row={module,task,object,value,...(op.addressLabel?{address}:{})};
+ row.command=op.compile(row);
+ check(command(row.command,['create','modify'])&&op.parse(row.command),'Check the typed fields and try again.');
+ return {op,row};
+}
+
+// Validate each prerequisite independently. Only built-in example rows can
+// supply dependencies that must be created earlier in the same batch.
+export function exerciseOperation(draft,before,after){
+ const base=snippet(before),post=snippet(after);
+ const sample=sampleFor(draft);
+ check(sample,'Choose an operation with an available example.');
+ const rows=[],undo=[],findings=[];
+ let matched=true,unchangedRefused=true,duplicateRefused=true,existingRefused=true;
+ for(const entry of [...(sample.prior||[]),draft]){
+  const {op,row}=typed(entry);
+  const match=op.readback(row,post,base)===true;
+  matched=matched&&match;
+  if(!match)findings.push(op.task+' · The expected listing does not match the draft. Check names, settings and dependencies.');
+  // The unchanged preimage and an ambiguous double listing must both
+  // fail, even if the expected object is present somewhere in the text.
+  if(op.readback(row,base,base)!==false)unchangedRefused=false;
+  if(op.readback(row,post+'\n'+post,base)!==false)duplicateRefused=false;
+  try{
+   const inverse=op.inverse(row,base,rows);
+   check(!op.hold&&command(inverse,['delete','modify'])&&
+    (!op.validUndo||op.validUndo(row,inverse,base)), 'Inverse unavailable');
+   undo.unshift(inverse);
+   // Reusing a post-change state as the starting point must not yield a
+   // second create or an inverse for an edit that has already happened.
+   try{op.inverse(row,post,rows);existingRefused=false}catch{}
+  }catch{
+   findings.push(op.task+' · '+(op.hold||'No supported inverse from this starting state. Check provisioning, dependencies and the original settings.'));
+  }
+  rows.push(row);
+ }
+ if(!unchangedRefused||!duplicateRefused||!existingRefused)
+  findings.push('A negative control was accepted. Do not use this recovery preview.');
+ return {status:findings.length?'HOLD':'MATCH',matched,findings,
+  commands:rows.map(r=>r.command),inverse:findings.length?[]:undo,
+  controls:{unchangedRefused,duplicateRefused,existingRefused:undo.length===rows.length?existingRefused:null},
+  nativeVerified:false,rollbackVerified:false,productionApproved:false,deploymentEnabled:false};
+}
+
+export function renderExercise({content,el,op,read}){
+ const sample=sampleFor(op);
+ if(!sample)return ()=>{};
+ const panel=el('details'),output=el('div');
+ panel.className='planVerify';
+ output.setAttribute('role','status');
+ const clear=()=>output.replaceChildren();
+ const field=(title,value)=>{
+  const label=el('label',title),area=el('textarea');
+  area.value=value;area.rows=6;area.maxLength=limit;
+  area.spellcheck=false;area.autocomplete='off';area.oninput=clear;
+  label.append(area);panel.append(label);
+  return area;
+ };
+ const button=(text,action)=>{
+  const b=el('button',text);
+  b.type='button';b.onclick=action;return b;
+ };
+ panel.append(el('summary','Practice inverse and readback checks offline'),
+  el('p','Use short, sanitized snippets only. Do not paste exports, passwords, certificates or keys. These fields stay out of the plan.'),
+  el('p','The worked example uses fictional listings and example form values. To check your own draft, adjust the listings to match your form.'));
+ if(sample.prior?.length)panel.append(el('p','This exercise includes fixed prerequisites · '+
+  sample.prior.map(r=>r.task+' '+r.object).join(', ')+'.'));
+ const before=field('Starting listing',sample.before);
+ const after=field('Expected listing after the change',sample.after);
+ function run(example){
+  clear();
+  try{
+   const draft=example?op:read();
+   check(draft?.module===op.module&&draft.task===op.task,'Reopen this task and retry.');
+   const report=exerciseOperation(draft,example?sample.before:before.value,example?sample.after:after.value);
+   const title=example?'Worked example · ':'Draft comparison · ';
+   output.append(el('h3',title+(report.status==='MATCH'?'Local fields matched':'Review needed')),
+    el('p','Typed command preview'),el('pre',report.commands.join('\n')));
+   if(report.inverse.length)output.append(el('p','Proposed inverse in reverse order'),el('pre',report.inverse.join('\n')));
+   for(const message of report.findings)output.append(el('p',message));
+   if(report.controls.unchangedRefused&&report.controls.duplicateRefused)
+    output.append(el('p','The unchanged and duplicate listings were both rejected.'));
+   if(report.controls.existingRefused)output.append(el('p','The changed listing was rejected as a new starting state.'));
+   output.append(el('p','Only selected fields were compared. No command ran, no device was contacted and rollback remains unverified.'));
+  }catch{
+   output.append(el('p','Check the draft fields and use complete, sanitized listings of at most 65,536 characters each. No result is available.'));
+  }
+ }
+ panel.append(button('Run worked example',()=>run(true)),button('Check draft against listings',()=>run(false)),
+  button('Restore example listings',()=>{before.value=sample.before;after.value=sample.after;clear()}),output);
+ content.append(panel);
+ return clear;
+}

@@ -138,6 +138,10 @@ test('NTP and logging require explicit empty originals and the complete clean po
   assert.throws(()=>extendedReadback(row,post.replace('198.18.78.','198.18.77.'),undo));
  }
  assert.throws(()=>extendedReadback(time.row,time.post.replace('198.18.78.4','198.18.78.4 192.0.2.1'),time.undo));
+ const implicit=log.post.replace('            remote-port 514\n','');
+ assert.notEqual(log.post,implicit);
+ assert.ok(extendedReadback(log.row,implicit,log.undo));
+ assert.throws(()=>extendedReadback(log.row,implicit.replace('198.18.78.5','198.18.78.6'),log.undo));
  assert.throws(()=>extendedReadback(log.row,log.post.replace('remote-port 514','remote-port 1514'),log.undo));
  assert.throws(()=>extendedReadback(log.row,log.post.replace('qa_studio','other'),log.undo));
 });

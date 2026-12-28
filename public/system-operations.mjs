@@ -179,6 +179,13 @@ function setting(module,task,kind,valueLabel,value,valid,template,reverse,allowe
    try{
     verifyCommand(row);
     const {after:wanted}=preimage(row,before),observed=fields(post,kind);
+    // Both TMOS 17.5.1.6 VEs document remote-port 514 as the default.
+    // list sys syslog remote-servers omits it for this exact single host.
+    // Never fill an absent host, replace an explicit port, or infer peers.
+    if(kind===logging&&fields(before,kind).get('remote-servers')==='none'&&
+       observed.get('remote-servers')==='{ qa_studio { host '+row.value+' } }'){
+     observed.set('remote-servers','{ qa_studio { host '+row.value+' remote-port 514 } }');
+    }
     return wanted.size===observed.size&&[...wanted].every(([key,v])=>observed.get(key)===v);
    }catch{return false}
   }
