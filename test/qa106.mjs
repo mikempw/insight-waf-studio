@@ -54,7 +54,9 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
  let current,opens,verbs,phases,channel,lines,closed,mode,readiness,complete=false;
  const send=value=>app.stdin.write(JSON.stringify(value)+'\n');
  async function frame(end){
-  let i=0,terminal;
+  // Continuation frames start with APPLIED or a terminal line. Only the
+  // initial frame carries the snapshot, boot identity and inventory.
+  let i=readiness?3:0,terminal;
   const {plan,change}=current;
   while(true){
    const {value:line,done}=await lines.next();
@@ -120,6 +122,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
    }else if(r.type==='open'){
     check(!channel&&opens.length);
     mode=opens.shift();
+    readiness=null;
     const program=make(mode,current.plan,current.rows);
     check(r.hash===hash(program));
     channel=openGuest(guest,program);
@@ -175,6 +178,10 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
   }
   check((await exit)[0]===0&&complete&&!retained.length);
   return records;
+ }catch(error){
+  const at=error.stack?.match(/qa106\.mjs:(\d+):/);
+  console.error('Qualification step',mode??'startup','at',at?.[1]??'caller');
+  throw error;
  }finally{
   if(channel){channel.stdin.end();await closed}
   app.stdin.end();
