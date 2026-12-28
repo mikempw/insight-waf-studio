@@ -26,6 +26,8 @@ The separate [15-case survey](evidence/module-106-survey.json) ran on each five-
 | Empty application service | 6 | `01020036:3` | Confirm object path and folder ownership, then compare removal with the original state. |
 | Detached DoS profile | 15 and 16 | `01070295:3` | Confirm DoS allocation and test restoration separately. The two forms share a single command. |
 
+The [name checks](evidence/recovery-106-names.json) repeated these four cases on the two original profiles. Each used all four combinations of absolute and relative names for creation and deletion in `/Common`. On both VEs all 12 cache, resolver and application service proposals passed forward validation, then failed combined validation with `01020036:3`. On A all four DoS proposals passed forward and failed combined validation with `01070295:3`. On B all four stopped during staging. Changing the name spelling did not fix a single combined failure. No object was committed. Both management connections returned and the before and after checks matched.
+
 The [diagnostic controls](test/module106-diagnostics.mjs) distinguish a missing object, name spelling in `/Common` and an independently existing object. They contain no commit path. The code alone does not establish why MCPD rejected a combined transaction or whether a post-commit undo would work.
 
 ## Counters and exact restoration on the original profiles

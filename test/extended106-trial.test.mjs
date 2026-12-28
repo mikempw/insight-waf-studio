@@ -140,3 +140,23 @@ test('four recovery holds receive only absolute and relative /Common spellings i
   assert.throws(()=>recoveryProgram({...ref,modules:'ltm'}));
  }
 });
+
+test('paired name checks preserve the 28 combined refusals and four staging failures',async()=>{
+ const {recoveryVectors,recoveryScope}=await import('./extended106-trial.mjs');
+ const text=readFileSync(new URL('../evidence/recovery-106-names.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
+ assert.equal(hash(text),'90826d681efd5c644ccdba8a8e20acf6d052131728f349a90930b2915c6c3ae4');
+ const record=JSON.parse(text);
+ assert.equal(record.scope,recoveryScope());
+ assert.equal(record.managementRestored,true);
+ assert.equal(record.baselineMatched,true);
+ assert.equal(record.results.length,profiles.length);
+ for(const [i,modules] of profiles.entries()){
+  const checks=recoveryVectors().map(([id])=>{
+   const dos=id.startsWith('dos-');
+   if(dos&&modules==='apm,ltm')return {id,forward:'STAGE',combined:'SKIPPED'};
+   return {id,forward:'CLEAN',combined:'REJECTED '+(dos?'01070295:3':'01020036:3')};
+  });
+  assert.deepEqual(record.results[i],{result:'OBSERVED',status:'DISCARDED',version:'17.5.1.6',
+   build:'0.0.25',modules,validationOnly:true,productionApproved:false,cleanup:true,checks});
+ }
+});

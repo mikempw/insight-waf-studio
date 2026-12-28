@@ -1,0 +1,195 @@
+{
+  "version": "1.06",
+  "source": "85bfceca19eda9e0f154d086fc1c2f12e235a9dd",
+  "grant": "613249d5426de687e9e1d1789c00076b5c6498bbd2ba1de0fe2c09017f667f4b",
+  "trial": "90f2b9f9c0ae85f60f35b99b77b20f815f340f0ad3faf1b6039f87156ed6becb",
+  "scope": "3bfd735629298c0a46e2b760677950a277aa4210910949922d044bd173cd0ad7",
+  "managementRestored": true,
+  "baselineMatched": true,
+  "results": [
+    {
+      "result": "OBSERVED",
+      "status": "DISCARDED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "asm,ltm",
+      "validationOnly": true,
+      "productionApproved": false,
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "cache-absolute-absolute",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "cache-absolute-relative",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "cache-relative-absolute",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "cache-relative-relative",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "resolver-absolute-absolute",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "resolver-absolute-relative",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "resolver-relative-absolute",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "resolver-relative-relative",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "app-absolute-absolute",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "app-absolute-relative",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "app-relative-absolute",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "app-relative-relative",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "dos-absolute-absolute",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01070295:3"
+        },
+        {
+          "id": "dos-absolute-relative",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01070295:3"
+        },
+        {
+          "id": "dos-relative-absolute",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01070295:3"
+        },
+        {
+          "id": "dos-relative-relative",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01070295:3"
+        }
+      ]
+    },
+    {
+      "result": "OBSERVED",
+      "status": "DISCARDED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "apm,ltm",
+      "validationOnly": true,
+      "productionApproved": false,
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "cache-absolute-absolute",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "cache-absolute-relative",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "cache-relative-absolute",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "cache-relative-relative",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "resolver-absolute-absolute",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "resolver-absolute-relative",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "resolver-relative-absolute",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "resolver-relative-relative",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "app-absolute-absolute",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "app-absolute-relative",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "app-relative-absolute",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "app-relative-relative",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "dos-absolute-absolute",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "dos-absolute-relative",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "dos-relative-absolute",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "dos-relative-relative",
+          "forward": "STAGE",
+          "combined": "SKIPPED"
+        }
+      ]
+    }
+  ]
+}
