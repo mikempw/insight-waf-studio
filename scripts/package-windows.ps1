@@ -14,6 +14,8 @@ try {
   if ($LASTEXITCODE) { throw 'Check controller evidence and the native Windows verifier.' }
   & $node --input-type=module -e "import {verifyBinary} from './delivery/binary.mjs';import {verifyPostgres} from './delivery/postgres.mjs';verifyBinary();verifyPostgres()"
   if ($LASTEXITCODE) { throw 'Prepare Temporal Server and PostgreSQL first.' }
+  & $node --test test/scope106.test.mjs test/qa106-receipts.test.mjs
+  if ($LASTEXITCODE) { throw 'Studio 1.06 evidence check failed.' }
   $files = & $node scripts/operator-files.mjs
   if ($LASTEXITCODE -or $files.Count -lt 20) { throw 'Manifest unavailable.' }
   $temp = Join-Path $env:TEMP ('studio-package-' + [guid]::NewGuid().ToString('N'))

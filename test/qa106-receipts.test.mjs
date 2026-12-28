@@ -1,12 +1,33 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {paired106,reports} from '../scripts/qualification-106.mjs';
 import {createHash} from 'node:crypto';
 import {validate106} from './qa106-check.mjs';
+import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+
+test('packaging and readiness reject missing or altered paired evidence',()=>{
+ const base=mkdtempSync(join(tmpdir(),'studio-evidence-'));
+ try{
+  const root=pathToFileURL(base+'/');
+  assert.equal(reports.length,7);
+  mkdirSync(join(base,'evidence'));
+  for(const file of reports){
+   assert.equal(paired106(root),false);
+   writeFileSync(new URL(file,root),readFileSync(new URL('../'+file,import.meta.url)));
+  }
+  assert.ok(paired106(root));
+  writeFileSync(new URL(reports.at(-1),root),'{}');
+  assert.equal(paired106(root),false);
+ }finally{rmSync(base,{recursive:true})}
+});
 const records=new Set();
-function evidence(name,stage,digest){
+function evidence(name,stage){
  const data=readFileSync(new URL('../evidence/studio-106-'+name+'.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
- assert.equal(createHash('sha256').update(data).digest('hex'),digest);
+ assert.ok(paired106());
  const report=JSON.parse(data);
  assert.equal(report.version,'1.06');
  assert.equal(report.stage,stage);
@@ -27,8 +48,8 @@ function evidence(name,stage,digest){
  });
 }
 
-test('Studio 1.06 paired deployment record covers 42 distinct batches',()=>{
- assert.ok(validate106(evidence('deployments',1,'2a1af364dff3fcbb032a64455002344b822e2869756cc665f02a31391d9bda6a')));
+test('Studio 1.06 paired deployment record covers seven proposals across six platform and VE pairs',()=>{
+ assert.ok(validate106(evidence('deployments',1)));
 });
 
 function paired(rows){
@@ -40,7 +61,7 @@ function traffic(row,pattern){
  assert.deepEqual(row.samples,[...pattern].map(c=>c.repeat(16)));
 }
 test('interrupted workers never replayed an unacknowledged device operation',()=>{
- const rows=evidence('interruptions',2,'088807a6d9dd88528ce8a4a99b918f87039331581286117ac7aa6c4441280afc');
+ const rows=evidence('interruptions',2);
  assert.equal(rows.length,18);
  for(const scenario of ['before','commit','rollback']){
   const group=rows.filter(row=>row.scenario===scenario);
@@ -63,7 +84,7 @@ test('interrupted workers never replayed an unacknowledged device operation',()=
 });
 
 test('retained changes survive process loss before the activity acknowledgement',()=>{
- const rows=evidence('retained',2,'f03d63c4b2119b9728c31fd8bcfd611949cd7fc623da974d80f111c2d962eeaf');
+ const rows=evidence('retained',2);
  paired(rows);
  for(const row of rows){
   assert.equal(row.crashAfterRetention,true);
@@ -76,7 +97,7 @@ test('retained changes survive process loss before the activity acknowledgement'
 });
 
 test('paired MCPD diagnostics, accepted remedies and the independent rollback constraint',()=>{
- const rows=evidence('validation',3,'d44020193b94aafa820235aa1a96ff6bdf15f50c939ec69413f3e812c945d460');
+ const rows=evidence('validation',3);
  paired(rows);
  const expected=[
   ['missing-pool','FAIL','RUST_UNRESOLVED','01020036:3'],
@@ -102,7 +123,7 @@ test('paired MCPD diagnostics, accepted remedies and the independent rollback co
 });
 
 test('stale approval stops before dispatch, both verified changes roll back under fresh receipts',()=>{
- const rows=evidence('drift',3,'7f724c6adb076a92c86d9e2315838ebbfd525d2a7c37bbb3574aca54a48c2724');
+ const rows=evidence('drift',3);
  paired(rows);
  for(const {drift:r} of rows){
   assert.equal(r.stale,'DRIFT');
@@ -117,7 +138,7 @@ test('stale approval stops before dispatch, both verified changes roll back unde
 });
 
 test('paired mixed live transactions restore state and preserve sentinel traffic',async()=>{
- const rows=evidence('mixed',4,'5729cdbaa8af502fc040241e28dc58c326c025a36539e6dd5c491c84a066f1a2');
+ const rows=evidence('mixed',4);
  paired(rows);
  const proposal=(await import('./qa106-fixtures.mjs')).mixedBatch;
  for(const {wave,batches} of rows){
@@ -134,7 +155,7 @@ test('paired mixed live transactions restore state and preserve sentinel traffic
 });
 
 test('paired browser live transactions restore state and preserve sentinel traffic',async()=>{
- const rows=evidence('browser',5,'1a3afc14d7eb2a555e8fc8b9566bf9e4058679956698f9a189939500538d1582');
+ const rows=evidence('browser',5);
  paired(rows);
  const proposal=(await import('./scope106.mjs')).fixtureGroups.service[0].split('\n')[0];
  for(const {wave,batches} of rows){

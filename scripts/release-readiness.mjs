@@ -256,6 +256,14 @@ if(args.length===0){
  };
  product.scope.operator=process.platform==='win32'?'Windows controller. See studioTransactions for supported tasks.':
   'Original fixed command only. See studioTransactions for the connected application.';
+ const {paired106}=await import('./qualification-106.mjs');
+ product.studioTransactions.pairedTrialsVerified=paired106();
+ if(!product.studioTransactions.pairedTrialsVerified){
+  product.blockers.push('Restore the original seven Studio 1.06 evidence files.');
+  product.deploymentEnabled=false;
+  product.productionReady=false;
+  product.status='HOLD';
+ }
  if(!product.studioTransactions.installationVerified){
   product.blockers.push('Verify the Studio transaction adapter, paired service evidence and Rust engine.');
   product.deploymentEnabled=false;

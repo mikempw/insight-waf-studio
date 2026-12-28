@@ -2,6 +2,8 @@
 import {readdirSync} from 'node:fs';
 import {binaryName,sqlName} from '../delivery/binary.mjs';
 import {operatorAssets} from './rc88-offline-build.mjs';
+import {paired106,reports} from './qualification-106.mjs';
+if(!paired106())throw Error('Check the paired 1.06 trial records before packaging');
 const files=`
 OPERATOR-1.0.md STUDIO-DEPLOYMENT.md APPLICATIONS.md MCP.md MCP-QUALIFICATION.md studio.mjs studio-mcp.mjs Dockerfile.controller
  lib/controller-store.mjs lib/plan-runtime.mjs evidence/portable-controller.json evidence/mcp-controller.json
@@ -21,7 +23,7 @@ OPERATOR-1.0.md STUDIO-DEPLOYMENT.md APPLICATIONS.md MCP.md MCP-QUALIFICATION.md
  lib/live-guest.sh lib/live-guard.sh lib/pool-priority-adapter.mjs lib/rc47-readiness.mjs
  offline/src/interactive.sh offline/src/probe.sh offline/src/transport-probe.sh
 `.trim().split(/\s+/);
-files.push(binaryName,sqlName);
+files.push(binaryName,sqlName,'HANDOFF-1.06.md','STUDIO-OFFLINE.md',...reports);
 files.push('runtime/postgres/COPYRIGHT','runtime/postgres/LICENSE.md');
 for(const entry of readdirSync('runtime/postgres/native',{recursive:true,withFileTypes:true})){
  if(entry.isDirectory())continue;
