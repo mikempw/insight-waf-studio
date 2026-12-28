@@ -16,6 +16,7 @@ import {launchBrowser} from './ui106-browser.mjs';
 import {extendedSamples} from '../public/extended-operations.mjs';
 const fixtureGroups={...fixedGroups,extended:extendedSamples.slice(0,2),settings:extendedSamples.slice(2),mixed:[mixedBatch],browser:[fixedGroups.service[0].split('\n')[0]]};
 import {wizardHttp} from './attended-http.mjs';
+import {setTimeout as delay} from 'node:timers/promises';
 const check=x=>{if(!x)throw Error('QA_UNCONFIRMED')};
 const snapshot=/^17\.5\.1\.6 0\.0\.25 (?:nominal|minimum|dedicated) Standalone(?: [a-f0-9]{64}){3}$/;
 const waves={extended:['extended'],settings:['settings'],mixed:['mixed'],browser:['browser'],core:['service'],edges:['interface','ssl','network','priority']};
@@ -55,6 +56,17 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
   for(const p of groupPlans.reverse())schedule.push({...p,action:'rollback'});
  }
  await confirm();
+ if(wave==='settings'||wave==='extended'){
+  // Count both complete no-change samples. Never retry, suppress or
+  // reinterpret a timeout as success. No operator is started on failure.
+  for(const seconds of [0,25]){
+   if(seconds)await delay(seconds*1000);
+   await confirm();
+   const observed=wizardHttp(client,stage);
+   stage('control-'+seconds+'-'+observed);
+   if(observed!=='A'.repeat(16))throw Error('SERVICE');
+  }
+ }
  const app=launch(spec,management?'deploy':'recover'),exit=once(app,'close');
  app.stdin.on('error',()=>{});
  app.stderr.on('data',b=>{

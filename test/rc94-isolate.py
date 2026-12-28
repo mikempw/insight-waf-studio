@@ -101,6 +101,11 @@ def isolate(stack,port,bridge,side):
     run('ip','link','set',peer,'master',bridge)
     run('ip','link','set',peer,'up')
     run('ip','-n',ns,'link','set','lo','up')
+    # The namespace is disposable but BIG-IP can retain neighbor entries
+    # across successive tests. Reuse a locally administered address only
+    # inside each isolated point-to-point test segment.
+    address={'client':'02:00:00:94:01:02','backend':'02:00:00:94:02:04'}[side]
+    run('ip','-n',ns,'link','set','eth0','address',address)
     run('ip','-n',ns,'link','set','eth0','up')
     for addr in (['198.18.77.2'] if side=='client' else ['198.18.78.4','198.18.78.5']):
         run('ip','-n',ns,'addr','add',addr+'/29','dev','eth0')
