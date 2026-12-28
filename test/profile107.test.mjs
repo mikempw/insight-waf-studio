@@ -132,3 +132,43 @@ test('the original DNS diagnostic requires empty namespaces and discarded transa
   assert.throws(()=>dnsProgram({...ref,disposableCopy:true}));
  }
 });
+
+import {originalScope,originalProgram,originalVectors} from './module106-survey.mjs';
+import {spawnSync} from 'node:child_process';
+test('bind access and bot controls separately and guard original inputs',()=>{
+ assert.equal(originalScope(),'70fbac5153409d4f4a259d6495a78d3f4aa8113282004a5f88a660a2dd38c1aa');
+ assert.throws(()=>originalScope([]));
+ for(const [i,modules] of originals.entries()){
+  const h='a'.repeat(64),ref={modules,running:h,saved:h,boot:h};
+  const script=originalProgram(ref);
+  const rows=originalVectors(modules);
+  assert.equal(rows.length,i?12:2);
+  assert.equal(script.match(/^probe_pair /gm).length,rows.length);
+  assert.doesNotMatch(script,/submit cli transaction(?! validate-only)|\bcommit\w*\b|\b(?:save|load) sys config/);
+  assert.ok(script.indexOf('proposal_inventory || exit 96')<script.indexOf('\nprobe_pair '));
+  if(i){
+   assert.match(script,/list apm log-setting/);
+   assert.match(script,/default-log-setting/);
+   assert.doesNotMatch(script,/bot-defense/);
+  }else{
+   assert.match(script,/list security bot-defense profile/);
+   assert.doesNotMatch(script,/create apm/);
+  }
+  assert.throws(()=>originalProgram({...ref,disposableCopy:true}));
+  assert.throws(()=>originalProgram(ref,[]));
+  if(process.platform==='linux'){
+   const syntax=spawnSync('bash',['-n'],{input:script,encoding:'utf8'});
+   assert.equal(syntax.status,0,syntax.stderr);
+  }
+ }
+});
+
+import {originalSurveyReview} from '../public/survey-review106.mjs';
+test('PEM guidance names the appliance license hold separately from prior syntax failures',()=>{
+ const {outcome,remedy}=originalSurveyReview('pem','Enforcement policy');
+ assert.match(outcome,/ModuleNotLicensed/);
+ assert.match(remedy,/PEM entitlement/);
+ for(const [mod,task] of [['fps','Protection profile'],['cgnat','LSN pool']]){
+  assert.doesNotMatch(originalSurveyReview(mod,task).outcome,/ModuleNotLicensed/);
+ }
+});

@@ -1,0 +1,181 @@
+{
+  "version": "1.07",
+  "source": "777a4e394215882ff535bac9f3aa9e69e133ea1b",
+  "grant": "a301d8fea5f671e1242b49d0d1379e4a9092cb0ceff2185448660c4437b133ce",
+  "trial": "8c50a030d0aa5a8e35b93750d036a3ff0bc1fbfa7194fe8ec0b935b68637969c",
+  "scope": "db86590d502cbfa335727672af79c1f3544849368b576cf9157153f8dd24c8db",
+  "managementRestored": true,
+  "baselineMatched": true,
+  "results": [
+    {
+      "result": "OBSERVED",
+      "status": "DISCARDED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "asm,ltm",
+      "validationOnly": true,
+      "productionApproved": false,
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "cache-absent",
+          "forward": "REJECTED 01020036:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "cache-duplicate",
+          "forward": "REJECTED 01020066:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "cache-exact",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "cache-local",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "cache-root",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "cache-root-local",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "resolver-absent",
+          "forward": "REJECTED 01020036:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "resolver-duplicate",
+          "forward": "REJECTED 01020066:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "resolver-exact",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "resolver-local",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "resolver-root",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "resolver-root-local",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        }
+      ]
+    },
+    {
+      "result": "OBSERVED",
+      "status": "DISCARDED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "apm,ltm",
+      "validationOnly": true,
+      "productionApproved": false,
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "cache-absent",
+          "forward": "REJECTED 01020036:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "cache-duplicate",
+          "forward": "REJECTED 01020066:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "cache-exact",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "cache-local",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "cache-root",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "cache-root-local",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "resolver-absent",
+          "forward": "REJECTED 01020036:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "resolver-duplicate",
+          "forward": "REJECTED 01020066:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "resolver-exact",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "resolver-local",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "resolver-root",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        },
+        {
+          "id": "resolver-root-local",
+          "forward": "CLEAN",
+          "combined": "REJECTED 01020036:3"
+        }
+      ]
+    }
+  ],
+  "findings": [
+    [
+      {
+        "id": "cache",
+        "status": "COMBINED_REJECTED",
+        "cleanPairs": []
+      },
+      {
+        "id": "resolver",
+        "status": "COMBINED_REJECTED",
+        "cleanPairs": []
+      }
+    ],
+    [
+      {
+        "id": "cache",
+        "status": "COMBINED_REJECTED",
+        "cleanPairs": []
+      },
+      {
+        "id": "resolver",
+        "status": "COMBINED_REJECTED",
+        "cleanPairs": []
+      }
+    ]
+  ]
+}

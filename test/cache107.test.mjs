@@ -166,3 +166,25 @@ test('only all-empty namespaces or an exact independent retained fixture can rea
  assert.equal(run.stdout,'');
  assert.equal(run.status,0,run.stderr);
 });
+
+import dns107 from '../evidence/dns-107.json' with {type:'json'};
+import {dnsScope} from './module106-survey.mjs';
+test('both originals agree on missing and duplicate controls and reject all four combined inverse forms',()=>{
+ assert.equal(dns107.scope,dnsScope());
+ assert.equal(dns107.managementRestored&&dns107.baselineMatched,true);
+ assert.deepEqual(dns107.results.map(r=>r.modules),['asm,ltm','apm,ltm']);
+ for(const [i,r] of dns107.results.entries()){
+  assert.equal(r.status,'DISCARDED');
+  assert.equal(r.validationOnly&&r.cleanup,true);
+  assert.equal(r.productionApproved,false);
+  assert.deepEqual(r.checks,cacheVectors('empty').map(([id])=>{
+   if(id.endsWith('-absent'))return {id,forward:'REJECTED 01020036:3',combined:'SKIPPED'};
+   if(id.endsWith('-duplicate'))return {id,forward:'REJECTED 01020066:3',combined:'SKIPPED'};
+   return {id,forward:'CLEAN',combined:'REJECTED 01020036:3'};
+  }));
+  const replay=cacheResults('empty',[...r.checks.map(c=>[c.id,c.forward,c.combined].join('|')),'UNCHANGED'],0);
+  assert.deepEqual(replay.findings,dns107.findings[i]);
+  assert.ok(replay.findings.every(f=>f.status==='COMBINED_REJECTED'&&f.cleanPairs.length===0));
+  assert.equal(replay.rollbackVerified,false);
+ }
+});

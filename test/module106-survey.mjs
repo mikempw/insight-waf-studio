@@ -9,6 +9,7 @@ import {hash} from '../lib/live-verify.mjs';
 import {openGuest} from '../lib/plan-runtime.mjs';
 import {capacityScope,provisioningVectors,originals,trialProfile,reducedVectors,reducedScope} from './profile107.mjs';
 import {cacheVectors,emptyCacheInventory} from './cache107.mjs';
+import {accessVectors,accessScope} from './access107.mjs';
 import {validatedProbe} from './rc91-transient-trial.mjs';
 
 const modules='afm,asm,avr,gtm,ltm';
@@ -165,6 +166,38 @@ probe_pair(){
 export async function survey(guest,confirm,ref){
  check(arguments.length===3&&typeof confirm==='function');
  return run(guest,confirm,ref,surveyProgram(ref),fixtures);
+}
+// The original appliances exercise different controls. APM-dependent cases
+// cannot establish a verdict on an ASM-only appliance, or vice versa.
+export function originalVectors(modules){
+ check(arguments.length===1&&originals.includes(modules));
+ const feature=modules==='apm,ltm'?'filter':'bot-strict';
+ return [...activeVectors().filter(([id])=>id===feature||id===feature+'-collision'),
+  ...(feature==='filter'?accessVectors():[])];
+}
+export function originalScope(){
+ check(arguments.length===0);
+ return hash(JSON.stringify(['original-107',accessScope(),originals.map(m=>[m,originalVectors(m)])]));
+}
+export function originalProgram(ref){
+ check(arguments.length===1&&originals.includes(ref?.modules)&&
+  !Object.hasOwn(ref,'disposableCopy')&&[ref.boot,ref.saved,ref.running].every(hex));
+ const script=program(ref,originalVectors(ref.modules),false);
+ const queries=ref.modules==='apm,ltm'?
+  ['apm url-filter','apm profile access','apm policy access-policy','apm aaa ldap','apm log-setting']:
+  ['security bot-defense profile'];
+ const inventory=['proposal_inventory(){',' local listing',...queries.flatMap(kind=>[
+  ' listing=$(tmsh -q -c "list '+kind+'" </dev/null 2>&1) || return 1',
+  ' [[ "$listing" != *qa_* && "$listing" != *Error:* && "$listing" != *Warning:* ]] || return 1',
+  ...(kind==='apm log-setting'?[" grep -E '^apm log-setting (/Common/|Common/)?default-log-setting [{]' <<< \"$listing\" >/dev/null || return 1"]:[])
+ ]),'}','proposal_inventory || exit 96'].join('\n');
+ const marker='\nprobe_pair(){';
+ check(script.split(marker).length===2);
+ return script.replace(marker,'\n'+inventory+marker);
+}
+export function originalSurvey(guest,confirm,ref){
+ check(arguments.length===3&&typeof confirm==='function');
+ return run(guest,confirm,ref,originalProgram(ref),originalVectors(ref.modules));
 }
 // Empty inventory only. Neither retained-state probes nor caller-selected
 // commands can be supplied to this original-profile validation tool.
