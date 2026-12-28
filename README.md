@@ -1,8 +1,8 @@
-# Insight BIG-IP Studio 1.0
+# Insight BIG-IP Studio 1.06
 
 [Temporal delivery](STUDIO-DEPLOYMENT.md#temporal-delivery-in-studio) is bundled with each connected Windows, Linux and Docker controller. Check its status in Studio. The bundled single-host service uses Temporal Server, mutual TLS and a private PostgreSQL cluster. Plan for downtime if the controller host fails. The offline editor runs independently.
 
-See [1.0 qualification results](MCP-QUALIFICATION.md) for the live tests on both VEs, simulated controller checks, WAF readback mismatch and remaining limits.
+See the [1.06 paired qualification results](MCP-QUALIFICATION.md#studio-106-paired-trials) for Windows, Linux and Docker. Seven fixed proposals ran on both VEs from each controller. The separate Chrome workflow covers creating and rolling back a node.
 
 Use [Studio MCP tools](MCP.md) for offline verification or scoped access to the connected controller, including review, deployment and rollback.
 
@@ -12,7 +12,7 @@ Use **Configure a BIG-IP** to plan changes and verify modeled configuration and 
 
 **Live deployment from Studio** is available on the [connected Windows, Linux or Docker controller](STUDIO-DEPLOYMENT.md). Use **Check on enrolled BIG-IP** for a fresh review of a typed transaction on standalone TMOS 17.5.1.6 build 0.0.25. Studio shows the target, risk and inverse before you approve. Only the local MCP operator can submit the change. The [original 1.0.0 command](OPERATOR-1.0.md) remains limited to the measured priority shift. Unsupported configurations, WAF publication, HA and fleet execution remain unavailable.
 
-Run `node scripts/release-readiness.mjs` from a built Linux or Windows checkout for the 1.0 report. A ready release still needs a fresh target review. Use `--general` for historical incident and wider deployment checks. See the [1.0 handoff](HANDOFF-1.0.md) and [earlier HA measurements](RC94-QUALIFICATION.md).
+Run `node scripts/release-readiness.mjs` from a built Linux or Windows checkout for the 1.06 report. A ready release still needs a fresh target review. Use `--general` for historical incident and wider deployment checks. See the [1.06 handoff](HANDOFF-1.06.md) and [earlier HA measurements](RC94-QUALIFICATION.md).
 
 Earlier builds and evidence
 
@@ -22,7 +22,7 @@ Use the `-disabled-modules` downloads and `SHA256SUMS-disabled-modules.txt` for 
 
 [RC.91 release notes and handoff](HANDOFF-RC91.md) cover the connected and standalone builds. The [RC.91 MCPD rerun](test/rc91-ve-reviews-repeat.json) matched all 95 validation-only merges. Studio now verifies modeled rollback for 47 of the 73 original changes. All 47 still carry operational risks. Live deployment remains disabled.
 
-Current work focuses on offline prediction against paired VE observations. [Connected deployment](RC88-LIVE-DEPLOYMENT.md) has separate safety gates. The first scoped LTM pool protocol has synthetic tests. The [single-operator sandbox check](RC91-SANDBOX-RECOVERY.md#requalify-with-one-studio-operator) completed 18 validation-only batches across both original VEs. Live writes remain disabled while committed rollback and service recovery are unverified.
+RC.91 focused on offline prediction against paired VE observations. [Connected deployment](RC88-LIVE-DEPLOYMENT.md) has separate safety gates. The first scoped LTM pool protocol has synthetic tests. The [single-operator sandbox check](RC91-SANDBOX-RECOVERY.md#requalify-with-one-studio-operator) completed 18 validation-only batches across both original VEs. Live writes remain disabled while committed rollback and service recovery are unverified.
 
 [Studio Offline](STUDIO-OFFLINE.md) packages the editor and verifier in one Node.js 24 file. It runs on [port 8081](http://127.0.0.1:8081/) without device or controller APIs. The connected application retains both historical write holds.
 

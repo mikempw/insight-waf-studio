@@ -1,0 +1,255 @@
+// The supervisor chooses every action. The worker never submits scripts,
+// credentials, device selectors, fixture names or rollback instructions.
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {createInterface} from 'node:readline';
+import {isDeepStrictEqual as same} from 'node:util';
+import {join} from 'node:path';
+import {privatePaths} from '../lib/controller-store.mjs';
+import {openGuest} from '../lib/plan-runtime.mjs';
+import {decodeInventory,hash} from '../lib/live-verify.mjs';
+import {compileProposal,qualifyTransaction} from '../lib/verified-plan.mjs';
+import {attendedLines,builder} from './temporal-attended.mjs';
+import {fixtureGroups as fixedGroups,platforms} from './scope106.mjs';
+import {mixedBatch} from './qa106-fixtures.mjs';
+import {launchBrowser} from './ui106-browser.mjs';
+const fixtureGroups={...fixedGroups,mixed:[mixedBatch],browser:[fixedGroups.service[0].split('\n')[0]]};
+import {wizardHttp} from './attended-http.mjs';
+const check=x=>{if(!x)throw Error('QA_UNCONFIRMED')};
+const snapshot=/^17\.5\.1\.6 0\.0\.25 (?:nominal|minimum|dedicated) Standalone(?: [a-f0-9]{64}){3}$/;
+const waves={mixed:['mixed'],browser:['browser'],core:['service'],edges:['interface','ssl','network','priority']};
+export function qaScope(platform,wave){
+ return platforms.includes(platform)&&Object.hasOwn(waves,wave)?
+  hash(JSON.stringify([platform,wave,waves[wave].map(g=>fixtureGroups[g])])):null;
+}
+function launch({node,folder,storage,platform,child,wave},phase){
+ const file=wave==='browser'?'ui106-child.mjs':'qa106-child.mjs';
+ const opts={stdio:['pipe','pipe','pipe'],timeout:402000,windowsHide:true};
+ const win=platform==='win32';
+ check(child.endsWith('/'+file)&&node.endsWith(win?'/node.exe':'/node'));
+ if(win)check(/^\/mnt\/[a-z]\//.test(storage)&&node===join(folder,'node.exe')&&child===join(folder,'..',file));
+ if(platform==='docker')return spawn(process.execPath,['test/temporal-pipe.mjs',storage,phase],opts);
+ const dir=join(storage,phase);
+ if(!win)privatePaths(dir,[],true);
+ return spawn(node,[win?'../'+file:child,win?dir[5].toUpperCase()+':'+dir.slice(6):dir],{...opts,cwd:folder});
+}
+export async function exercise106(spec,guest,client,confirm,ref,stage,management){
+ const {platform,wave}=spec;
+ check(qaScope(platform,wave));
+ const groups=waves[wave].filter(g=>(g==='interface')===!!management);
+ check(groups.length);
+ const make=await builder();
+ const records=[],schedule=[],retained=[];
+ for(const group of groups){
+  const groupPlans=fixtureGroups[group].map((change,index)=>{
+   const result={group,index,digest:hash(change),samples:[]};
+   records.push(result);
+   return {change,rows:compileProposal(change),result,plan:{format:2,change}};
+  });
+  for(const p of groupPlans)schedule.push({...p,action:'deploy'});
+  for(const p of groupPlans.reverse())schedule.push({...p,action:'rollback'});
+ }
+ await confirm();
+ const app=launch(spec,management?'deploy':'recover'),exit=once(app,'close');
+ app.stdin.on('error',()=>{});
+ app.stderr.on('data',b=>{
+  const safe=b.toString().match(/QA106 [a-z]{1,25} [A-Z_]{2,35}|UI106 [a-z-]{1,25}/);
+  if(safe)console.error('Qualification step',safe[0]);
+ });
+ let current,opens,verbs,phases,channel,lines,closed,mode,readiness,complete=false;
+ const send=value=>app.stdin.write(JSON.stringify(value)+'\n');
+ async function frame(end){
+  // Continuation frames start with APPLIED or a terminal line. Only the
+  // initial frame carries the snapshot, boot identity and inventory.
+  let i=readiness?3:0,terminal;
+  const {plan,change}=current;
+  while(true){
+   const {value:line,done}=await lines.next();
+   if(done)break;
+   check(line.length<=45000000);
+   if(i===0)check(line.startsWith('PTY ')&&snapshot.test(line.slice(4)));
+   if(i===1)check(/^INFO [a-f0-9]{64} [a-f0-9]{64}$/.test(line));
+   if(line.startsWith('PTY ')){
+    const snap=line.slice(4);
+    if(!plan.original)plan.original=snap;
+    check(snap===(mode==='rollback'?plan.changed:plan.original));
+   }
+   if(line.startsWith('INFO ')){
+    const [,boot,untouched]=line.split(' ');
+    if(!plan.boot)plan.boot=boot;
+    check(boot===plan.boot);
+    check(/^[0-9a-f]{64}$/.test(untouched));
+    if(!plan.untouched)plan.untouched=untouched;
+    check(untouched===plan.untouched);
+   }
+   if(mode==='inspect'&&i===2){
+    const {undo}=await qualifyTransaction(decodeInventory(line),change,plan.original);
+    if(!plan.undo)plan.undo=undo;
+    check(undo===plan.undo);
+   }
+   if(line.startsWith('APPLIED ')){
+    check(mode==='deploy'&&!plan.changed&&snapshot.test(line.slice(8)));
+    plan.changed=line.slice(8);
+    check(plan.changed!==plan.original);
+   }
+   if(['RETAINED','RESTORED','CLOSED'].includes(line))terminal=line;
+   i++;
+   send({line});
+   if(!end&&['READY','REVERSIBLE','MONITOR_FAILED','INVENTORY_FAILED'].includes(line)){readiness=line;return}
+  }
+  const [code]=await closed;
+  channel=null;
+  send({closed:code});
+  check(end&&code===0);
+  if(terminal==='RETAINED'){check(mode==='deploy');retained.push(current)}
+  if(terminal==='RESTORED'&&mode==='rollback')check(retained.pop()?.plan===plan);
+ }
+ const ui=wave==='browser';
+ const port=19601+platforms.indexOf(platform)*2+Number(spec.side)-1;
+ let browser,finished=false,recovering=false;
+ const advance=()=>{
+  check(!current&&!channel);
+  current=schedule.shift();
+  if(!current){check(!ui);send({action:'finish',change:''});return}
+  const {action,change,result}=current;
+  const deploy=action==='deploy';
+  opens=deploy?['inspect','review','inspect','deploy']:['rollback'];
+  verbs=deploy?['CLOSE','APPLY','RETAIN']:['RESTORE'];
+  phases=deploy?['before','before','after']:['before'];
+  const marker=result.group+'-'+result.index+'-'+action;
+  stage(marker);
+  console.error('Qualification step',marker);
+  if(!ui)send({action,change});
+ };
+ send({platform,target:ref.target,...(ui?{port}:{})});
+ try{
+  for await(const line of attendedLines(app,()=>channel)){
+   check(line.length<2048&&!complete);
+   const r=JSON.parse(line);
+   await confirm();
+   // After a failed service sample allow only the inverse's closing
+   // handshake and health check. Studio must be able to finish its journal.
+   if(recovering)check(['confirm','eof','probe'].includes(r.type));
+   if(r.type==='confirm')send({ok:true});
+   else if(!ui&&r.type==='ready')advance();
+   else if(ui&&r.type==='browser'){
+    check(!browser&&r.port===port&&/^[a-f0-9]{64}$/.test(r.token));
+    advance();
+    browser=launchBrowser(port,r.token).then(()=>true,error=>{
+     const reason=/^BROWSER_[A-Z_]{2,32}$/.test(error.message)?error.message:'BROWSER_UNCONFIRMED';
+     console.error('Qualification step',reason);
+     app.stdin.end();
+     if(app.exitCode===null&&app.signalCode===null)app.kill();
+     return false;
+    });
+   }else if(ui&&r.type==='ready-to-finish'){
+    check(!finished&&browser&&await browser);
+    check(!channel&&!opens.length&&!verbs.length&&!phases.length&&!schedule.length&&current.action==='rollback');
+    finished=true;
+    send({finish:true});
+   }else if(r.type==='open'){
+    check(!channel&&opens.length);
+    mode=opens.shift();
+    readiness=null;
+    const program=make(mode,current.plan,current.rows);
+    check(r.hash===hash(program));
+    channel=openGuest(guest,program);
+    closed=once(channel,'close');
+    lines=createInterface({input:channel.stdout})[Symbol.asyncIterator]();
+    await frame(mode==='inspect');
+   }else if(r.type==='eof'){
+    if(!channel)continue;
+    channel.stdin.end();
+    const [code]=await closed;
+    channel=null;
+    send({closed:code});
+   }else if(r.type==='verb'){
+    const verb=verbs.shift(),n=current.result.samples.length;
+    if(channel&&mode==='deploy'&&verb==='RETAIN'&&r.verb==='RESTORE'){
+     channel.stdin.write('RESTORE\n');
+     await frame(true);
+     recovering=true;
+     phases=['before'];
+     stage('automatic-inverse-returned');
+     continue;
+    }
+    check(channel&&verb===r.verb&&n===({CLOSE:1,APPLY:2,RETAIN:3,RESTORE:3})[verb]);
+    check(mode===({CLOSE:'review',APPLY:'deploy',RETAIN:'deploy',RESTORE:'rollback'})[verb]);
+    check(readiness===(verb==='RETAIN'?'REVERSIBLE':'READY'));
+    if(verb!=='RESTORE')check(current.result.samples.every((value,i)=>value===(management?'MANAGEMENT':
+     (i===2&&current.result.group==='priority'?'B':'A').repeat(16))));
+    channel.stdin.write(verb+'\n');
+    await frame(verb!=='APPLY');
+    if(ui&&verb==='RETAIN'){check(!opens.length&&!verbs.length&&!phases.length);current=null;advance()}
+   }else if(r.type==='probe'){
+    check(phases.length&&r.phase===phases.shift());
+    const {result,plan}=current;
+    const expected=(result.group==='priority'&&r.phase==='after'?'B':'A').repeat(16);
+    const sample=management?management(r.phase==='after'?plan.changed.split(' ')[4]:ref.running):wizardHttp(client,stage);
+    result.samples.push(sample);
+    const passed=sample===(management?'MANAGEMENT':expected);
+    send({passed});
+    if(recovering)stage(passed?'automatic-inverse-healthy':'automatic-inverse-unhealthy');
+   }else if(!ui&&r.type==='done'){
+    const {action,result}=current;
+    check(!channel&&!opens.length&&!phases.length&&!verbs.length&&r.proposal===result.digest);
+    const history=['REVIEWED','DISPATCHING','RETAINED'];
+    if(action==='rollback'){
+     if(result.group==='service'&&result.index<2)history.push('COVERED','RETAINED');
+     history.push('RESTORING','RESTORED');
+     result.history=r.history;
+    }else{
+     check(r.replayRejected===true);
+     result.replayRejected=r.replayRejected;
+    }
+    check(r.status===history.at(-1)&&same(r.history,history));
+    current=null;
+   }else if(r.type==='complete'){
+    if(ui){
+     check(finished&&same(r.history,['REVIEWED','DISPATCHING','RETAINED','RESTORING','RESTORED'])&&
+       same(r.delivery,['RETAINED','RESTORED']));
+     Object.assign(current.result,{history:r.history,delivery:r.delivery,signOut:true});
+     current=null;
+    }
+    check(!current&&!schedule.length&&!channel);
+    complete=true;
+    app.stdin.end();
+   }else check(false);
+  }
+  if(recovering)throw Error('QA_RECOVERED_FAILURE');
+  check((await exit)[0]===0&&complete&&!retained.length);
+  return records;
+ }catch(error){
+  const at=error.stack?.match(/qa106\.mjs:(\d+):/);
+  console.error('Qualification step',mode??'startup','at',at?.[1]??'caller');
+  throw error;
+ }finally{
+  if(channel){channel.stdin.end();await closed}
+  app.stdin.end();
+  if(app.exitCode===null&&app.signalCode===null)app.kill();
+  await exit;
+  // Clean only confirmed retained QA fixtures, in reverse order, within
+  // this reservation. The normal rollback program requires a matching
+  // post-image, boot, untouched projection and validated inverse. Never
+  // retry a rollback after sending its verb without acknowledgement.
+  if(!complete&&retained.length&&!(mode==='rollback'&&verbs?.length===0)){
+   for(const p of retained.reverse()){
+    await confirm();
+    stage('fixture-restore-'+p.result.group+'-'+p.result.index);
+    const rollback=openGuest(guest,make('rollback',p.plan,p.rows));
+    const ended=once(rollback,'close');
+    const stream=createInterface({input:rollback.stdout})[Symbol.asyncIterator]();
+    const next=async()=>(await stream.next()).value;
+    try{
+     check(await next()==='PTY '+p.plan.changed);
+     check(await next()==='INFO '+p.plan.boot+' '+p.plan.untouched);
+     check(decodeInventory(await next()).length>0);
+     check(await next()==='READY');
+     await confirm();
+     rollback.stdin.end('RESTORE\n');
+     check(await next()==='RESTORED'&&(await stream.next()).done&&(await ended)[0]===0);
+    }finally{rollback.stdin.end();await ended}
+   }
+  }
+ }
+}

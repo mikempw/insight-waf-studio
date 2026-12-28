@@ -1,0 +1,247 @@
+{
+  "version": "1.06",
+  "source": "6cc82ce2640e2c5bb8450d1b772263cbf327cf2a",
+  "stage": 4,
+  "trials": [
+    {
+      "grant": "2c8804245a3fc5477ce2de48c846f7a8ac505586265c2126e677b294f24152cf",
+      "trial": "bd6d689e56f22e9151e658c3b1367d7d159b62cb399fb3554df2c74e968aaea1",
+      "started": 1798435927142,
+      "finished": 1798436124599,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "asm,ltm",
+        "wave": "mixed",
+        "platform": "linux",
+        "batches": [
+          {
+            "group": "mixed",
+            "index": 0,
+            "digest": "7c1df68edad6161f222a4c38989b6c4a6148f480d4005e5c3f3bd2551c92ef43",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "replayRejected": true,
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ]
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    },
+    {
+      "grant": "70b7bdaca518fb180baefbb23759fb8e203757e1b9d51f30f7d6c448c5ad69b4",
+      "trial": "bd6d689e56f22e9151e658c3b1367d7d159b62cb399fb3554df2c74e968aaea1",
+      "started": 1798436160595,
+      "finished": 1798436353393,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,ltm",
+        "wave": "mixed",
+        "platform": "linux",
+        "batches": [
+          {
+            "group": "mixed",
+            "index": 0,
+            "digest": "7c1df68edad6161f222a4c38989b6c4a6148f480d4005e5c3f3bd2551c92ef43",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "replayRejected": true,
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ]
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    },
+    {
+      "grant": "9b8e7e211ad5a3da08967b0bdaa2df54f3ff0f5ddd821a4914eb97c790a86f4f",
+      "trial": "bd6d689e56f22e9151e658c3b1367d7d159b62cb399fb3554df2c74e968aaea1",
+      "started": 1798436392270,
+      "finished": 1798436603060,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "asm,ltm",
+        "wave": "mixed",
+        "platform": "win32",
+        "batches": [
+          {
+            "group": "mixed",
+            "index": 0,
+            "digest": "7c1df68edad6161f222a4c38989b6c4a6148f480d4005e5c3f3bd2551c92ef43",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "replayRejected": true,
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ]
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    },
+    {
+      "grant": "e9324c55ecfeef2033115e32051c70d8d3b9bc64baeb7d1c4fc107fc4aeaa0d3",
+      "trial": "bd6d689e56f22e9151e658c3b1367d7d159b62cb399fb3554df2c74e968aaea1",
+      "started": 1798436642195,
+      "finished": 1798436843936,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,ltm",
+        "wave": "mixed",
+        "platform": "win32",
+        "batches": [
+          {
+            "group": "mixed",
+            "index": 0,
+            "digest": "7c1df68edad6161f222a4c38989b6c4a6148f480d4005e5c3f3bd2551c92ef43",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "replayRejected": true,
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ]
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    },
+    {
+      "grant": "d5adfb87486cb4489c5c13499b31841f683574a5ed90940d3c1fb3fedb672cc4",
+      "trial": "bd6d689e56f22e9151e658c3b1367d7d159b62cb399fb3554df2c74e968aaea1",
+      "started": 1798436884598,
+      "finished": 1798437079995,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "asm,ltm",
+        "wave": "mixed",
+        "platform": "docker",
+        "batches": [
+          {
+            "group": "mixed",
+            "index": 0,
+            "digest": "7c1df68edad6161f222a4c38989b6c4a6148f480d4005e5c3f3bd2551c92ef43",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "replayRejected": true,
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ]
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    },
+    {
+      "grant": "823bba0252925792bf2dda59f9e29246c02b39e10b97b204840acf2e38917c87",
+      "trial": "bd6d689e56f22e9151e658c3b1367d7d159b62cb399fb3554df2c74e968aaea1",
+      "started": 1798437119430,
+      "finished": 1798437308379,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,ltm",
+        "wave": "mixed",
+        "platform": "docker",
+        "batches": [
+          {
+            "group": "mixed",
+            "index": 0,
+            "digest": "7c1df68edad6161f222a4c38989b6c4a6148f480d4005e5c3f3bd2551c92ef43",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "replayRejected": true,
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ]
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    }
+  ]
+}

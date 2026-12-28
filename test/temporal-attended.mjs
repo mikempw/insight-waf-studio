@@ -16,7 +16,7 @@ const check=x=>{if(!x)throw Error('TRIAL_UNCONFIRMED')};
 const snapshot=/^17\.5\.1\.6 0\.0\.25 (?:nominal|minimum|dedicated) Standalone(?: [a-f0-9]{64}){3}$/;
 const actor=new URL('../lib/plan-mcp.mjs?attended-frame',import.meta.url);
 // Expose the checked-in private script builder only to this test.
-async function builder(){
+export async function builder(){
  const hook=registerHooks({load(url,ctx,next){
   if(url!==actor.href)return next(url,ctx);
   return {format:'module',shortCircuit:true,source:readFileSync(actor,'utf8')+'\nexport {guestProgram};'};
@@ -25,6 +25,21 @@ async function builder(){
 }
 export const temporalScope=platform=>['win32','linux','docker'].includes(platform)?
  hash(JSON.stringify([platform,change,undo,'retained-before-ack'])):null;
+
+// Forward a worker abort even while the supervisor awaits the next guest
+// frame. The guest may itself be waiting for a verb. Ending its input is
+// the only action allowed outside the authorized, sequential request loop.
+export function attendedLines(app,currentGuest){
+ const lines=createInterface({input:app.stdout,crlfDelay:Infinity});
+ const end=()=>{
+  const stream=currentGuest()?.stdin;
+  if(stream&&!stream.writableEnded)stream.end();
+ };
+ lines.on('line',line=>{if(line==='{"type":"eof"}')end()});
+ lines.once('close',end);
+ app.stdin.on('error',end);
+ return lines;
+}
 
 function launch({platform,folder,storage,node,child},mode){
  check(temporalScope(platform)&&['deploy','recover'].includes(mode));
@@ -87,14 +102,14 @@ export async function temporalTrial(spec,guest,client,confirm,ref,stage){
   stage('temporal-'+pass);
   app=launch(spec,pass);
   const exit=once(app,'close');
-  app.stdin.on('error',()=>{});
+  const requests=attendedLines(app,()=>channel);
   app.stderr.on('data',chunk=>{
    const hint=chunk.toString().match(/Temporal trial stopped at ([a-z-]{1,30})/);
    if(hint)console.error('Qualification step',hint[1]);
   });
   send({platform,target:ref.target});
   try{
-   for await(const line of createInterface({input:app.stdout,crlfDelay:Infinity})){
+   for await(const line of requests){
     check(line.length<1024);
     const r=JSON.parse(line);
     await confirm();
@@ -113,7 +128,7 @@ export async function temporalTrial(spec,guest,client,confirm,ref,stage){
      await frame(mode==='inspect');
     }else if(r.type==='eof'){
      if(!channel)continue;
-     channel.stdin.end();
+     if(!channel.stdin.writableEnded)channel.stdin.end();
      const [code]=await closed;
      channel=null;
      send({closed:code});

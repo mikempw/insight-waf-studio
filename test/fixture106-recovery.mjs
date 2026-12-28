@@ -1,0 +1,103 @@
+// MCP lab tool only. Undo the fixed eight-object QA service if a scheduled
+// update status transition interrupted the enclosing fixture before dispatch.
+// The guarded transaction must restore the new raw, counter-inclusive baseline.
+import {readFileSync} from 'node:fs';
+import {once} from 'node:events';
+import {createInterface} from 'node:readline';
+import {controllerUndo} from './rc49-service.mjs';
+import {submitProgram} from '../lib/live-verify.mjs';
+import {openGuest} from '../lib/plan-runtime.mjs';
+import {protectedFile} from '../lib/rc88-saved-config.mjs';
+import {trialHttp} from './rc50-journal.mjs';
+
+const check=ok=>{if(!ok)throw Error('FIXTURE_HOLD')};
+const file=f=>readFileSync(new URL(f,import.meta.url),'utf8').replaceAll('\r\n','\n');
+export function cleanupProgram(ref,{dirty,prior,journal,side}){
+ check(side==='1'&&ref.name==='F5BIGIP1'&&ref.modules==='asm,ltm'&&
+  [dirty,prior,journal,ref.running,ref.boot,ref.saved].every(x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x))&&
+  new Set([dirty,prior,ref.running]).size===3&&controllerUndo.length===8);
+ return ['set -o pipefail','boot=$(sha256sum /proc/sys/kernel/random/boot_id|cut -c1-64) || exit 70',
+  file('../lib/live-guard.sh'),
+  // Both isolated origins must finish the down-to-up transition
+  // before the transport takes its two matching raw snapshots.
+  // The previous disposable namespace may still have a cached ARP
+  // entry. Wait for natural expiry, without flushing appliance state.
+  `for i in {1..200};do
+   healthy=$(tmsh -q list ltm pool /Common/qa_origin members | awk '$1=="state" && $2=="up" {n++} END{print n+0}') || exit 78
+   [[ $healthy = 2 ]] && break
+   sleep 1
+  done
+  [[ $healthy = 2 ]] || exit 78
+  sleep 20`,...['probe','interactive','transport-probe'].map(f=>file('../offline/src/'+f+'.sh')),
+  submitProgram().replace('(( $# == 1 ))','(( $# == 8 ))'),
+  'remove=('+controllerUndo.map(s=>"'"+s+"'").join(' ')+')',
+  '(', 'format=1', 'keys=""',file('../lib/plan-guest.sh').split('expected=$first')[0],
+  'test "$boot" = '+ref.boot+' || exit 81',
+  'original='+ref.running,'dirty='+dirty,'saved='+ref.saved,'prior='+prior,
+  `proof(){
+ local listing observed project
+ listing=$(tmsh -q -c 'cd /; list recursive') || return 1
+ # The exact reserved dirty image includes both idle monitors down. Both
+ # must come up on the isolated bridges. No other change is permitted.
+ observed=$(printf '%s\\n' "$listing" | awk '
+ /^ltm pool Common\\/qa_origin /{pool=1}
+ pool && $1=="state" && $2=="up"{sub(/up$/,"down");n++}
+ /^}/{pool=0}
+ {print}
+ END{if(n!=2)exit 1}' | digest) || return 1
+ [[ "$observed" = "$dirty" ]] || return 1
+ project=$(printf '%s\\n' "$listing" | awk '
+/^((net vlan Common\\/qa_(client|server))|(net self Common\\/qa_(back|front))|(ltm node Common\\/qa_backend_[ab])|(ltm pool Common\\/qa_origin)|(ltm virtual Common\\/qa_vip)) \\{$/ {n++;skip=1}
+skip {if(/^}$/)skip=0;next}
+END{if(n!=8||skip)exit 1}
+/^net fdb vlan Common\\/qa_(server|client) \\{ \\}$/ {fdb++;next}
+/^net route-domain Common\\/0 \\{$/ {dom=1}
+dom && /^        Common\\/qa_(server|client)$/ {d++;next}
+/^net interface 1\\.[12] \\{$/ {port=1}
+port && /^    media-active 10000T-FD$/ {m++;next}
+/^}$/ {dom=0;port=0}
+END{if(fdb!=2||d!=2||m!=2)exit 1}
+{print}' ) || return 1
+ [[ $(printf '%s\\n' "$project"|digest) = "$original" ]] || return 1
+ # Compare with the previous image too. The schedule counter is never
+ # reset on the device or ignored by the transaction guard.
+ [[ $(printf '%s\\n' "$project" | awk '
+ /^sys software update \\{$/{f=1}
+ f && /^    errors 3$/{x++;sub(/3$/,"2")}
+ /^}$/{f=0}
+ {print}
+ END{if(x!=1)exit 1}' | digest) = "$prior" ]] &&
+ [[ $(sha256sum /config/bigip.conf /config/bigip_base.conf|digest) = "$saved" ]]
+}
+for i in {1..30};do proof && break;sleep 1;done
+proof || exit 82
+expected=$(snapshot) && guard_submission && batch "\${remove[@]}" && guard_submission && proof || exit 83
+echo READY
+IFS= read -r -u 3 -t 85 verb && [[ $verb = CLEANUP ]] && proof && guard_submission || exit 84
+result=$(commit_priority "\${remove[@]}") && [[ $result = CLEAN ]] || exit 85
+expected=$(snapshot) && [[ $(awk '{print $5}' <<< "$expected") = "$original" ]] && guard_submission || exit 86
+echo RESTORED
+)`].join('\n');
+}
+export async function cleanupFixture(guest,client,confirm,grant,root){
+ const script=cleanupProgram(grant.references[0],grant.cleanup);
+ const prefix=root+'/trial-'+grant.cleanup.journal+'-qa106-docker1-';
+ const phases=['setup','browser-0-deploy','failure-QA_UNCONFIRMED'];
+ for(const [i,key] of phases.entries()){
+  const stage=JSON.parse(protectedFile(prefix+'stage-'+(i+1)+'.json',2048));
+  check(stage.value===key&&stage.at<grant.issued);
+ }
+ await confirm();
+ const child=openGuest(guest,script),closed=once(child,'close');
+ const out=createInterface({input:child.stdout})[Symbol.asyncIterator]();
+ try{
+  check((await out.next()).value?.startsWith('PTY '));
+  check((await out.next()).value==='READY');
+  await confirm();
+  check(trialHttp(client)==='A'.repeat(16));
+  await confirm();
+  child.stdin.end('CLEANUP\n');
+  check((await out.next()).value==='RESTORED'&&(await closed)[0]===0);
+ }finally{child.stdin.end();const [code]=await closed;if(code)console.error('Recovery exit',code)}
+ return {result:'OBSERVED',cleanup:true,status:'CLEANUP_ONLY',productionApproved:false};
+}

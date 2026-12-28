@@ -1,1 +1,1 @@
-{"name":"studio-delivery","private":true,"version":"1.0.0","dependencies":{"@temporalio/activity":"1.28.0","@temporalio/client":"1.28.0","@temporalio/worker":"1.28.0","@temporalio/workflow":"1.28.0","node-forge":"1.5.0","pg":"8.23.1"}}
+{"name":"studio-delivery","private":true,"version":"1.0.6","dependencies":{"@temporalio/activity":"1.28.0","@temporalio/client":"1.28.0","@temporalio/worker":"1.28.0","@temporalio/workflow":"1.28.0","node-forge":"1.5.0","pg":"8.23.1"}}

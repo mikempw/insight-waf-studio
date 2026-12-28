@@ -1,0 +1,21 @@
+# Studio 1.06 packaged browser test
+
+Run the driver from a source checkout with Python 3, Playwright and Chromium. To select a locally installed Chrome executable, set `BROWSER` to its path. Use trusted 1.06 operator artifacts built from the reviewed source. No Studio account, enrollment, SSH agent, VE address or device credentials are required.
+
+Supply a free port between 18000 and 60000 for each run. Use the path to the extracted **Insight Studio** folder on Windows or **Studio-Operator-1.06** on Linux. From Windows, the Linux and Docker options use the default WSL distribution. On a Linux host they use local binaries. Use `--node /absolute/path/to/node` for Linux if Node 24 is outside PATH. The Docker image must already be local. Use a tag beginning with `insight-controller:` or `insight-studio-controller:`.
+
+```sh
+python test/qa-ui106.py windows "C:\packages\Insight Studio" --port 19461
+python test/qa-ui106.py linux /opt/Studio-Operator-1.06 --port 19462
+python test/qa-ui106.py docker insight-controller:1.0.6 --port 19463
+```
+
+The Docker test requires a Linux Docker engine with host networking and runs the operator as UID 1000 without capabilities. Its only bind mount is the read-only QA launcher. If the daemon requires root in WSL, `--wsl-docker-root` selects the WSL root Docker client for this run. This does not change the container UID. For screenshots add `--screenshots /path/to/private/output` using an output path on the browser host. Screenshots use only the synthetic test data. Do not enable browser tracing, network dumps or debug logging while handling the temporary operator token.
+
+## What runs
+
+The launcher starts the package's own `studio.mjs` on a dedicated loopback port with isolated storage. In this child process only, it redirects the OS home used for controller files to a temporary private directory. The installed application, account UID, permissions checks, plan tools, WASM verifier, Temporal Server, PostgreSQL and worker remain unchanged. The driver reads only the temporary operator token and signs in through the UI.
+
+The walkthrough checks a node limit change, its inverse and simulation approval. It checks the single-backend warning, guided remediation, modeled service restoration and another simulation approval. The real deployment status must show a ready local worker and an unenrolled controller. Browser interception simulates a network reset and a 503 response on two status queries. Each warning must offer recovery through a fresh status request. The browser refuses all other API requests except login, state, status and logout. Sign-out, a clean process exit and removal of test storage are required for success.
+
+No appliance actions are attempted. This test cannot qualify native SSH connectivity, target enrollment, live approval, MCPD acceptance, rollback on an appliance or recovery after host loss. Use the separate attended qualification records for device results. A readiness or cleanup failure is a failed run. Investigate the process and private test files before retrying. Never point the launcher at an active controller home.

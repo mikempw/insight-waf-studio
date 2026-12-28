@@ -5,21 +5,23 @@ Choose one controller for each target and keep its journal with it. Windows x64,
 ## Start Studio
 
 - **Windows** — Extract the entire Windows ZIP to a trusted local directory and open **Launch Studio.cmd**. The ZIP includes Node and the native verifier. Windows OpenSSH Client, Windows PowerShell and a private NTFS profile are required. Leave the console open while working. Use a standard account with an ASCII profile path.
-- **Linux** — Extract the Linux operator archive. As a non-root user with Node 24, OpenSSH and a private home directory, run `node studio.mjs` in `Studio-Operator-1.0`. Both dependency trees are bundled.
+- **Linux** — Extract the Linux operator archive. As a non-root user with Node 24, OpenSSH and a private home directory, run `node studio.mjs` in `Studio-Operator-1.06`. Both dependency trees are bundled.
 - **Docker on Linux** — From the clean extracted Linux operator directory, build and run the following commands with an existing SSH agent accessible to UID 1000. Use a dedicated persistent volume and keep its contents private. The controller binds only to loopback in the host network namespace. Ordinary port publishing cannot reach a container's loopback.
 
 ```sh
 docker build -f Dockerfile.controller -t insight-studio-controller .
-docker run --init --name insight-controller --network host --cap-drop ALL \
+docker run --init --stop-timeout 60 --name insight-controller --network host --cap-drop ALL \
   --security-opt no-new-privileges -v studio-controller-home:/home/node \
   -e SSH_AUTH_SOCK=/run/agent -v "$SSH_AUTH_SOCK:/run/agent:ro" insight-studio-controller
 ```
 
 Open [Studio on this computer](http://127.0.0.1:8090/). Sign in with the local token stored in `.insight-studio-controller/operator.token` under your home directory. For Docker the home is `/home/node` inside the container. Read the file privately. Keep it out of logs and source control. Only an authenticated local administrator session can call the deployment tools. The local token is separate from BIG-IP authentication.
 
+Before stopping or upgrading a controller, stop submitting changes and wait for all active operations to finish. Preserve the journal and any outstanding rollback receipts. The container health check covers application storage and audit. Use **Deployment status** in Studio to confirm **Worker ready** before a live change.
+
 ## Temporal delivery in Studio
 
-Every connected 1.0 package includes the Temporal worker, SDK 1.28.0, Temporal Server 1.33.0, matching schema tool and PostgreSQL 17.12. No second installer or cloud account is required. After signing in, open **Deployment status**, then **Check deployment status**. Look for **Temporal delivery** and **Worker ready**. Refresh after startup. The worker runs a real, device-free workflow on startup. Status also checks the service connection. This does not establish BIG-IP reachability.
+Every connected 1.06 package includes the Temporal worker, SDK 1.28.0, Temporal Server 1.33.0, matching schema tool and PostgreSQL 17.12. No second installer or cloud account is required. After signing in, open **Deployment status**, then **Check deployment status**. Look for **Temporal delivery** and **Worker ready**. Refresh after startup. The worker runs a real, device-free workflow on startup. Status also checks the service connection. This does not establish BIG-IP reachability.
 
 - **Windows** runs the packaged Windows service process under the signed-in account. Linux and Docker are unnecessary.
 - **Linux** runs its own Linux process and persistent store. Keep the controller running after closing the browser.
@@ -92,7 +94,7 @@ Arbitrary shell text, unsupported raw TMSH, declaration merges, WAF policy publi
 
 The browser session requests a local MCP tool through Studio's authenticated API. A review sends a candidate only. Deploy and rollback carry a receipt only. The enrolled operator owns SSH, validation, commit, the SQLite journal and the service probe. The checks in `scripts/release-readiness.mjs` distinguish the original fixed command from `studioTransactions`. Installation checks do not inspect a customer target.
 
-[Paired lab observations](evidence/live-plans.json) distinguish the original exercise from the follow-up after adding profile-list recovery. The two module mixes are ASM with LTM and APM with LTM. Their presence does not qualify ASM or APM changes. The tests use the operator transaction service in an isolated lab with a dedicated HTTP client. The Chrome test uses real WASM and authenticated sessions with simulated operator responses.
+[Paired lab observations](evidence/live-plans.json) distinguish the original exercise from the follow-up after adding profile-list recovery. The two module mixes are ASM with LTM and APM with LTM. Their presence does not qualify ASM or APM changes. The tests use the operator transaction service in an isolated lab with a dedicated HTTP client. The earlier Chrome test used real WASM and authenticated sessions with simulated operator responses. The [1.06 Chrome campaign](MCP-QUALIFICATION.md#studio-106-paired-trials) used real operator responses and a restricted lab transport.
 
 - The first exercise creates a node and pool together, reads the retained state from a new journal handle, rejects receipt reuse and rolls back. It repeats the transaction with an injected service failure. An independent priority transaction moves the HTTP response from A to B and restores A.
 - The follow-up validates the TLS attachment and exact original profile list in discarded transactions. It then creates a node, pool and virtual server together and verifies readback and rollback. HTTP checks exercise the existing lab service. No backend response or TLS handshake on the new listener is claimed.
@@ -117,9 +119,9 @@ Copy-Item "$f\build\release\examples\studio-review.exe" offline/bin/windows-x86_
 .\scripts\package-windows.ps1 -Output "$f\Studio.zip" -NodeLicense "$f\node-license.txt"
 ```
 
-The [portable transport exercise](evidence/portable-controller.json) repeated the discarded TLS review and committed three-object rollback on both sandbox VEs from Linux. Native Windows tests covered Rust and WASM, the OpenSSH configuration, permissions and browser setup. A network-isolated Docker test exercised authenticated enrollment, journal access and invalid request refusal. Neither packaged environment has separately repeated the live appliance exercise.
+The [portable transport exercise](evidence/portable-controller.json) repeated the discarded TLS review and committed three-object rollback on both sandbox VEs from Linux. Native Windows tests covered Rust and WASM, the OpenSSH configuration, permissions and browser setup. A network-isolated Docker test exercised authenticated enrollment, journal access and invalid request refusal. The [1.06 campaign](MCP-QUALIFICATION.md#studio-106-paired-trials) ran each controller against both VEs through an attended Linux transport. Customer OpenSSH enrollment on each platform remains a separate installation check.
 
-## What the 1.0 controller checks
+## What the 1.06 controller checks
 
 The [paired wizard record](evidence/wizard-controller.json) binds the adapter to both live test profiles. See [qualification notes](MCP-QUALIFICATION.md) for the exercised inputs, actual service probes and earlier recovery incidents. The operator checks the evidence digest and the installed verifier before it accepts a review. It still requires a new review on the enrolled target.
 

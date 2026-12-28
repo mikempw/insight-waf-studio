@@ -31,13 +31,25 @@ function config(){
    !/^[a-zA-Z0-9._-]{1,128}$/.test(cfg.namespace)||Object.keys(cfg).length!==2)throw Error('TEMPORAL_CONFIG');
  return cfg;
 }
+const startup=new AbortController();
 export async function startDelivery(){
  const fail=()=>{state='UNAVAILABLE'};
  try{
   privatePaths(home,[],!present(home));
   const external=config();
   const {startService}=await import('./service.mjs');
-  service=await startService({home,external,readStage:journal,onFailure:fail});
+  const options={home,external,readStage:journal,onFailure:fail,signal:startup.signal};
+  try{service=await startService(options)}
+  catch(error){
+   // No automatic retry for a write, an interrupted activity, a changed
+   // store, a failed shutdown, or a customer-managed cluster.
+   if(error.message!=='DELIVERY_COLD_START'||state!=='STARTING'||external||startup.signal.aborted||
+      present(join(home,'service.json')))throw error;
+   privatePaths(home,['local-store.json']);
+   if(readFileSync(join(home,'local-store.json'),'utf8')!==error.binding)throw error;
+   service=await startService(options);
+  }
+  if(startup.signal.aborted)await service.close();
   if(state==='STARTING')state='READY';
  }catch{fail()}
  if(state!=='READY')console.error('Delivery unavailable. Check the packaged Temporal runtime, controller storage and configured service. Device writes are paused.');
@@ -52,5 +64,6 @@ export function deliver(action,receipt,execute){
 }
 export async function stopDelivery(){
  state='UNAVAILABLE';
+ startup.abort();
  await service?.close();
 }

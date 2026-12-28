@@ -11,7 +11,7 @@ In an extracted Windows operator directory run `.\node.exe studio-mcp.mjs` from 
   "mcpServers": {
     "studio": {
       "command": "node",
-      "args": ["/absolute/path/to/Studio-Operator-1.0/studio-mcp.mjs"]
+      "args": ["/absolute/path/to/Studio-Operator-1.06/studio-mcp.mjs"]
     }
   }
 }

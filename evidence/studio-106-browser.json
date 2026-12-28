@@ -1,0 +1,271 @@
+{
+  "version": "1.06",
+  "source": "6cc82ce2640e2c5bb8450d1b772263cbf327cf2a",
+  "stage": 5,
+  "trials": [
+    {
+      "grant": "1286c4156725d1b833415c2f394a619bee4aa764bce0f16218c073978eae8e1e",
+      "trial": "bd6d689e56f22e9151e658c3b1367d7d159b62cb399fb3554df2c74e968aaea1",
+      "started": 1798437501225,
+      "finished": 1798437688556,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "asm,ltm",
+        "wave": "browser",
+        "platform": "linux",
+        "batches": [
+          {
+            "group": "browser",
+            "index": 0,
+            "digest": "60ee930fb392850227cc5a91dd16e35b5a0180a85e5ef136a8ef9ee3a98fb920",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ],
+            "delivery": [
+              "RETAINED",
+              "RESTORED"
+            ],
+            "signOut": true
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    },
+    {
+      "grant": "13b17d6a4f55ea534279b55a19b808b06acfad3bf7423462a5861b123c49b777",
+      "trial": "bd6d689e56f22e9151e658c3b1367d7d159b62cb399fb3554df2c74e968aaea1",
+      "started": 1798437724725,
+      "finished": 1798437905723,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,ltm",
+        "wave": "browser",
+        "platform": "linux",
+        "batches": [
+          {
+            "group": "browser",
+            "index": 0,
+            "digest": "60ee930fb392850227cc5a91dd16e35b5a0180a85e5ef136a8ef9ee3a98fb920",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ],
+            "delivery": [
+              "RETAINED",
+              "RESTORED"
+            ],
+            "signOut": true
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    },
+    {
+      "grant": "0521e5cedba16233ab639cf7653e569148f3e839229752ba2e8be5e69b7adeef",
+      "trial": "ee110e76470c59c4d23e2ac4e166b361e292416c858aa481c98c11008a0f4f78",
+      "started": 1798438526375,
+      "finished": 1798438739436,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "asm,ltm",
+        "wave": "browser",
+        "platform": "win32",
+        "batches": [
+          {
+            "group": "browser",
+            "index": 0,
+            "digest": "60ee930fb392850227cc5a91dd16e35b5a0180a85e5ef136a8ef9ee3a98fb920",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ],
+            "delivery": [
+              "RETAINED",
+              "RESTORED"
+            ],
+            "signOut": true
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    },
+    {
+      "grant": "761d96fa9786c0e675b7dc2946082f068c88f0f6838f8a3ebd387e0287e147f7",
+      "trial": "ee110e76470c59c4d23e2ac4e166b361e292416c858aa481c98c11008a0f4f78",
+      "started": 1798438776475,
+      "finished": 1798438987427,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,ltm",
+        "wave": "browser",
+        "platform": "win32",
+        "batches": [
+          {
+            "group": "browser",
+            "index": 0,
+            "digest": "60ee930fb392850227cc5a91dd16e35b5a0180a85e5ef136a8ef9ee3a98fb920",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ],
+            "delivery": [
+              "RETAINED",
+              "RESTORED"
+            ],
+            "signOut": true
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    },
+    {
+      "grant": "46245828ef51a52a1696462b713f7eeb646dd1f97ebe595f6a790bcda27b0ba4",
+      "trial": "e89381693918caeb5acd269e4ae9f99be0a9ef203cb0450166b089749a4893a0",
+      "started": 1798439980747,
+      "finished": 1798440161555,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "asm,ltm",
+        "wave": "browser",
+        "platform": "docker",
+        "batches": [
+          {
+            "group": "browser",
+            "index": 0,
+            "digest": "60ee930fb392850227cc5a91dd16e35b5a0180a85e5ef136a8ef9ee3a98fb920",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ],
+            "delivery": [
+              "RETAINED",
+              "RESTORED"
+            ],
+            "signOut": true
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    },
+    {
+      "grant": "f8dc5560178550c5d4e76743f8128743267cc9507942e41d2a334c5712de739a",
+      "trial": "e89381693918caeb5acd269e4ae9f99be0a9ef203cb0450166b089749a4893a0",
+      "started": 1798440200323,
+      "finished": 1798440377369,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,ltm",
+        "wave": "browser",
+        "platform": "docker",
+        "batches": [
+          {
+            "group": "browser",
+            "index": 0,
+            "digest": "60ee930fb392850227cc5a91dd16e35b5a0180a85e5ef136a8ef9ee3a98fb920",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ],
+            "delivery": [
+              "RETAINED",
+              "RESTORED"
+            ],
+            "signOut": true
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    }
+  ]
+}

@@ -1,0 +1,871 @@
+{
+  "version": "1.06",
+  "source": "58a413fa2f7c8a9f3f3b4176d647befc888d9768",
+  "stage": 3,
+  "trials": [
+    {
+      "grant": "64ba195ac8f2d7be321a13c7e36304a7c4e4d8c2f9277784aad56ea0bb413ede",
+      "trial": "272f400fec1953ec044792163832bd7f04f60906da3e6cb114b02c2a8a72b789",
+      "started": 1798431211219,
+      "finished": 1798431375799,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "asm,ltm",
+        "wave": "negative",
+        "platform": "linux",
+        "validationOnly": true,
+        "unchanged": true,
+        "negative": [
+          {
+            "id": "missing-pool",
+            "digest": "06006624dd9e77c14e992a0ca72982ea43e89274783e0dd75ee89f2bed7b6bbb",
+            "rust": "FAIL",
+            "wasm": "FAIL",
+            "findings": [
+              "UNRESOLVED",
+              "ROLLBACK_REQUIRED"
+            ],
+            "constraint": null,
+            "guard": "RUST_UNRESOLVED",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01020036:3"
+          },
+          {
+            "id": "missing-pool-corrected",
+            "digest": "a1718ab2d66d546115bf099d7d7aad227ab2287518d3aff1a81b7fe2d82ee0cd",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "missing-client-profile",
+            "digest": "94e92bbd4c330dc4f4d7c59828c074d330bb8a85ab1de8ea9917a574b9a22002",
+            "rust": "REVIEW",
+            "wasm": "REVIEW",
+            "findings": [
+              "UNRESOLVED",
+              "ROLLBACK_REQUIRED"
+            ],
+            "constraint": null,
+            "guard": "RUST_UNRESOLVED",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01020036:3"
+          },
+          {
+            "id": "missing-client-profile-corrected",
+            "digest": "bffb52184ca42665cdf7a6e0d0717a5641c698262f6a5be5d44ec498a0af2840",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "missing-vlan",
+            "digest": "34446c062be12dc26c74238f4a8ba41be77ec3e2ed70b1f756d378e3991c35af",
+            "rust": "REVIEW",
+            "wasm": "REVIEW",
+            "findings": [
+              "UNRESOLVED",
+              "ROLLBACK_REQUIRED"
+            ],
+            "constraint": null,
+            "guard": "RUST_UNRESOLVED",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01070277:3"
+          },
+          {
+            "id": "missing-vlan-corrected",
+            "digest": "12d99e93a876e7e19d568510102856f21caefd53bd84d12542ee471b4aee49f2",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "fixed-tag",
+            "digest": "e62f730652581ef37d13c1e19961958610e98292e1cda88a563bbecb2e7126c9",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": "VLAN_BATCH_RECOVERY",
+            "guard": "ROLLBACK_BLOCK",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "fixed-tag-combined",
+            "digest": "012faa015e4432c59fc822d634d7c7198feb85d9c966835a2b33db65c48d2446",
+            "rust": "REVIEW",
+            "wasm": "REVIEW",
+            "findings": [
+              "VLAN_BATCH_RECOVERY"
+            ],
+            "constraint": null,
+            "guard": "PAIR",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01070061:3"
+          },
+          {
+            "id": "automatic-tag",
+            "digest": "774bc86f48ce554a3835ba14179f240fa5df654029f7625c3ba01c3acfcd3e1d",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "automatic-tag-combined",
+            "digest": "8d94d91be86db441b552eb61620e4f08dc23a3b900436ab750f200ddf9368737",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "PAIR",
+            "mcpd": "ACCEPTED",
+            "code": null
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    },
+    {
+      "grant": "34cdce25963540bd2f3d6b06587cb53bcc246e90a32b205d75fb699d4481502e",
+      "trial": "272f400fec1953ec044792163832bd7f04f60906da3e6cb114b02c2a8a72b789",
+      "started": 1798431415011,
+      "finished": 1798431571831,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,ltm",
+        "wave": "negative",
+        "platform": "linux",
+        "validationOnly": true,
+        "unchanged": true,
+        "negative": [
+          {
+            "id": "missing-pool",
+            "digest": "06006624dd9e77c14e992a0ca72982ea43e89274783e0dd75ee89f2bed7b6bbb",
+            "rust": "FAIL",
+            "wasm": "FAIL",
+            "findings": [
+              "UNRESOLVED",
+              "ROLLBACK_REQUIRED"
+            ],
+            "constraint": null,
+            "guard": "RUST_UNRESOLVED",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01020036:3"
+          },
+          {
+            "id": "missing-pool-corrected",
+            "digest": "a1718ab2d66d546115bf099d7d7aad227ab2287518d3aff1a81b7fe2d82ee0cd",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "missing-client-profile",
+            "digest": "94e92bbd4c330dc4f4d7c59828c074d330bb8a85ab1de8ea9917a574b9a22002",
+            "rust": "REVIEW",
+            "wasm": "REVIEW",
+            "findings": [
+              "UNRESOLVED",
+              "ROLLBACK_REQUIRED"
+            ],
+            "constraint": null,
+            "guard": "RUST_UNRESOLVED",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01020036:3"
+          },
+          {
+            "id": "missing-client-profile-corrected",
+            "digest": "bffb52184ca42665cdf7a6e0d0717a5641c698262f6a5be5d44ec498a0af2840",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "missing-vlan",
+            "digest": "34446c062be12dc26c74238f4a8ba41be77ec3e2ed70b1f756d378e3991c35af",
+            "rust": "REVIEW",
+            "wasm": "REVIEW",
+            "findings": [
+              "UNRESOLVED",
+              "ROLLBACK_REQUIRED"
+            ],
+            "constraint": null,
+            "guard": "RUST_UNRESOLVED",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01070277:3"
+          },
+          {
+            "id": "missing-vlan-corrected",
+            "digest": "12d99e93a876e7e19d568510102856f21caefd53bd84d12542ee471b4aee49f2",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "fixed-tag",
+            "digest": "e62f730652581ef37d13c1e19961958610e98292e1cda88a563bbecb2e7126c9",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": "VLAN_BATCH_RECOVERY",
+            "guard": "ROLLBACK_BLOCK",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "fixed-tag-combined",
+            "digest": "012faa015e4432c59fc822d634d7c7198feb85d9c966835a2b33db65c48d2446",
+            "rust": "REVIEW",
+            "wasm": "REVIEW",
+            "findings": [
+              "VLAN_BATCH_RECOVERY"
+            ],
+            "constraint": null,
+            "guard": "PAIR",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01070061:3"
+          },
+          {
+            "id": "automatic-tag",
+            "digest": "774bc86f48ce554a3835ba14179f240fa5df654029f7625c3ba01c3acfcd3e1d",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "automatic-tag-combined",
+            "digest": "8d94d91be86db441b552eb61620e4f08dc23a3b900436ab750f200ddf9368737",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "PAIR",
+            "mcpd": "ACCEPTED",
+            "code": null
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    },
+    {
+      "grant": "9e94ca45d26d154e206830a8dc4abeef157ee469fee6a1fe17864cc7c2199a36",
+      "trial": "272f400fec1953ec044792163832bd7f04f60906da3e6cb114b02c2a8a72b789",
+      "started": 1798431609332,
+      "finished": 1798431773367,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "asm,ltm",
+        "wave": "negative",
+        "platform": "win32",
+        "validationOnly": true,
+        "unchanged": true,
+        "negative": [
+          {
+            "id": "missing-pool",
+            "digest": "06006624dd9e77c14e992a0ca72982ea43e89274783e0dd75ee89f2bed7b6bbb",
+            "rust": "FAIL",
+            "wasm": "FAIL",
+            "findings": [
+              "UNRESOLVED",
+              "ROLLBACK_REQUIRED"
+            ],
+            "constraint": null,
+            "guard": "RUST_UNRESOLVED",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01020036:3"
+          },
+          {
+            "id": "missing-pool-corrected",
+            "digest": "a1718ab2d66d546115bf099d7d7aad227ab2287518d3aff1a81b7fe2d82ee0cd",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "missing-client-profile",
+            "digest": "94e92bbd4c330dc4f4d7c59828c074d330bb8a85ab1de8ea9917a574b9a22002",
+            "rust": "REVIEW",
+            "wasm": "REVIEW",
+            "findings": [
+              "UNRESOLVED",
+              "ROLLBACK_REQUIRED"
+            ],
+            "constraint": null,
+            "guard": "RUST_UNRESOLVED",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01020036:3"
+          },
+          {
+            "id": "missing-client-profile-corrected",
+            "digest": "bffb52184ca42665cdf7a6e0d0717a5641c698262f6a5be5d44ec498a0af2840",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "missing-vlan",
+            "digest": "34446c062be12dc26c74238f4a8ba41be77ec3e2ed70b1f756d378e3991c35af",
+            "rust": "REVIEW",
+            "wasm": "REVIEW",
+            "findings": [
+              "UNRESOLVED",
+              "ROLLBACK_REQUIRED"
+            ],
+            "constraint": null,
+            "guard": "RUST_UNRESOLVED",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01070277:3"
+          },
+          {
+            "id": "missing-vlan-corrected",
+            "digest": "12d99e93a876e7e19d568510102856f21caefd53bd84d12542ee471b4aee49f2",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "fixed-tag",
+            "digest": "e62f730652581ef37d13c1e19961958610e98292e1cda88a563bbecb2e7126c9",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": "VLAN_BATCH_RECOVERY",
+            "guard": "ROLLBACK_BLOCK",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "fixed-tag-combined",
+            "digest": "012faa015e4432c59fc822d634d7c7198feb85d9c966835a2b33db65c48d2446",
+            "rust": "REVIEW",
+            "wasm": "REVIEW",
+            "findings": [
+              "VLAN_BATCH_RECOVERY"
+            ],
+            "constraint": null,
+            "guard": "PAIR",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01070061:3"
+          },
+          {
+            "id": "automatic-tag",
+            "digest": "774bc86f48ce554a3835ba14179f240fa5df654029f7625c3ba01c3acfcd3e1d",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "automatic-tag-combined",
+            "digest": "8d94d91be86db441b552eb61620e4f08dc23a3b900436ab750f200ddf9368737",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "PAIR",
+            "mcpd": "ACCEPTED",
+            "code": null
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    },
+    {
+      "grant": "67e7eb070454bac4dd494109256eba2649e9e4ac5b481fe38ff871e6b6f1f6c4",
+      "trial": "272f400fec1953ec044792163832bd7f04f60906da3e6cb114b02c2a8a72b789",
+      "started": 1798431809438,
+      "finished": 1798431973215,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,ltm",
+        "wave": "negative",
+        "platform": "win32",
+        "validationOnly": true,
+        "unchanged": true,
+        "negative": [
+          {
+            "id": "missing-pool",
+            "digest": "06006624dd9e77c14e992a0ca72982ea43e89274783e0dd75ee89f2bed7b6bbb",
+            "rust": "FAIL",
+            "wasm": "FAIL",
+            "findings": [
+              "UNRESOLVED",
+              "ROLLBACK_REQUIRED"
+            ],
+            "constraint": null,
+            "guard": "RUST_UNRESOLVED",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01020036:3"
+          },
+          {
+            "id": "missing-pool-corrected",
+            "digest": "a1718ab2d66d546115bf099d7d7aad227ab2287518d3aff1a81b7fe2d82ee0cd",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "missing-client-profile",
+            "digest": "94e92bbd4c330dc4f4d7c59828c074d330bb8a85ab1de8ea9917a574b9a22002",
+            "rust": "REVIEW",
+            "wasm": "REVIEW",
+            "findings": [
+              "UNRESOLVED",
+              "ROLLBACK_REQUIRED"
+            ],
+            "constraint": null,
+            "guard": "RUST_UNRESOLVED",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01020036:3"
+          },
+          {
+            "id": "missing-client-profile-corrected",
+            "digest": "bffb52184ca42665cdf7a6e0d0717a5641c698262f6a5be5d44ec498a0af2840",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "missing-vlan",
+            "digest": "34446c062be12dc26c74238f4a8ba41be77ec3e2ed70b1f756d378e3991c35af",
+            "rust": "REVIEW",
+            "wasm": "REVIEW",
+            "findings": [
+              "UNRESOLVED",
+              "ROLLBACK_REQUIRED"
+            ],
+            "constraint": null,
+            "guard": "RUST_UNRESOLVED",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01070277:3"
+          },
+          {
+            "id": "missing-vlan-corrected",
+            "digest": "12d99e93a876e7e19d568510102856f21caefd53bd84d12542ee471b4aee49f2",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "fixed-tag",
+            "digest": "e62f730652581ef37d13c1e19961958610e98292e1cda88a563bbecb2e7126c9",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": "VLAN_BATCH_RECOVERY",
+            "guard": "ROLLBACK_BLOCK",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "fixed-tag-combined",
+            "digest": "012faa015e4432c59fc822d634d7c7198feb85d9c966835a2b33db65c48d2446",
+            "rust": "REVIEW",
+            "wasm": "REVIEW",
+            "findings": [
+              "VLAN_BATCH_RECOVERY"
+            ],
+            "constraint": null,
+            "guard": "PAIR",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01070061:3"
+          },
+          {
+            "id": "automatic-tag",
+            "digest": "774bc86f48ce554a3835ba14179f240fa5df654029f7625c3ba01c3acfcd3e1d",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "automatic-tag-combined",
+            "digest": "8d94d91be86db441b552eb61620e4f08dc23a3b900436ab750f200ddf9368737",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "PAIR",
+            "mcpd": "ACCEPTED",
+            "code": null
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    },
+    {
+      "grant": "47a40042a9331600758890c63b3b87ab97e5cd1a16880d8a00d86a5d79c61d61",
+      "trial": "272f400fec1953ec044792163832bd7f04f60906da3e6cb114b02c2a8a72b789",
+      "started": 1798432011980,
+      "finished": 1798432182905,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "asm,ltm",
+        "wave": "negative",
+        "platform": "docker",
+        "validationOnly": true,
+        "unchanged": true,
+        "negative": [
+          {
+            "id": "missing-pool",
+            "digest": "06006624dd9e77c14e992a0ca72982ea43e89274783e0dd75ee89f2bed7b6bbb",
+            "rust": "FAIL",
+            "wasm": "FAIL",
+            "findings": [
+              "UNRESOLVED",
+              "ROLLBACK_REQUIRED"
+            ],
+            "constraint": null,
+            "guard": "RUST_UNRESOLVED",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01020036:3"
+          },
+          {
+            "id": "missing-pool-corrected",
+            "digest": "a1718ab2d66d546115bf099d7d7aad227ab2287518d3aff1a81b7fe2d82ee0cd",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "missing-client-profile",
+            "digest": "94e92bbd4c330dc4f4d7c59828c074d330bb8a85ab1de8ea9917a574b9a22002",
+            "rust": "REVIEW",
+            "wasm": "REVIEW",
+            "findings": [
+              "UNRESOLVED",
+              "ROLLBACK_REQUIRED"
+            ],
+            "constraint": null,
+            "guard": "RUST_UNRESOLVED",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01020036:3"
+          },
+          {
+            "id": "missing-client-profile-corrected",
+            "digest": "bffb52184ca42665cdf7a6e0d0717a5641c698262f6a5be5d44ec498a0af2840",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "missing-vlan",
+            "digest": "34446c062be12dc26c74238f4a8ba41be77ec3e2ed70b1f756d378e3991c35af",
+            "rust": "REVIEW",
+            "wasm": "REVIEW",
+            "findings": [
+              "UNRESOLVED",
+              "ROLLBACK_REQUIRED"
+            ],
+            "constraint": null,
+            "guard": "RUST_UNRESOLVED",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01070277:3"
+          },
+          {
+            "id": "missing-vlan-corrected",
+            "digest": "12d99e93a876e7e19d568510102856f21caefd53bd84d12542ee471b4aee49f2",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "fixed-tag",
+            "digest": "e62f730652581ef37d13c1e19961958610e98292e1cda88a563bbecb2e7126c9",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": "VLAN_BATCH_RECOVERY",
+            "guard": "ROLLBACK_BLOCK",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "fixed-tag-combined",
+            "digest": "012faa015e4432c59fc822d634d7c7198feb85d9c966835a2b33db65c48d2446",
+            "rust": "REVIEW",
+            "wasm": "REVIEW",
+            "findings": [
+              "VLAN_BATCH_RECOVERY"
+            ],
+            "constraint": null,
+            "guard": "PAIR",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01070061:3"
+          },
+          {
+            "id": "automatic-tag",
+            "digest": "774bc86f48ce554a3835ba14179f240fa5df654029f7625c3ba01c3acfcd3e1d",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "automatic-tag-combined",
+            "digest": "8d94d91be86db441b552eb61620e4f08dc23a3b900436ab750f200ddf9368737",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "PAIR",
+            "mcpd": "ACCEPTED",
+            "code": null
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    },
+    {
+      "grant": "71908feba4e62a805818fb470c4d270fb8930b676177c476d38dab241cf52bb2",
+      "trial": "272f400fec1953ec044792163832bd7f04f60906da3e6cb114b02c2a8a72b789",
+      "started": 1798432223699,
+      "finished": 1798432385659,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,ltm",
+        "wave": "negative",
+        "platform": "docker",
+        "validationOnly": true,
+        "unchanged": true,
+        "negative": [
+          {
+            "id": "missing-pool",
+            "digest": "06006624dd9e77c14e992a0ca72982ea43e89274783e0dd75ee89f2bed7b6bbb",
+            "rust": "FAIL",
+            "wasm": "FAIL",
+            "findings": [
+              "UNRESOLVED",
+              "ROLLBACK_REQUIRED"
+            ],
+            "constraint": null,
+            "guard": "RUST_UNRESOLVED",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01020036:3"
+          },
+          {
+            "id": "missing-pool-corrected",
+            "digest": "a1718ab2d66d546115bf099d7d7aad227ab2287518d3aff1a81b7fe2d82ee0cd",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "missing-client-profile",
+            "digest": "94e92bbd4c330dc4f4d7c59828c074d330bb8a85ab1de8ea9917a574b9a22002",
+            "rust": "REVIEW",
+            "wasm": "REVIEW",
+            "findings": [
+              "UNRESOLVED",
+              "ROLLBACK_REQUIRED"
+            ],
+            "constraint": null,
+            "guard": "RUST_UNRESOLVED",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01020036:3"
+          },
+          {
+            "id": "missing-client-profile-corrected",
+            "digest": "bffb52184ca42665cdf7a6e0d0717a5641c698262f6a5be5d44ec498a0af2840",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "missing-vlan",
+            "digest": "34446c062be12dc26c74238f4a8ba41be77ec3e2ed70b1f756d378e3991c35af",
+            "rust": "REVIEW",
+            "wasm": "REVIEW",
+            "findings": [
+              "UNRESOLVED",
+              "ROLLBACK_REQUIRED"
+            ],
+            "constraint": null,
+            "guard": "RUST_UNRESOLVED",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01070277:3"
+          },
+          {
+            "id": "missing-vlan-corrected",
+            "digest": "12d99e93a876e7e19d568510102856f21caefd53bd84d12542ee471b4aee49f2",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "fixed-tag",
+            "digest": "e62f730652581ef37d13c1e19961958610e98292e1cda88a563bbecb2e7126c9",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": "VLAN_BATCH_RECOVERY",
+            "guard": "ROLLBACK_BLOCK",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "fixed-tag-combined",
+            "digest": "012faa015e4432c59fc822d634d7c7198feb85d9c966835a2b33db65c48d2446",
+            "rust": "REVIEW",
+            "wasm": "REVIEW",
+            "findings": [
+              "VLAN_BATCH_RECOVERY"
+            ],
+            "constraint": null,
+            "guard": "PAIR",
+            "mcpd": "MCPD_REJECTED",
+            "code": "01070061:3"
+          },
+          {
+            "id": "automatic-tag",
+            "digest": "774bc86f48ce554a3835ba14179f240fa5df654029f7625c3ba01c3acfcd3e1d",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "READY",
+            "mcpd": "ACCEPTED",
+            "code": null
+          },
+          {
+            "id": "automatic-tag-combined",
+            "digest": "8d94d91be86db441b552eb61620e4f08dc23a3b900436ab750f200ddf9368737",
+            "rust": "PASS",
+            "wasm": "PASS",
+            "findings": [],
+            "constraint": null,
+            "guard": "PAIR",
+            "mcpd": "ACCEPTED",
+            "code": null
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED"
+      }
+    }
+  ]
+}

@@ -10,7 +10,7 @@ import record from '../evidence/live-plans.json' with {type:'json'};
 
 test('an altered controller launcher or receipt handler invalidates the packaged build',()=>{
  assert.ok(controllerMatches());
- for(const file of ['studio.mjs','studio-mcp.mjs','scripts/studio-plans.mjs','scripts/studio-live.mjs',
+ for(const file of ['package.json','package-lock.json','studio.mjs','studio-mcp.mjs','scripts/studio-plans.mjs','scripts/studio-live.mjs',
   'lib/controller-store.mjs','lib/action-tools.mjs','delivery/controller.mjs','delivery/service.mjs',
   'delivery/ledger.mjs','delivery/sidecar.mjs','delivery/workflows.cjs','delivery/binary.mjs',
   'delivery/package.json','delivery/package-lock.json','delivery/temporal.mjs','delivery/postgres.mjs']){
