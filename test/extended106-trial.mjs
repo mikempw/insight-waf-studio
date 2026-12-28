@@ -78,15 +78,31 @@ export function recoveryProgram(ref){
  check(arguments.length===1&&['asm,ltm','apm,ltm'].includes(ref?.modules)&&!ref.disposableCopy);
  return program(ref,spellings);
 }
+import {stageVectors,stageDiagnostics,stageScope} from './stage106-cases.mjs';
+const stages=stageVectors();
+const detail='STAGE_(ECHO|READ|PROMPT|SYNTAX|SYNTAX_UNEXPECTED|SYNTAX_INVALID|AMBIGUOUS|ERROR|OTHER)';
+export function stageProgram(ref){
+ check(arguments.length===1&&['asm,ltm','apm,ltm'].includes(ref?.modules)&&!ref.disposableCopy);
+ check(stageScope()==='7d5ed4f5ae4c54cc4485675dd59547197af25f7b60991e97d99e60b022be037e');
+ return program(ref,stages);
+}
+export function stageSurvey(guest,confirm,ref){
+ check(arguments.length===3);
+ return run(guest,confirm,ref,stages,stageProgram(ref));
+}
+export {stageScope};
 function program(ref,fixtures){
+ const diagnostic=fixtures===stages;
  check([ref.boot,ref.saved,ref.running].every(s=>/^[a-f0-9]{64}$/.test(s)));
  const lock=readFileSync(new URL('../lib/live-guard.sh',import.meta.url),'utf8')
   .replaceAll('\r\n','\n').replace(/commit_current\(\)\{[\s\S]*?\n\}\n/,'');
  const commands=fixtures.map(([id,forward,inverse])=>{
-  check([forward,inverse].every(c=>/^(?:modify|create|delete) [a-zA-Z0-9_./:{} -]{1,500}$/.test(c)&&!c.includes(' ilx ')));
+  check(/^[a-z-]+$/.test(id));
+  check([forward,inverse].every(c=>(/^(?:modify|create|delete) [a-zA-Z0-9_./:{} -]{1,500}$/.test(c)&&!c.includes(' ilx '))||
+   (diagnostic&&id==='irule-quoted'&&c==='create ltm rule /Common/qa_rule "when HTTP_REQUEST { return }"')));
   return "probe_pair "+id+" '"+forward+"' '"+inverse+"'";
  });
- const body=['set -o pipefail','boot='+ref.boot,lock,validatedProbe(),`
+ const body=['set -o pipefail','boot='+ref.boot,lock,diagnostic?stageDiagnostics(validatedProbe()):validatedProbe(),`
 exec 3<&0 </dev/null
 unset LC_ALL
 expected=$first
@@ -97,8 +113,8 @@ unchanged(){
 [[ $mode = PTY && $first = '17.5.1.6 0.0.25 nominal Standalone ${ref.running} '* ]] && unchanged || exit 80
 discard(){
  local result
- result=$(interactive_check "$@") || [[ $result = STAGE ]] || exit 81
- [[ $result = CLEAN || $result = STAGE || $result = INCONCLUSIVE || $result =~ ^REJECTED[[:space:]]01[[:xdigit:]]{6}:3$ ]] || exit 82
+ result=$(interactive_check "$@") || [[ ${diagnostic?'$result =~ ^'+detail+'$':'$result = STAGE'} ]] || exit 81
+ [[ $result = CLEAN || ${diagnostic?'$result =~ ^'+detail+'$':'$result = STAGE'} || $result = INCONCLUSIVE || $result =~ ^REJECTED[[:space:]]01[[:xdigit:]]{6}:3$ ]] || exit 82
  echo "$result"
 }
 probe_pair(){
@@ -131,7 +147,8 @@ async function run(guest,confirm,ref,fixtures,script){
    await confirm();
    child.stdin.write('CHECK '+id+'\n');
    const [name,forward,combined,...extras]=(await next()||'').split('|');
-   check(name===id&&!extras.length&&[forward,combined].every(x=>/^(CLEAN|STAGE|INCONCLUSIVE|SKIPPED|REJECTED 01[\da-f]{6}:3)$/i.test(x)));
+   check(name===id&&!extras.length&&[forward,combined].every(x=>/^(CLEAN|STAGE|INCONCLUSIVE|SKIPPED|REJECTED 01[\da-f]{6}:3)$/i.test(x)||
+    (fixtures===stages&&new RegExp('^'+detail+'$').test(x))));
    check(forward!=='SKIPPED'&&((forward==='CLEAN')===(combined!=='SKIPPED')));
    checks.push({id,forward,combined});
   }
