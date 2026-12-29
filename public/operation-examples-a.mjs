@@ -21,7 +21,7 @@ export const examples=Object.freeze([
  create('ltm-dns','Cache',ltm,
   'ltm dns cache transparent /Common/studio_cache { description Regional }'),
  create('ltm-dns','Resolver',ltm,
-  'ltm dns cache resolver /Common/studio_resolver { description Regional }'),
+  'ltm dns cache resolver /Common/studio_resolver { description Regional route-domain /Common/0 }'),
  create('gtm','DNS pool',gtm,pool.trimEnd()),
  create('gtm','Wide IP',gtm+pool,
   'gtm wideip a /Common/shop.example.invalid { pools { /Common/studio_dns_pool { order 0 } } }'),

@@ -58,6 +58,11 @@ function inventory(state){
  const retained=state!=='empty';
  const common=retained?key(id).replace('/Common/',''):'';
  const global=retained?key(id).replace('/Common/','Common/'):'';
+ // The resolver renders its default route domain relative to the
+ // current folder. Neither default is valid for a transparent cache.
+ const resolver=state==='retained-resolver';
+ const localRoute=resolver?'   NR==3 && $0=="    route-domain 0" {next}\n':'';
+ const globalRoute=resolver?'  phase==2 {if($0!="    route-domain Common/0")bad=1;phase=3;next}\n':'';
  return String.raw`cache_inventory(){
  local kind expected
  for kind in transparent resolver validating-resolver; do
@@ -68,13 +73,13 @@ function inventory(state){
   tmsh -q -c "cd /Common; list ltm dns cache $kind" </dev/null 2>&1 | LC_ALL=C awk -v want="$expected" '
    NR==1 && want!="" && $0==want " {" {next}
    NR==2 && $0=="    description Regional" {next}
-   NR==3 && $0=="}" {next}
+${localRoute}   NR==${resolver?4:3} && $0=="}" {next}
    {bad=1}
-   END{exit bad || NR!=(want==""?0:3)}' || return 1
+   END{exit bad || NR!=(want==""?0:${resolver?4:3})}' || return 1
  done
  tmsh -q -c 'cd /; list recursive' </dev/null 2>&1 | LC_ALL=C awk -v want='${global}' '
   phase==1 {if($0!="    description Regional")bad=1;phase=2;next}
-  phase==2 {if($0!="}")bad=1;phase=0;next}
+${globalRoute}  phase==${resolver?3:2} {if($0!="}")bad=1;phase=0;next}
   # This singleton is not a cache. Its complete bytes remain part
   # of both the baseline and the post-create remainder.
   $0=="ltm dns cache global-settings { }" {if(settings++)bad=1;next}

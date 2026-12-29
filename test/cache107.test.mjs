@@ -16,7 +16,7 @@ import survey from '../evidence/module-106-survey.json' with {type:'json'};
 const hashes={
  empty:'2509c8f88dc9ca75ddcd91b2627c8cd13848df7c83264e4ba1e4931603b26ee5',
  'retained-cache':'8edd297728bfa5faec21bf4ab2b29a02ac4683ae2db97c72b0e3665f3c530aa8',
- 'retained-resolver':'bdad208329ce006b24d05ceef9683489512448a6716eecb8019188001dd551d3'
+ 'retained-resolver':'bd76bb02dd13bb9628ec198a20551a9dc34ed21a58356a10d9ae36e415299075'
 };
 const ref={name:'F5BIGIP1',modules:trialProfile,disposableCopy:true,
  ...Object.fromEntries(['target','config','point','boot','running','saved'].map((k,i)=>[k,String(i).repeat(64)]))};
@@ -155,8 +155,10 @@ for(const state of Object.keys(hashes)){
    '  "cd /; list recursive ltm dns cache "*) return 0 ;;',
    '  *) return 1 ;;',' esac','}'];
   const type=state==='retained-resolver'?'resolver':'transparent';
-  const bare='ltm dns cache '+type+' studio_'+(type==='resolver'?'resolver':'cache')+' {\n    description Regional\n}\n';
-  const full=bare.replace(' studio_',' Common/studio_');
+  const route='    route-domain 0\n',qualified='    route-domain Common/0\n';
+  const bare='ltm dns cache '+type+' studio_'+(type==='resolver'?'resolver':'cache')+' {\n    description Regional\n'+
+   (type==='resolver'?route:'')+'}\n';
+  const full=bare.replace(' studio_',' Common/studio_').replace(route,qualified);
   const singleton='ltm dns cache global-settings { }\n';
   const base='sys provision ltm {\n    level nominal\n}\n'+singleton;
   const held=state!=='empty';
@@ -173,6 +175,15 @@ for(const state of Object.keys(hashes)){
    {global:base+full.replace('Regional','Regional\n    extra field')},{global:base+full.slice(0,-2)},
    ...['transparent','resolver','validating','global'].map(deny=>({deny}))
   ];
+  if(type==='resolver'){
+   for(const wrong of ['',qualified,route.repeat(2),'    route-domain 1\n','  route-domain 0\n'])
+    unexpected.push({resolver:bare.replace(route,wrong)});
+   for(const wrong of ['',route,qualified.repeat(2),'    route-domain Other/0\n','    route-domain Common/1\n','    route-domain /Common/0\n'])
+    unexpected.push({global:base+full.replace(qualified,wrong)});
+   unexpected.push({resolver:bare.replace('    description Regional\n'+route,route+'    description Regional\n')});
+  }else if(held){
+   unexpected.push({transparent:bare.replace('}\n',route+'}\n')},{global:base+full.replace('}\n',qualified+'}\n')});
+  }
   for(const [i,patch] of [{},...unexpected].entries()){
    for(const [name,value] of Object.entries({...clean,...patch}))script.push(name+"='"+value+"'");
    script.push(i===0?'cache_inventory || exit 1':'if cache_inventory; then exit '+(i+1)+'; fi');

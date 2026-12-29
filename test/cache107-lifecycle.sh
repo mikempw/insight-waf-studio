@@ -12,8 +12,8 @@ environment(){
 baseline(){
  [[ "$expected" = "$first" ]] && environment && empty_caches && guard_snapshot
 }
-# Hash the entire running configuration except exactly one three-line
-# stanza. No generated siblings, references or additional fields qualify.
+# Hash everything except the exact measured object. Only the resolver
+# includes the default route domain in a root-level recursive listing.
 owned(){
  local rest
  rest=$(tmsh -q -c 'cd /; list recursive' | LC_ALL=C awk -v target="$object" '
@@ -21,7 +21,10 @@ owned(){
    header=$0
    sub(/ Common\//," /Common/",header)
    if(header==target " {"){
-    if(count++ || getline<=0 || $0!="    description Regional" || getline<=0 || $0!="}")exit 1
+    if(count++ || getline<=0 || $0!="    description Regional")exit 1
+    if(target=="ltm dns cache resolver /Common/studio_resolver" &&
+       (getline<=0 || $0!="    route-domain Common/0"))exit 1
+    if(getline<=0 || $0!="}")exit 1
     next
    }
    print

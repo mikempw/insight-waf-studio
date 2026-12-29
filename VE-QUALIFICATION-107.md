@@ -18,6 +18,10 @@ The [first populated cache trial](evidence/cache-107-interrupted.json) used a di
 
 The revised check requires the exact bare-name object in `/Common` and the partition-qualified object in the full recursive root view. It rejects an unexpected cache in any partition, a partial view, additional properties and unreadable inventory. Deletion still requires a fresh validated inverse, a matching complete post-image and the reserved management channel.
 
+The [first complete transparent cache receipt](evidence/transparent-107-first.json) on the second copy records separate create, post-state inverse validation and deletion. MCPD still rejected the combined proposal. This trial identified an empty `ltm dns cache global-settings { }` singleton in the global view. Its complete bytes remain in the rollback digest.
+
+The resolver trial stopped after creation at exit 87. Local inventory contained `route-domain 0` and the full listing contained `route-domain Common/0`. Excluding the observed resolver alone reproduced the pre-create digest. A fresh trial must require both forms of that specific default. Missing, additional, incorrectly scoped or nonzero domains cannot confirm restoration. The first resolver copy was retired without issuing a blind delete.
+
 The [boot comparison](test/original107-comparison.mjs) checks two stable readings on each side of a reboot. An early sample on the copy differed outside the SSL keys as services started. Once active, both the copy before provisioning and the restored original differed from the pre-test original only in protected passphrase representations on SSL key records. The saved files and SSL metadata matched. This locates the byte difference observed in these boots. It cannot establish equality of the protected values, reconstruct a historical digest, or exempt these fields from the transaction checks.
 
 ## Recheck locally

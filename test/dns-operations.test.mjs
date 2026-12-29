@@ -19,7 +19,7 @@ net vlan Common/studio_client { tag 71 }
 const examples=[
  'ltm profile dns Common/studio_dns { defaults-from Common/dns }',
  'ltm dns cache transparent Common/studio_cache { description Regional }',
- 'ltm dns cache resolver Common/studio_resolver { description Regional }',
+ 'ltm dns cache resolver Common/studio_resolver { description Regional route-domain Common/0 }',
  'gtm pool a Common/studio_dns_pool { fallback-ip 192.0.2.81 load-balancing-mode fallback-ip }',
  'gtm wideip a Common/shop.example.invalid { pools { Common/studio_dns_pool { order 0 } } }',
  'gtm datacenter Common/studio_east { description East }',
@@ -88,6 +88,31 @@ for(const [i,op] of operations.entries())test(op.task+' canonical create, exact 
  for(const key of Object.keys(values))for(const value of ['',';','*','all','/Common/all','"x"',123,values[key]+'\n',values[key]+' { }']){
   assert.throws(()=>op.compile({...input,[key]:value}));
  }
+});
+
+test('resolver requires a single default route domain in the matching listing scope',()=>{
+ const input=row(resolver);
+ const global='ltm dns cache resolver Common/studio_resolver {\n    description Regional\n    route-domain Common/0\n}\n';
+ const scoped='ltm dns cache resolver studio_resolver {\n    description Regional\n    route-domain 0\n}\n';
+ for(const [listing,route] of [[global,'Common/0'],[scoped,'0']]){
+  const field='route-domain '+route;
+  assert.equal(resolver.readback(input,base+listing),true);
+  assert.equal(resolver.readback(input,base+listing.replaceAll('\n','\r\n')),true);
+  assert.throws(()=>resolver.inverse(input,base+listing));
+  for(const bad of ['',field+' '+field,'route-domain 1','route-domain Common/1',
+   'route-domain /Other/0','route-domain 00','route-domain none',
+   'route-domain '+(listing===global?'0':'Common/0')]){
+   assert.equal(resolver.readback(input,base+listing.replace(field,bad)),false);
+  }
+  assert.equal(resolver.readback(input,listing),false);
+  assert.equal(resolver.readback(input,base+listing.replace('Regional','Other')),false);
+  assert.equal(resolver.readback(input,base+listing.replace('studio_resolver','other')),false);
+ }
+ assert.equal(resolver.readback(input,base+global+scoped),false);
+ assert.equal(resolver.readback(input,base+scoped+global),false);
+ assert.equal(resolver.readback(input,base+global.replaceAll('Common/','/Common/').replace('route-domain /Common/0','')),false);
+ assert.equal(cache.readback(cache,base+examples[1].replace('Regional','Regional route-domain Common/0')),false);
+ assert.equal(cache.readback(cache,base+examples[1].replace('Common/','')),false);
 });
 
 test('Wide IP requires one preceding or existing pool of the same type',()=>{

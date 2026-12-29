@@ -28,7 +28,7 @@ function fixture(family){
  const [,deletion]=cacheVectors(retained).find(([id])=>id===family+'-retained-exact');
  const op=operations.find(o=>o.task===(family==='cache'?'Cache':'Resolver'));
  const base=trialProfile.split(',').map(m=>'sys provision '+m+' { level nominal }\n').join('');
- const after=base+object+' { description Regional }\n';
+ const after=base+object+' { description Regional'+(family==='resolver'?' route-domain /Common/0':'')+' }\n';
  check(forward.length===1&&reverse.length===1&&same(reverse,deletion)&&
   op.compile(op)===create&&op.inverse(op,base)===remove&&op.readback(op,after)&&!op.readback(op,base));
  return {create,remove,object,retained};

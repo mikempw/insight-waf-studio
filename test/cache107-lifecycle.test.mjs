@@ -19,8 +19,8 @@ const skip=!existsSync(bash)&&'Requires Bash';
 const ref={name:'F5BIGIP1',modules:trialProfile,disposableCopy:true,target:hash('192.0.2.91'),
  config:hash('configuration'),point:hash('isolated-copy'),boot:hash('boot'),saved:hash('saved'),running:hash('running')};
 const events=['READY CREATE','READBACK','INVERSE_VALIDATED','READY DELETE','RESTORED'];
-const scopes={cache:'f73d66fd67dc9b86ec8460f24b72ac035864977c0811813a8a3920c67e5affd9',
- resolver:'f6301eef621c93e12819ffd6180bcee9dea1ebe1dad38db0601f891b2312a14a'};
+const scopes={cache:'9ac1b80ca02527d906d19c3de66a83214b9c7ee08481f6090002739c735acb4c',
+ resolver:'ec502c7e5814b79eebce0975a90f3e1c8063843f754a6403dd281d9056446b8c'};
 const pair=family=>cacheVectors('empty').find(([id])=>id===family+'-exact').slice(1).flat();
 test('a single fixed scope binds the original wizard command, its exact inverse and copy identity',()=>{
  for(const family of Object.keys(scopes)){
@@ -103,6 +103,9 @@ const stub=[
  '  "-q -c cd /; list recursive")',
  '   echo BASE; echo "$object {"',
  '   if [[ $fault == wrong-description ]];then echo "    description Changed"; else echo "    description Regional";fi',
+ '   if [[ $object == *studio_resolver && $fault != no-route ]];then',
+ '    if [[ $fault == wrong-route ]];then echo "    route-domain Common/1";else echo "    route-domain Common/0";fi',
+ '   elif [[ $fault == extra-route ]];then echo "    route-domain Common/0";fi',
  '   echo "}"',
  '   if [[ $fault == sibling ]]; then echo EXTRA; fi ;;',
  '  *) return 1 ;;',' esac','}',
@@ -142,7 +145,9 @@ test('complete environment and untouched-object projections reject saved drift, 
  const cases=[
   'environment && owned || exit 1',
   'for fault in lost levels saved; do if environment; then exit 2;fi;done',
-  'for fault in sibling wrong-description; do if owned;then exit 3;fi;done'
+  'for fault in sibling wrong-description extra-route; do if owned;then exit 3;fi;done',
+  'object="'+pair('resolver')[1].slice(7)+'"; fault=; owned || exit 4',
+  'for fault in sibling wrong-description no-route wrong-route; do if owned;then exit 5;fi;done'
  ].join('\n');
  const result=spawnSync(bash,['--noprofile','--norc','-c',[stub,definitions,cases].join('\n')],
   {encoding:'utf8',timeout:30000,env:{...process.env,object:pair('cache')[1].slice(7),fault:'',running:ref.running,saved:ref.saved}});
@@ -232,8 +237,14 @@ sha256sum(){
 }
 cache_listing(){
  [[ -e held ]] || return 0
- echo "ltm dns cache transparent $1studio_cache {"
- echo "    description Regional"
+ if [[ $object == *studio_resolver ]];then
+  echo "ltm dns cache resolver $1studio_resolver {"
+  echo "    description Regional"
+  echo "    route-domain $1""0"
+ else
+  echo "ltm dns cache transparent $1studio_cache {"
+  echo "    description Regional"
+ fi
  echo "}"
 }
 tmsh(){
@@ -249,8 +260,9 @@ tmsh(){
    local m
    for m in ltm apm asm;do printf 'sys provision %s {\n    level nominal\n}\n' "$m";done ;;
   '-q -c cd /; list recursive') echo 'sys provision ltm { }'; echo 'ltm dns cache global-settings { }'; cache_listing Common/ ;;
-  '-q -c cd /Common; list ltm dns cache transparent') cache_listing '' ;;
-  '-q -c cd /Common; list ltm dns cache resolver'|'-q -c cd /Common; list ltm dns cache validating-resolver') ;;
+  '-q -c cd /Common; list ltm dns cache transparent') if [[ $object == *studio_cache ]];then cache_listing '';fi ;;
+  '-q -c cd /Common; list ltm dns cache resolver') if [[ $object == *studio_resolver ]];then cache_listing '';fi ;;
+  '-q -c cd /Common; list ltm dns cache validating-resolver') ;;
   '-q -c cd /; list recursive ltm dns cache transparent') return 0 ;;
   '-q -c cd /; list ltm node recursive; list ltm pool recursive; list ltm virtual recursive') ;;
   '-q list sys global-settings hostname') echo 'sys global-settings { hostname test.invalid }' ;;
@@ -302,10 +314,10 @@ fake_pty(){
 }
 `;
 
-test('the controller frame and full simulated guest exchange both permission messages and confirm restoration',{skip,timeout:180000},async t=>{
+for(const family of Object.keys(scopes))test(family+' full simulated guest exchanges both permissions and confirms restoration',{skip,timeout:180000},async t=>{
  const cwd=mkdtempSync(join(tmpdir(),'studio-cache-synthetic-'));
  t.after(()=>rmSync(cwd,{recursive:true,force:true}));
- const entry=new URL('../lib/plan-runtime.mjs?simulated-cache',import.meta.url).href;
+ const entry=new URL('../lib/plan-runtime.mjs?simulated-'+family,import.meta.url).href;
  let child,stderr='';
  const spawnLocal=(_path,args)=>{
   const loader=args.at(-1);
@@ -321,17 +333,17 @@ test('the controller frame and full simulated guest exchange both permission mes
  const loaderHook=registerHooks({resolve(name,ctx,next){
   if(name==='node:child_process'&&ctx.parentURL===entry){
    intercepted=true;
-   return {shortCircuit:true,url:'data:text/javascript,export const spawn=globalThis.syntheticCacheSpawn'};
+   return {shortCircuit:true,url:'data:text/javascript,export const spawn=globalThis.syntheticCacheSpawn#'+family};
   }
   return next(name,ctx);
  }});
  const runtime=await import(entry).finally(()=>{loaderHook.deregister();delete globalThis.syntheticCacheSpawn});
  assert.ok(intercepted);
- const reference={...ref,running:hash('sys provision ltm { }\nltm dns cache global-settings { }\n'),saved:hash('SAVED\n'),point:hash('guest-simulation')};
+ const reference={...ref,running:hash('sys provision ltm { }\nltm dns cache global-settings { }\n'),saved:hash('SAVED\n'),point:hash('guest-simulation'+family)};
  const guest=['-T','-F','/dev/null','-S','/synthetic/socket','-oBatchMode=yes','-oProxyCommand=false','--','root@192.0.2.91'];
  inode=1;
  launch=(args,frame)=>{
-  const generated=cacheLifecycleProgram(reference,'cache');
+  const generated=cacheLifecycleProgram(reference,family);
   const escape=s=>s.replaceAll("'","'\\''");
   assert.ok(frame.includes(escape(generated)));
   const adapted=generated.replace(/lock=\/var\/run\/insight-studio-priority94[\s\S]*?\nguard_snapshot\(\)\{/,
@@ -344,10 +356,10 @@ test('the controller frame and full simulated guest exchange both permission mes
  };
  let callbacks=0;
  try{
-  const result=await cacheLifecycle(guest,()=>{callbacks++;return true},reference,'cache');
+  const result=await cacheLifecycle(guest,()=>{callbacks++;return true},reference,family);
   assert.deepEqual(result.events,events);
   assert.equal(callbacks,4);
-  assert.deepEqual(readFileSync(join(cwd,'submissions'),'utf8').trimEnd().split('\n'),pair('cache'));
+  assert.deepEqual(readFileSync(join(cwd,'submissions'),'utf8').trimEnd().split('\n'),pair(family));
   assert.equal(existsSync(join(cwd,'held')),false);
   assert.equal(stderr,'');
  }catch(error){
