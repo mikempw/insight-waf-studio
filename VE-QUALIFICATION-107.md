@@ -24,6 +24,19 @@ The resolver trial stopped after creation at exit 87. Local inventory contained 
 
 The [boot comparison](test/original107-comparison.mjs) checks two stable readings on each side of a reboot. An early sample on the copy differed outside the SSL keys as services started. Once active, both the copy before provisioning and the restored original differed from the pre-test original only in protected passphrase representations on SSL key records. The saved files and SSL metadata matched. This locates the byte difference observed in these boots. It cannot establish equality of the protected values, reconstruct a historical digest, or exempt these fields from the transaction checks.
 
+## Paired DNS restoration
+
+The [four live controller receipts](evidence/cache-107-live.json) bind source `9822dc0` to two standalone copies with APM, ASM and LTM nominal. Each row below represents one independent reservation. The controller confirmed the complete configuration twice after removal and confirmed it again after management isolation ended.
+
+| VE | Object | Create and delete in one discarded transaction | Delete from the observed post-create state | Committed result |
+| --- | --- | --- | --- | --- |
+| F5BIGIP1 | Transparent cache | Rejected `01020036:3` | Clean | Restored |
+| F5BIGIP1 | Resolver | Rejected `01020036:3` | Clean | Restored |
+| F5BIGIP2 | Transparent cache | Rejected `01020036:3` | Clean | Restored |
+| F5BIGIP2 | Resolver | Rejected `01020036:3` | Clean | Restored |
+
+A combined rejection does not establish that the inverse will fail against an existing object. These tests deliberately use disposable disks because no separate delete can be validated on the empty preimage. No production fallback retries a rejected combined transaction. The result applies only to the two named detached caches, including the measured default route domain. Packaged DNS workflows, profile references and answers to DNS queries remain unverified.
+
 ## Recheck locally
 
 Use Node 24.18.0 from the repository root. These tests replay the committed evidence and use synthetic inventories and transports. They do not contact a BIG-IP.
@@ -49,6 +62,6 @@ The Rust regression checks that the pinned offline engine fails the direct LDAP 
 Recheck the remaining focused cases with Node and Rust from the repository root.
 
 ```sh
-node --test test/access-task-review.test.mjs test/cache107-lifecycle.test.mjs test/protection-qualification107.test.mjs test/module106-survey.test.mjs
+node --test test/access-task-review.test.mjs test/cache107-lifecycle.test.mjs test/cache107-live.test.mjs test/original107-comparison.test.mjs test/protection-qualification107.test.mjs test/module106-survey.test.mjs
 cargo test --manifest-path offline/Cargo.toml --locked --offline --test ldap107
 ```
