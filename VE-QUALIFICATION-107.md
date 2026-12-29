@@ -2,6 +2,19 @@
 
 This is a development record for the [41 remaining VE forms](VE-BACKLOG-106.md). The installed release and its published scope remain 1.06. Results here apply to the exact fixtures on standalone TMOS 17.5.1.6 build 0.0.25. A discarded validation covers the submitted commands only. No record on this page authorizes a production change.
 
+## What passed
+
+The same worker build (`9822dc0`) produced [six paired protection receipts](evidence/protection-107-live.json) and the controller produced [four DNS receipts](evidence/cache-107-live.json). That is **16 committed changes with verified rollback across four specific examples**. The four examples come from a backlog of 41 forms. No larger configuration, combined change or production adapter inherits their results.
+
+| Row | Tested scope | F5BIGIP1 | F5BIGIP2 | Outside the evidence |
+| --- | --- | --- | --- | --- |
+| 3 | Transparent DNS cache | Controller restored | Controller restored | Packaged delivery, profile links and DNS answers |
+| 4 | Resolver with default route domain | Controller restored | Controller restored | Packaged delivery, forwarding and DNS answers |
+| 14 | Detached bot-defense profile, strict API mitigation disabled | Linux, Windows, Docker restored | Linux, Windows, Docker restored | Application attachment, traffic mitigation and other profile settings |
+| 21 | Detached APM URL filter with the measured description | Linux, Windows, Docker restored | Linux, Windows, Docker restored | SWG provisioning, assignment and filtering |
+
+The [41-row regression](test/ve107-matrix.test.mjs) runs each of the 18 command previews and 23 local comparisons. It checks the generator or comparison and refusal behavior. The other 37 rows have no completed paired committed lifecycle in this run. Keep all 41 general forms outside production deployment. The specific SWG capacity failures, PEM license error, missing APM inverse and other per-task dependencies are recorded below and in the [original matrix](VE-BACKLOG-106.md).
+
 ## Read the evidence
 
 | Run | What MCPD or the appliance reported | Consequence for Studio |
@@ -53,15 +66,25 @@ The [Linux lab record](evidence/protection-107-interrupted.json) captures a disp
 
 - The URL filter history reached `RESTORED`.
 - The bot-defense profile reached `DISPATCHING`. The appliance showed the new object, but the guest stopped at exit 89 before confirming the rest of the configuration. The generated 83-line stanza contained 24 unindented lines. The original parser treated these as separate objects. Excluding that exact stanza in a read-only comparison still left a difference. Do not attribute the entire failure to formatting.
-- The updated parser requires the exact measured profile digest before excluding the stanza. The separate sibling check remains mandatory. The lab dispatcher blocks further bot writes. Neither the incomplete Linux run nor either synthetic sample qualifies a change.
+- The updated parser requires the exact measured profile digest before excluding the stanza. The separate sibling check remains mandatory. Only the paired lab exercise may submit this bot command with its active observer. Standalone retries remain blocked. The earlier failure and the synthetic tests contribute no passing receipts.
 - The supervisor restored the original 114 GiB disk, checked its identity and saved configuration, and removed the temporary disk and snapshot. Both VEs were active with their original module allocations. No QA objects or data-plane fixtures were found on the second original. Its running digest changed across the reboot. The pre-test digest alone cannot identify the changed fields. Keep this separate from the failed check on the disposable copy.
-- Windows and Docker completed local controller lease tests. Neither ran these live changes. The isolated DNS lifecycle fixtures have synthetic tests only. They require a disposable copy, the original inventory, a reserved management path and a fresh scoped grant. The device must accept deletion from the exact post-create state before the runner can dispatch the inverse.
+## Recovery and repeat measurements
+
+F5BIGIP2 also stopped once at the URL-filter review guard, once during HTTP fixture cleanup after Windows rollback, and once on a repeated inspection. No interrupted run earned a receipt. For copies with residual HTTP objects, the controller returned to the unchanged original disk. It did not replay a write against uncertain state.
+
+Two [idle observations](evidence/idle-107.json) on the second copy, about 496 seconds apart, show a protected SSL field difference **within one boot**. The same saved files, boot and peer were still present. A third reading 103 seconds later matched the second. A later comparison around Windows cleanup again isolated the difference to protected SSL fields. The observations establish neither a fixed interval nor why the appliance refreshed those fields. Wait for stable readings and obtain a fresh baseline and reservation after drift. Never normalize away protected values for an active transaction.
+
+The passing workers used isolated standalone APM + ASM + LTM copies. Each trial measured two 16-request controls before changing anything. Each command then had four 16-request HTTP samples and a replay refusal. The observer checked the complete generated bot stanza against its measured fingerprint and compared the rest of the configuration while the HTTP fixture was still present. In all six successful trials, the peer bytes matched even before timestamp normalization. The controller confirmed cleanup before and after releasing management isolation. Service continuity applies to the independent test service.
+
+The [receipt matcher](lib/protection-qualification107.mjs) verifies only these exact detached commands. The attended supervisor uses a reserved copy and a test transport. The production authorization path remains closed. The real program still needs to enforce the exact profile scope and verify the full URL filter, then pass its own delivery tests before customer use.
+
+## Rechecking the offline model
 
 The Rust regression checks that the pinned offline engine fails the direct LDAP transaction before staging. It reports a generic transaction failure. The wizard supplies the recorded missing-DN explanation using the real TMSH evidence. The corresponding two-field declaration remains under review.
 
 Recheck the remaining focused cases with Node and Rust from the repository root.
 
 ```sh
-node --test test/access-task-review.test.mjs test/cache107-lifecycle.test.mjs test/cache107-live.test.mjs test/original107-comparison.test.mjs test/protection-qualification107.test.mjs test/module106-survey.test.mjs
+node --test test/ve107-matrix.test.mjs test/access-task-review.test.mjs test/cache107-lifecycle.test.mjs test/cache107-live.test.mjs test/original107-comparison.test.mjs test/protection-qualification107.test.mjs test/module106-survey.test.mjs
 cargo test --manifest-path offline/Cargo.toml --locked --offline --test ldap107
 ```

@@ -1,0 +1,31 @@
+{
+  "version": "1.07",
+  "source": "9822dc0f28212228a311a49ba09a3f90fd2a4e5c",
+  "slot": 2,
+  "disposableCopy": true,
+  "modules": "apm,asm,ltm",
+  "fullReadIntervalMs": 495828,
+  "repeatAfterMs": 102897,
+  "sameBoot": true,
+  "sameSavedFiles": true,
+  "samePeer": true,
+  "repeatMatched": true,
+  "comparison": {
+    "classification": "PROTECTED_FIELDS_ONLY",
+    "changedRows": [
+      "raw",
+      "sslKeys"
+    ],
+    "before": {
+      "stability": "STABLE",
+      "startup": "STABLE",
+      "startupRows": []
+    },
+    "after": {
+      "stability": "STABLE",
+      "startup": "STABLE",
+      "startupRows": []
+    }
+  },
+  "productionApproved": false
+}

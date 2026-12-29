@@ -1,5 +1,7 @@
 # Insight BIG-IP Studio 1.06
 
+**1.07 development** · [Read the paired rollback results and remaining limits](VE-QUALIFICATION-107.md). The installation steps below describe the published 1.06 release.
+
 Plan a BIG-IP change, check dependencies, and see how to undo it before touching a device. Studio can build a service from scratch, compare two local configurations, or help you edit a WAF policy.
 
 **Start offline.** The example runs without a BIG-IP, configuration export, device credentials, Docker, or WSL. Studio checks supported rules in your browser using a model tested against the BIG-IP configuration validator (MCPD) on two Virtual Edition (VE) appliances.

@@ -26,8 +26,8 @@ function synthetic(){
    result:{version:'17.5.1.6',build:'0.0.25',modules:'apm,asm,ltm',platform,wave:'protection',batches,
     status:'OBSERVED',result:'OBSERVED',cleanup:true,productionApproved:false}});
  }
- return {version:'1.07',source:'4604a36b21002b9b9f7ebf8ab11ee1eba156712e',
-  supervisor:'cd9352f26999f668739eeb3df4267fe9ddc020a5',trial,trials};
+ return {version:'1.07',source:'9822dc0f28212228a311a49ba09a3f90fd2a4e5c',
+  supervisor:'9822dc0f28212228a311a49ba09a3f90fd2a4e5c',trial,trials};
 }
 
 test('the six paired protection trials bind the exact detached commands, never a broader SWG or bot profile',()=>{
@@ -55,7 +55,7 @@ test('the six paired protection trials bind the exact detached commands, never a
 
 test('both slots require distinct nonoverlapping grants under the exact source, supervisor and common trial',()=>{
  for(const mutate of [
-  r=>r.version='1.06',r=>r.source=r.supervisor,r=>r.supervisor=r.source,r=>r.stage=8,
+  r=>r.version='1.06',r=>r.source='f'.repeat(40),r=>r.supervisor='0'.repeat(40),r=>r.stage=8,
   r=>r.trial='not-a-digest',r=>r.trial=hash('other'),r=>r.trials[1].trial=hash('other'),
   r=>r.trials.pop(),r=>r.trials.reverse(),r=>r.trials.push(r.trials[0]),r=>delete r.trials[4],
   r=>r.trials[0].grant=r.trial,r=>r.trials[1].grant=r.trials[0].grant,r=>r.trials[0].grant='A'.repeat(64),
@@ -90,6 +90,11 @@ test('every trial requires the right profile and a restored copy, correct order,
  }
 });
 
+test('paired observations apply only to the two exact detached commands',()=>{
+ for(const row of rows)assert.equal(requireProtectionQualification([row]),true);
+ assert.throws(()=>requireProtectionQualification(rows),/PROTECTION_UNQUALIFIED/);
+ assert.throws(()=>requireProtectionQualification([{...rows[1],value:'enabled'}]),/PROTECTION_UNQUALIFIED/);
+});
 test('neither missing receipts nor a caller-supplied or unpinned passing transcript can lift the hold',t=>{
  const record=synthetic();
  let value;
