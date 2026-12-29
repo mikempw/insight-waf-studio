@@ -32,7 +32,8 @@ export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
   'attended-waf-recovery.mjs','attended-waf-copy.mjs','attended-waf-explicit.mjs','attended-waf-export.sh','attended-waf.mjs','attended-waf.sh','rc46-lab.sh','rc34-asm.mjs','rc30-asm-services.mjs',
   'attended-matrix.mjs','ve-corpus.mjs','../offline/src/probe.sh','attended-wizard.mjs','attended-service-recovery.mjs','attended-self.mjs','attended-http.mjs','attended-idle.mjs','interface-recovery.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
-  'profile107.mjs','bot107-diagnostic.mjs','bot107-diagnostic.py','cache107-lifecycle.mjs','cache107-lifecycle.sh','cache107.mjs','access107.mjs','module106-provision.mjs','module106-survey.mjs','module106-grant.mjs','module106-exercise.mjs','combined107-exercise.mjs',
+  'profile107.mjs','linked107-inventory.mjs','detached107-inventory.mjs','detached107-lifecycle.mjs','detached107-lifecycle.sh',
+  'bot107-diagnostic.mjs','bot107-diagnostic.py','cache107-lifecycle.mjs','cache107-lifecycle.sh','cache107.mjs','access107.mjs','module106-provision.mjs','module106-survey.mjs','module106-grant.mjs','module106-exercise.mjs','combined107-exercise.mjs',
   '../lib/gtm-model106.mjs','../lib/gtm-inventory106.sh','../lib/afm-model106.mjs','../lib/afm-inventory106.sh',
   '../lib/profiles-model106.mjs','../lib/profiles-inventory106.sh','../lib/carrier107.mjs','../lib/carrier107.sh','../lib/protection107.mjs','../lib/protection107.sh',
   'rc94-isolate.py','extended106-trial.mjs','stage106-cases.mjs','irule106-diagnostics.mjs','../lib/fixed-rule106.mjs','module106-diagnostics.mjs','fixture106-recovery.mjs','cut106.mjs','cut106-child.mjs','cut106-container.mjs','qa106-fixtures.mjs',
@@ -134,10 +135,12 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record(key+'-result',result);
   return {...result,result:'OBSERVED'};
  }
- if(step==='cache-lifecycle'||step==='resolver-lifecycle'){
-  const {cacheLifecycle,cacheLifecycleScope}=await import('./cache107-lifecycle.mjs');
-  const family=step==='cache-lifecycle'?'cache':'resolver';
-  const fixture=cacheLifecycleScope(family);
+ if(['cache-lifecycle','resolver-lifecycle','app-lifecycle','dos-lifecycle','linked-lifecycle'].includes(step)){
+  const family=step.slice(0,-'-lifecycle'.length);
+  const dns=family==='cache'||family==='resolver';
+  const runner=dns?await import('./cache107-lifecycle.mjs'):await import('./detached107-lifecycle.mjs');
+  const lifecycle=dns?runner.cacheLifecycle:runner.detachedLifecycle;
+  const fixture=(dns?runner.cacheLifecycleScope:runner.detachedLifecycleScope)(family);
   const ref=combinedTarget(grant,side,step,fixture);
   check(scope==='workflow94'&&current()&&grant.expires>Date.now()+660000);
   const key=step+side;
@@ -151,7 +154,7 @@ export async function exercise(scope,host,sockets,anchor,step,side){
     record(key+'-guard-'+(++count),{family,fixture});
     return true;
    };
-   return cacheLifecycle(guest,reserved,ref,family);
+   return lifecycle(guest,reserved,ref,family);
   });
   check(current()&&result.result==='OBSERVED'&&result.status==='RESTORED'&&result.family===family&&
    result.scope===fixture&&result.cleanup===true&&result.disposableCopy===true&&result.postStateInverse==='CLEAN'&&

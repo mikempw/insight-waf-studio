@@ -38,7 +38,7 @@ export function moduleWorkerTarget(grant,side,step){
  return target(grant,side,step,moduleWorkerScope(side,step,grant.moduleTrial,grant.moduleWorker));
 }
 export function combinedScope(side,step,ref,fixtures){
- check(['1','2'].includes(side)&&['combined-provision','combined-survey','cache-lifecycle','resolver-lifecycle'].includes(step)&&digest(fixtures));
+ check(['1','2'].includes(side)&&['combined-provision','combined-survey','cache-lifecycle','resolver-lifecycle','app-lifecycle','dos-lifecycle','linked-lifecycle'].includes(step)&&digest(fixtures));
  return hash(JSON.stringify(['107/module-copy',side,step,ref,trialProfile,fixtures]));
 }
 export function combinedTarget(grant,side,step,fixtures){
