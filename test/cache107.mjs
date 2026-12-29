@@ -75,6 +75,9 @@ function inventory(state){
  tmsh -q -c 'cd /; list recursive' </dev/null 2>&1 | LC_ALL=C awk -v want='${global}' '
   phase==1 {if($0!="    description Regional")bad=1;phase=2;next}
   phase==2 {if($0!="}")bad=1;phase=0;next}
+  # This singleton is not a cache. Its complete bytes remain part
+  # of both the baseline and the post-create remainder.
+  $0=="ltm dns cache global-settings { }" {if(settings++)bad=1;next}
   tolower($0)~/^[ \t]*\/?ltm[ \t]+dns[ \t]+cache([ \t]|$)/ {
    if(want=="" || $0!=want " {" || found)bad=1
    phase=1;found=1;next

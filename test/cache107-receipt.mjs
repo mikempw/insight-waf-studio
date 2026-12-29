@@ -14,8 +14,8 @@ const time=n=>Number.isSafeInteger(n)&&n>0;
 const fail=()=>{throw Error('CACHE_RECEIPT_UNCONFIRMED')};
 const check=ok=>{if(!ok)fail()};
 const pins={
- cache:'cdcc375f2b845ea848ee4710395f990e60de1bcdd058ee757c46a91e0ce8c1e2',
- resolver:'46831534b28d3e3c6299f28dff1a17a533570f3b9dcb67db5a380c0182ce08b3'
+ cache:'f73d66fd67dc9b86ec8460f24b72ac035864977c0811813a8a3920c67e5affd9',
+ resolver:'f6301eef621c93e12819ffd6180bcee9dea1ebe1dad38db0601f891b2312a14a'
 };
 
 function expected(family){

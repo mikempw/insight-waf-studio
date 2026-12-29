@@ -14,9 +14,9 @@ import initial from '../evidence/extended-106-initial.json' with {type:'json'};
 import survey from '../evidence/module-106-survey.json' with {type:'json'};
 
 const hashes={
- empty:'0a32a0f476fd9c425360a1d49ed0740f258ac89e837148543d7c0f63eda4f2c5',
- 'retained-cache':'2b4c60bb204ea422adfcd568d1a62fdf7a3103f0b3b4d9075478b5a70c3dd596',
- 'retained-resolver':'4474a48aed76128f83bacb5cc1a353a8ac3a310626a7975c449b977452148e3b'
+ empty:'2509c8f88dc9ca75ddcd91b2627c8cd13848df7c83264e4ba1e4931603b26ee5',
+ 'retained-cache':'8edd297728bfa5faec21bf4ab2b29a02ac4683ae2db97c72b0e3665f3c530aa8',
+ 'retained-resolver':'bdad208329ce006b24d05ceef9683489512448a6716eecb8019188001dd551d3'
 };
 const ref={name:'F5BIGIP1',modules:trialProfile,disposableCopy:true,
  ...Object.fromEntries(['target','config','point','boot','running','saved'].map((k,i)=>[k,String(i).repeat(64)]))};
@@ -157,10 +157,12 @@ for(const state of Object.keys(hashes)){
   const type=state==='retained-resolver'?'resolver':'transparent';
   const bare='ltm dns cache '+type+' studio_'+(type==='resolver'?'resolver':'cache')+' {\n    description Regional\n}\n';
   const full=bare.replace(' studio_',' Common/studio_');
-  const base='sys provision ltm {\n    level nominal\n}\n';
+  const singleton='ltm dns cache global-settings { }\n';
+  const base='sys provision ltm {\n    level nominal\n}\n'+singleton;
   const held=state!=='empty';
   const clean={transparent:'',resolver:'',validating:'',deny:'',global:base+(held?full:''),[type]:held?bare:''};
   const unexpected=[
+   {global:clean.global+singleton},{global:clean.global.replace(singleton,'ltm dns cache global-settings { changed }\n')},
    {[type]:held?'':bare},{global:base+(held?'':full)},{global:''},{global:'unexpected diagnostic\n'},
    {validating:'ltm dns cache validating-resolver unknown { }\n'},
    {[type]:full},{[type]:bare.replace('Regional','other')},{global:base+full.replace('Regional','other')},
