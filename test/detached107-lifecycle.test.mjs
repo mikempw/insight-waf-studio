@@ -108,8 +108,10 @@ function simulate(family,fault='',input='SUBMIT CREATE\nSUBMIT DELETE\n'){
  const sequence=body.replace('\nexpected=$first\n','\nenvironment(){ check_lock && levels && [[ $fault != saved ]]; }\nexpected=$first\n')
   .replace('expected=$(snapshot) && retained','state=held\nexpected=$(snapshot) && retained')
   .replace('expected=$first\nbaseline && sleep','state=restored\nexpected=$first\nbaseline && sleep');
- const result=spawnSync(bash,['--noprofile','--norc','-c',stub+'\n'+sequence],{input,encoding:'utf8',timeout:30000,
-  env:{...process.env,create,remove,next_create:'',next_remove:'',combined:codes[family],fault,running:ref.running,changed:hash('changed')}});
+ const result=spawnSync(bash,['--noprofile','--norc','-c',// Some failure controls close stdin before a parent can write to it.
+  // Feed the exact synthetic bytes inside Bash, preserving EOF and no-final-LF cases.
+  'exec < <(printf "%s" "$SIMULATED_INPUT")\n'+stub+'\n'+sequence],{encoding:'utf8',timeout:30000,
+  env:{...process.env,SIMULATED_INPUT:input,create,remove,next_create:'',next_remove:'',combined:codes[family],fault,running:ref.running,changed:hash('changed')}});
  assert.ifError(result.error);
  return result;
 }
