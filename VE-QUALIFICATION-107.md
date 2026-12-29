@@ -96,6 +96,6 @@ The Rust regression checks that the pinned offline engine fails the direct LDAP 
 Recheck the remaining focused cases with Node and Rust from the repository root.
 
 ```sh
-node --test test/detached107-live.test.mjs test/ve107-matrix.test.mjs test/access-task-review.test.mjs test/cache107-lifecycle.test.mjs test/cache107-live.test.mjs test/original107-comparison.test.mjs test/protection-qualification107.test.mjs test/module106-survey.test.mjs
+node --test test/ve107-status.test.mjs test/detached107-live.test.mjs test/ve107-matrix.test.mjs test/access-task-review.test.mjs test/cache107-lifecycle.test.mjs test/cache107-live.test.mjs test/original107-comparison.test.mjs test/protection-qualification107.test.mjs test/module106-survey.test.mjs
 cargo test --manifest-path offline/Cargo.toml --locked --offline --test ldap107
 ```

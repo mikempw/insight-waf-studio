@@ -2,6 +2,8 @@
 
 Run the driver from a source checkout with Python 3, Playwright and Chromium. To select a locally installed Chrome executable, set `BROWSER` to its path. Use trusted 1.06 operator artifacts built from the reviewed source. No Studio account, enrollment, SSH agent, VE address or device credentials are required.
 
+For 1.07 development builds, add `--check-linked-record` to require the APM worked example in Chrome. The test opens both APM forms, checks the separate profile-first inverse and confirms the historical example disappears when checking a draft. Leave this flag off for published 1.06 packages.
+
 Supply a free port between 18000 and 60000 for each run. Use the path to the extracted **Insight Studio** folder on Windows or **Studio-Operator-1.06** on Linux. From Windows, the Linux and Docker options use the default WSL distribution. On a Linux host they use local binaries. Use `--node /absolute/path/to/node` for Linux if Node 24 is outside PATH. The Docker image must already be local. Use a tag beginning with `insight-controller:` or `insight-studio-controller:`.
 
 ```sh
