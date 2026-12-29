@@ -55,7 +55,9 @@ test('immutable original slot, nominal profile and explicit disposable copy are 
 // every transport and PTY function before invoking a local shell.
 const stub=`
 set -o pipefail
-exec 3<&0 4>&1 </dev/null
+# Materialize the synthetic supervisor bytes in the child. A deliberate
+# early exit must not race a parent writing to a closed stdin (EPIPE).
+exec 3< <(printf %s "$permit") 4>&1 </dev/null
 mode=PTY
 running=running
 saved=saved
@@ -102,8 +104,8 @@ function simulate(index,fault='',reject='',input='SUBMIT\n'){
  assert.ok(body.startsWith('\nexpected=$first\n'));
  assert.doesNotMatch(body,/ssh|flock|send_line|submit cli transaction|\/bin\/script/);
  const r=spawnSync(bash,['--noprofile','--norc','-c',stub+body],{
-  encoding:'utf8',timeout:30000,windowsHide:true,input,
-  env:{...process.env,fault,reject,current:index===0?'asm':'apm'}
+  encoding:'utf8',timeout:30000,windowsHide:true,
+  env:{...process.env,permit:input,fault,reject,current:index===0?'asm':'apm'}
  });
  assert.ifError(r.error);
  return r;
