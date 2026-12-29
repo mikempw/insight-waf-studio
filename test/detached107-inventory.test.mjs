@@ -105,7 +105,7 @@ for(const [family,kind,name,body,other] of cases){
  function diagnostic(raw,ok=true,status=0){
   const script=[
    'sha256sum(){ if [[ $1 = /proc/sys/kernel/random/boot_id ]];then echo '+ref.boot+
-    ';else echo '+ref.saved+';fi; }',
+    ';else if [[ $# == 0 ]];then cat >/dev/null;fi; echo '+ref.saved+';fi; }',
    "timeout(){ [[ \"$*\" == '-k 1 30 tmsh -q -c cd /; list recursive' ]] || return 91; printf '%s' "+quote(raw)+'; return '+status+'; }',
    detachedDiagnosticProgram(ref,family)
   ].join('\n');
