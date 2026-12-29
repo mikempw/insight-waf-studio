@@ -18,6 +18,7 @@ function sample(module,task){
  const op=extendedOperation(module,task);
  return op.compile(op);
 }
+import {botDiagnosticProgram,parseBotDiagnostic} from './bot107-diagnostic.mjs';
 import {combinedGroups,combinedWave} from './combined107-exercise.mjs';
 const fixtureGroups={...fixedGroups,...combinedGroups,
  global:['Data center','DNS pool','Wide IP'].map(task=>sample('gtm',task)),
@@ -196,6 +197,38 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
   if(terminal==='RETAINED'){check(mode==='deploy');retained.push(current)}
   if(terminal==='RESTORED'&&mode==='rollback')check(retained.pop()?.plan===plan);
  }
+ // A read-only observer remains bound to this boot and the active HTTP
+ // fixture. A failed APPLY must still fail even when the observer finishes.
+ async function observedBotApply(){
+  await confirm();
+  const observer=openGuest(guest,botDiagnosticProgram(ref,current.plan));
+  const finished=once(observer,'close');
+  const input=createInterface({input:observer.stdout,crlfDelay:Infinity})[Symbol.asyncIterator]();
+  try{
+   check((await input.next()).value==='READY');
+   await confirm();
+   let failure;
+   try{
+    channel.stdin.write('APPLY\n');
+    await frame(false);
+   }catch(error){failure=error}
+   try{
+    await confirm();
+    observer.stdin.end('COMPARE\n');
+    const result=parseBotDiagnostic((await input.next()).value);
+    check((await input.next()).done&&(await finished)[0]===0);
+    console.error('Qualification step bot observation',JSON.stringify(result));
+    check(result.profile==='PINNED'&&!result.normalizedChanged);
+   }catch(error){
+    console.error('Qualification step bot observer unconfirmed');
+    throw failure??error;
+   }
+   if(failure)throw failure;
+  }finally{
+   if(!observer.stdin.writableEnded)observer.stdin.end();
+   await finished;
+  }
+ }
  const ui=wave==='browser';
  const port=19601+platforms.indexOf(platform)*2+Number(spec.side)-1;
  let browser,finished=false,recovering=false;
@@ -270,8 +303,12 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
     check(readiness===(verb==='RETAIN'?'REVERSIBLE':'READY'));
     if(verb!=='RESTORE')check(current.result.samples.every((value,i)=>value===(management?'MANAGEMENT':
      (i===2&&current.result.group==='priority'?'B':'A').repeat(16))));
-    channel.stdin.write(verb+'\n');
-    await frame(verb!=='APPLY');
+    if(verb==='APPLY'&&current.change===combinedGroups['only-bot-strict'][0]){
+     await observedBotApply();
+    }else{
+     channel.stdin.write(verb+'\n');
+     await frame(verb!=='APPLY');
+    }
     if(ui&&verb==='RETAIN'){check(!opens.length&&!verbs.length&&!phases.length);current=null;advance()}
    }else if(r.type==='probe'){
     check(phases.length&&r.phase===phases.shift());

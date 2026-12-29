@@ -54,14 +54,18 @@ export function cacheLifecycleProgram(ref,family){
  const levels=part(empty,'\nlevels(){','\ncache_inventory(){');
  const inventory=(program,name)=>part(program,'\ncache_inventory(){','\nunchanged(){')
   .replace('cache_inventory()',name+'()');
+ // Drain failover output. An early grep -q match can close a pipe while
+ // tmsh is still writing and turn a successful guard into SIGPIPE.
  const lock=read('../lib/live-guard.sh').replace(/commit_current\(\)\{[\s\S]*?\n\}\n/,'')
-  .replace('guard_submission(){','guard_snapshot(){');
+  .replace('guard_submission(){','guard_snapshot(){')
+  .replace("|grep -q 'Failover active'","| grep 'Failover active' >/dev/null");
  const validate=validatedProbe()
   .replace('coproc LAB { /bin/script','coproc LAB { timeout -k 2 35 /bin/script')
   .replace('stty cols 2048; tmsh -q','stty cols 2048; timeout --foreground -k 1 30 tmsh -q');
  const commit=submitProgram().replace('commit_priority() (','commit_cache() (')
   .replace('guard_submission && send_line','guard_submission "$@" && send_line');
  check(lock.includes('guard_snapshot(){')&&!lock.includes('commit_current')&&
+  lock.includes("tmsh -q show sys failover | grep 'Failover active' >/dev/null")&&
   validate.includes('timeout -k 2 35')&&validate.includes('timeout --foreground')&&
   commit.includes('commit_cache() (\n  (( $# == 1 ))')&&
   commit.includes('guard_submission "$@" && send_line \'submit cli transaction\''));
@@ -123,7 +127,12 @@ export async function cacheLifecycle(guest,confirm,reference,family){
    await authorize();
   }finally{
    if(!child.stdin.writableEnded)child.stdin.end();
-   await closed;
+   const [status]=await closed;
+   if(status!==0||events.at(-1)!=='RESTORED'){
+    // Only fixed state identifiers. Never log the guest stream or host.
+    const code=Number.isInteger(status)&&status>=81&&status<=90?status:'UNKNOWN';
+    console.error('Qualification step cache lifecycle',family,events.length,code);
+   }
   }
   const {create,remove}=fixture(family);
   return {result:'OBSERVED',status:'RESTORED',family,scope,version:'17.5.1.6',build:'0.0.25',
