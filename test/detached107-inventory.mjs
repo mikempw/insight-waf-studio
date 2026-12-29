@@ -7,13 +7,14 @@ import {trialProfile} from './profile107.mjs';
 const check=ok=>{if(!ok)throw Error('DETACHED_INVENTORY_UNCONFIRMED')};
 const hex=s=>typeof s==='string'&&/^[0-9a-f]{64}$/.test(s);
 const quote=s=>"'"+s.replaceAll("'","'\\''")+"'";
+const dosExact=['app-service','creation-time','creation-user','description','last-modified-time','modify-user'];
 function fixture(family){
  check((family==='app'||family==='dos')&&trialProfile==='apm,asm,ltm');
  const [kind,name,body,fields]=family==='app'?
   ['sys application service','qa_app','template none',
    ['description','device-group','execute-action','lists','metadata','strict-updates','tables','template','traffic-group','variables']]:
   ['security dos profile','qa_dos','description qa',
-   ['app-service','application','custom-signatures','description','dos-network','http-whitelist','protocol-dns','protocol-sip','whitelist']];
+   [...dosExact,'application','custom-signatures','dos-network','http-whitelist','protocol-dns','protocol-sip','whitelist'].sort()];
  const key=kind+' /Common/'+name;
  const rows=vectors().filter(([id])=>id===family);
  check(rows.length===1&&rows[0][1].length===1&&rows[0][1][0]==='create '+key+' '+body&&
@@ -21,10 +22,28 @@ function fixture(family){
  return {kind,name,body,fields,key};
 }
 
+// The measured DoS profile has six properties, including server-assigned
+// ownership and timestamps. Reconstruct the complete eight-line object.
+// The OS account comes from the guest, never from an environment variable.
+const dosMatch=String.raw`def exact_profile():
+ import datetime,os,pwd
+ user=pwd.getpwuid(os.geteuid()).pw_name.encode("ascii")
+ need(re.match(br"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}\Z",user))
+ stamp=re.search(br"\n    creation-time ([0-9]{4}-[0-9]{2}-[0-9]{2}:[0-9]{2}:[0-9]{2}:[0-9]{2})\n",stanza)
+ if not stamp: return False
+ stamp=stamp.group(1)
+ try: datetime.datetime(*[int(x) for x in re.split(br"[-:]",stamp)])
+ except ValueError: return False
+ return stanza==(target+b" {\n    app-service none\n    creation-time "+stamp+
+  b"\n    creation-user "+user+b"\n"+field+b"    last-modified-time "+stamp+
+  b"\n    modify-user "+user+b"\n}\n")
+exact=found and exact_profile()`;
+
 // TMOS /usr/bin/python may be 2.7. Hash raw byte strings, including
 // whitespace, final LF and siblings. Handle quoted multiline content
 // without treating the text of a declaration as a real top-level object.
 function projector({kind,name,body,fields}){
+ const dos=name==='qa_dos';
  return String.raw`
 import hashlib,re,sys
 def need(ok):
@@ -37,8 +56,7 @@ name=b"${name}"
 field=b"    ${body}\n"
 allowed=[s.encode("ascii") for s in ${JSON.stringify(fields)}]
 target=kind+b" "+(name if local else b"Common/"+name)
-expected=target+b" {\n"+field+b"}\n"
-stream=getattr(sys.stdin,"buffer",sys.stdin)
+${dos?'':String.raw`expected=target+b" {\n"+field+b"}\n"`+'\n'}stream=getattr(sys.stdin,"buffer",sys.stdin)
 rest=hashlib.sha256()
 size=lines=depth=0
 quoted=inside=found=matched=folder=nested=reference=False
@@ -92,7 +110,7 @@ while True:
   if name in line.lower(): reference=True
   rest.update(line)
 need(not quoted and depth==0)
-exact=stanza==expected
+${dos?dosMatch:'exact=stanza==expected'}
 if not local: need(len(keys)>int(found))
 same=rest.hexdigest()==baseline
 if mode=="diagnose":
@@ -100,9 +118,20 @@ if mode=="diagnose":
  print(" ".join([str(int(x)) for x in flags]+[x.decode("ascii") for x in allowed if x in seen]))
 else:
  need(not reference and (local or same))
- need(exact if mode in ("owned","local") else not found)
+ need(exact if mode in ("owned","local") else not found)${dos?`
+ if exact: sys.stdout.write(hashlib.sha256(stanza[len(target):]).hexdigest())`:''}
 `;
 }
+
+// Never print the metadata comparison over the lifecycle channel. Compare
+// both views inside owned(), including when invoked without a previous read.
+const dosChecks=`retained_object(){ [[ $# == 0 ]] && detached_projection local >/dev/null; }
+owned() (
+ set +x
+ local scoped_digest global_digest
+ [[ $# == 0 ]] && scoped_digest=$(detached_projection local) && global_digest=$(detached_projection owned) &&
+  [[ "$scoped_digest" =~ ^[a-f0-9]{64}$ && "$scoped_digest" = "$global_digest" ]]
+)`;
 
 // The lifecycle independently checks boot, provisioning, saved files,
 // readiness, the complete running state and the policy for each submit.
@@ -121,11 +150,11 @@ export function detachedInventory(family){
   before|owned) query='cd /; list recursive' ;;
   *) return 1 ;;
  esac
- tmsh -q -c "$query" </dev/null 2>&1 | /usr/bin/python -E -S -B -c ${quote(projector(f))} "$1" "$running" >/dev/null 2>&1
+ tmsh -q -c "$query" </dev/null 2>&1 | /usr/bin/python -E -S -B -c ${quote(projector(f))} "$1" "$running" ${family==='dos'?'2>/dev/null':'>/dev/null 2>&1'}
 )
 empty_objects(){ [[ $# == 0 ]] && detached_projection empty && detached_projection before; }
-retained_object(){ [[ $# == 0 ]] && detached_projection local; }
-owned(){ [[ $# == 0 ]] && detached_projection owned; }`;
+${family==='dos'?dosChecks:`retained_object(){ [[ $# == 0 ]] && detached_projection local; }
+owned(){ [[ $# == 0 ]] && detached_projection owned; }`}`;
 }
 
 // Separate from every lifecycle guard. Never treat a diagnostic as
@@ -161,7 +190,8 @@ export function parseDetachedDiagnostic(family,line){
   check(index>last);
   last=index;
  }
+ const expected=family==='dos'?dosExact:['template'];
  check((present||!fields.length)&&(!fieldMatches||fields.includes(body.split(' ')[0]))&&
-  (!exact||fieldMatches&&fields.length===1)&&(!(folder||nested)||related));
+  (!exact||fieldMatches&&fields.join(' ')===expected.join(' '))&&(!(folder||nested)||related));
  return {present,fieldMatches,exact,folder,nested,related,remainderMatches,fields};
 }

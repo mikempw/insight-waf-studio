@@ -21,15 +21,23 @@ const cases=[
  ['app','sys application service','qa_app','template none','strict-updates'],
  ['dos','security dos profile','qa_dos','description qa','application']
 ];
+const stamp='2024-02-29:23:59:57';
+const dosFields=['app-service','creation-time','creation-user','description','last-modified-time','modify-user'];
+const dosBody=['app-service none','creation-time '+stamp,'creation-user synthetic_login','description qa',
+ 'last-modified-time '+stamp,'modify-user synthetic_login'].join('\n    ');
 // Keep all synthetic data out of the Bash parser as literal hex bytes.
 // Git Bash can otherwise normalize CRLF in the script before execution.
 const quote=s=>"$'"+Buffer.from(s).toString('hex').replace(/../g,x=>'\\x'+x)+"'";
 function shell(program,ok=true){
- const text=program.replaceAll('/usr/bin/python -E -S -B -c',python+' -E -S -B -c');
+ // Windows Python does not provide pwd. Use the same synthetic login on
+ // every platform without exposing the local account to the assertions.
+ const text=program.replaceAll('/usr/bin/python -E -S -B -c',python+' -E -S -B -c')
+  .replaceAll('import datetime,os,pwd','import datetime')
+  .replaceAll('pwd.getpwuid(os.geteuid()).pw_name','"synthetic_login"');
  const res=spawnSync(bash,['--noprofile','--norc'],{
   input:text,env:{...process.env,MSYS2_ARG_CONV_EXCL:'*'},encoding:'utf8',timeout:40000});
  assert.ifError(res.error);
- assert.doesNotMatch(res.stderr+res.stdout,/private|invalid|qa_|secret|Common|[a-f0-9]{64}/i);
+ assert.doesNotMatch(res.stderr+res.stdout,/private|invalid|qa_|secret|Common|synthetic_login|2024-02|[a-f0-9]{64}/i);
  assert.equal(res.stderr,'');
  if(ok)assert.equal(res.status,0);
  else {assert.notEqual(res.status,0);assert.equal(res.stdout,'')}
@@ -40,7 +48,11 @@ test('only the two existing fixtures on a known combined disposable copy have di
   const script=detachedDiagnosticProgram(ref,family);
   assert.equal(script.match(/tmsh -q -c 'cd \/; list recursive'/g)?.length,1);
   assert.equal(script.match(/^same_copy \|\| exit/gm)?.length,2);
-  for(const code of [script,detachedInventory(family)])assert.doesNotMatch(code,/\b(create|modify|delete|submit|save|load|commit|restore)\b/);
+  if(family==='dos'){
+   assert.ok(script.includes('pwd.getpwuid(os.geteuid()).pw_name'));
+   assert.ok(detachedInventory(family).includes('pwd.getpwuid(os.geteuid()).pw_name'));
+  }
+  for(const code of [script,detachedInventory(family)])assert.doesNotMatch(code,/\b(create|modify(?!-user\b)|delete|submit|save|load|commit|restore)\b/);
   for(const key of Object.keys(ref))assert.throws(()=>detachedDiagnosticProgram({...ref,[key]:undefined},family));
   for(const patch of [{name:'other'},{modules:'asm,ltm'},{disposableCopy:false},{boot:ref.boot+'\n'}])
    assert.throws(()=>detachedDiagnosticProgram({...ref,...patch},family));
@@ -53,7 +65,7 @@ test('only the two existing fixtures on a known combined disposable copy have di
 });
 for(const [family,kind,name,body,other] of cases){
  const object=kind+' /Common/'+name;
- const stanza=kind+' Common/'+name+' {\n    '+body+'\n}\n';
+ const stanza=kind+' Common/'+name+' {\n    '+(family==='dos'?dosBody:body)+'\n}\n';
  const local=stanza.replace(' Common/',' ');
  const base=before+after;
  const post=before+stanza+after;
@@ -90,7 +102,7 @@ for(const [family,kind,name,body,other] of cases){
   assert.equal(shell(lines.join('\n')),'');
  });
  test(family+' rejects generated, referenced, extra, malformed and partially read state',{skip},()=>{
-  const lines=[...fixture];
+  const lines=[...fixture,'scoped='+quote(local)];
   for(const bad of [base,stanza,post+stanza,post+'sys folder Common/'+name+'.app { }\n',
    post.replace(body,body+'\n    '+other+' secret'),post.replace('    '+body,'   '+body),
    post.replace(name,name.toUpperCase()),post.replace(name,name+'.app/'+name),post.replace(body,'description changed'),
@@ -100,6 +112,28 @@ for(const [family,kind,name,body,other] of cases){
    lines.push('root='+quote(bad),'owned && exit '+lines.length);
   }
   lines.push('root='+quote(post),'running='+sha(post),'owned && exit 2','exit 0');
+  assert.equal(shell(lines.join('\n')),'');
+ });
+ if(family==='dos')test('DoS requires exactly the measured eight lines, effective user and identical calendar-valid times in both views',{skip},()=>{
+  const later='2026-01-01:00:00:00';
+  const lines=[...fixture,'scoped='+quote(local),'root='+quote(post),'retained_object && owned || exit 1',
+   'root='+quote(post.replaceAll(stamp,later)),'owned && exit 2',
+   'scoped='+quote(local.replaceAll(stamp,later)),'retained_object && owned || exit 3',
+   'root='+quote(post),'owned && exit 4'];
+  for(const bad of [
+   stanza.replace(dosBody,body),stanza.replace('app-service none','app-service owner'),
+   stanza.replace('creation-user synthetic_login','creation-user another'),
+   stanza.replace('modify-user synthetic_login','modify-user another'),
+   stanza.replaceAll('synthetic_login','another'),stanza.replace(stamp,later),
+   stanza.replace('creation-user synthetic_login\n    description qa','description qa\n    creation-user synthetic_login'),
+   stanza.replace('description qa','description qa\n    metadata none'),
+   ...['2023-02-29:23:59:57','2024-00-10:00:00:00','2024-02-29:24:00:00','2024-02-29:23:59:60',
+    '0000-01-01:00:00:00','2024-2-29:00:00:00','2024-02-29T23:59:57'].map(value=>stanza.replaceAll(stamp,value))
+  ]){
+   lines.push('scoped='+quote(bad.replace(' Common/',' ')),'retained_object && exit 5',
+    'scoped='+quote(local),'root='+quote(before+bad+after),'owned && exit 6');
+  }
+  lines.push('exit 0');
   assert.equal(shell(lines.join('\n')),'');
  });
  function diagnostic(raw,ok=true,status=0){
@@ -114,11 +148,17 @@ for(const [family,kind,name,body,other] of cases){
  }
  test(family+' diagnostics reveal flags and known top-level names only',{skip},()=>{
   const field=body.split(' ')[0];
+  const fields=family==='dos'?dosFields:[field];
   assert.deepEqual(diagnostic(post),{present:true,fieldMatches:true,exact:true,folder:false,nested:false,
-   related:false,remainderMatches:true,fields:[field]});
+   related:false,remainderMatches:true,fields});
+  if(family==='dos'){
+   assert.equal(diagnostic(post.replace(stamp,'2025-02-29:23:59:57')).exact,false);
+   assert.equal(diagnostic(post.replaceAll('synthetic_login','another')).exact,false);
+   assert.throws(()=>parseDetachedDiagnostic(family,'DETACHED107 dos 1 1 1 0 0 0 1 description'));
+  }
   const extra=post.replace(body,body+'\n    '+other+' {\n        '+field+' secret\n    }\n    private-unknown secret');
   assert.deepEqual(diagnostic(extra),{present:true,fieldMatches:true,exact:false,folder:false,nested:false,
-   related:false,remainderMatches:true,fields:[field,other].sort()});
+   related:false,remainderMatches:true,fields:[...fields,other].sort()});
   const nested=post.replace(name,name+'.app/'+name)+'sys folder Common/'+name+'.app { }\n';
   assert.deepEqual(diagnostic(nested),{present:false,fieldMatches:false,exact:false,folder:true,nested:true,
    related:true,remainderMatches:false,fields:[]});
