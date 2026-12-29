@@ -1,0 +1,57 @@
+# Studio 1.07 VE status
+
+**Seven specific examples completed a committed change and rollback on both VEs.** They relate to nine of the [41 original open forms](VE-BACKLOG-106.md) because rows 15 and 16 issue the same command and rows 17 and 18 run as a linked pair. The other 32 forms still lack a paired result for the requested change. None of these results grants general production deployment.
+
+## What counts
+
+- At `9822dc0`, the [two DNS examples](evidence/cache-107-live.json) ran once per VE through the controller. The [two protection examples](evidence/protection-107-live.json) ran once per VE on Windows, Linux and Docker. That gives **16 verified changes and rollbacks** across four examples. The HTTP checks measured a separate service.
+- The [six additional controller transactions](evidence/detached-107-live.json) covered the detached DoS profile (`1b044d7`, `756c4aa`), empty application service (`8bcedb5`, `f882040`) and linked APM pair (`f882040`). This gives **22 committed transactions with verified rollback**. The [receipt checks](test/detached107-receipt.mjs) count a two-command APM transaction once.
+- These runs used isolated copies with APM, ASM and LTM on TMOS 17.5.1.6 build 0.0.25. **Paired** below means the exact example was restored on both copies. A discarded check made no lasting change. A staging failure gave no MCPD verdict. The [qualification notes](VE-QUALIFICATION-107.md) cover interrupted runs and profile limits.
+
+## Task tracker
+
+Numbers and names follow the original backlog. Gaps in numbering preserve its references.
+
+| Row | Module | Task | Recorded result | Still needed |
+| --- | --- | --- | --- | --- |
+| 2 | analytics | Telemetry export | Both VEs accepted the discarded transaction and inverse. | Restore an initially absent stanza exactly. Verify delivery starts and stops. |
+| 3 | ltm-dns | Cache | **Paired** transparent cache creation and separate removal. | Test packaged delivery, profile attachment, hits and expiry. |
+| 4 | ltm-dns | Resolver | **Paired** resolver creation and separate removal with default route domain. | Test packaged delivery, forwarding, DNS answers and upstream loss. |
+| 5 | app | Template | Description-only validation was inconclusive on both VEs. | Install a versioned template, compare generated objects and verify uninstall. |
+| 6 | app | Application service | **Paired** empty service and generated folder removed via the nested service name. | Test populated templates and packaged delivery. |
+| 7 | ltm | iRule | Three spellings failed staging. The quoted body was inconclusive. | Validate the exact HTTP event, read back its body and verify deletion. |
+| 8 | irules | Rule reference | Shares the creation command with row 7. | Verify partition lookup, collision handling and removal of the intended rule only. |
+| 9 | irules | Rule attachment | Earlier controls created a listener with a rule. | Modify an existing listener, verify order and HTTP behavior, then restore the original list. |
+| 10 | asm | WAF policy | Both ASM trials checked policy identity and mode. | Publish a populated policy, verify active content and traffic, then restore the original revision. |
+| 11 | asm | Policy attachment | Fixture 44 requested disabled enforcement and read back enabled. | Resolve the mode mismatch. Verify allowed and denied traffic before and after restoring the binding. |
+| 12 | asm | Signature settings | Builder comparisons used synthetic edits. | Check installed revisions, staging, enforcement and restoration of signature overrides. |
+| 14 | security | Bot defense | **Paired** detached profile with strict API mitigation disabled on all three platforms. | Verify parent and listener changes, enabled mitigation, challenges, exemptions and rollback. |
+| 15 | afm | DoS profile | **Paired** detached description-only profile with separate removal. | Verify DoS provisioning, dependencies, listener attachment and recovery. |
+| 16 | security | DoS protection | **Paired** through the same profile as row 15. | Test thresholds and availability on controlled traffic, then restore the original binding. |
+| 17 | apm | Access policy | **Paired** linked creation, all 13 generated objects confirmed, then separate reversal. | Check allow, deny and timeout branches on a listener. |
+| 18 | apm | Access profile | **Paired** with row 17. The profile was removed before the policy. | Check sign-in, sign-out, logging and recovery of existing sessions. |
+| 19 | apm | AAA server | Two LDAP controls lacked the administrator DN and were rejected. | Use a protected bind identity and isolated directory. Check success, denial, failure and cleanup. |
+| 20 | apm | Per-request policy | Both proposed type names failed staging. | Confirm syntax, exercise successive requests and restore the original session policy. |
+| 21 | swg | URL filter | **Paired** detached APM filter with a description on all three platforms. | Provision SWG and test categories, fallback and restoration of the assigned filter. |
+| 22 | swg | Access profile | The APM original rejected both standalone and linked profiles. | Confirm SWG allocation, associations and authentication. Restore the previous gateway binding. |
+| 29 | gtm | DNS listener | The replacement transaction validated and was discarded. | Check VLAN and profile dependencies, address conflicts, UDP and TCP answers, and removal. |
+| 30 | lc | Link | Both original profiles stopped at staging. A separate declaration included a router. | Confirm LC provisioning, gateway reachability, monitoring and dependency-ordered cleanup. |
+| 31 | lc | Inbound load balancing | No measured multi-link selection. | Test selection, withdrawal and recovery. Restore the original routing. |
+| 32 | pem | Enforcement policy | Staging failed. The first six-module copy reported an unlicensed PEM feature. | Confirm entitlement and startup, then verify rule order, session behavior and removal. |
+| 33 | pem | Subscriber profile | The policy example did not exercise subscriber state. | Verify licensed identity lookup, unmatched sessions, expiry and association cleanup. |
+| 34 | cgnat | LSN pool | The members-only command failed staging on both originals. | Test with CGNAT active. Check overlap, defaults and removal after sessions drain. |
+| 35 | cgnat | Translation settings | The NAPT variant also failed staging on both originals. | Verify port limits, both mapping directions, expiry and cleanup. |
+| 36 | sslo | Topology | Earlier checks covered provisioning and package visibility. | Verify interception boundaries, generated objects and complete topology recovery. |
+| 37 | sslo | Service chain | Only component prerequisites were modeled. | Verify service order, failure handling and restoration of the original path. |
+| 38 | sslo | Security policy | Declaration checks were validation only. | Test trust references, inspection and bypass decisions. Remove bindings and compare generated state. |
+| 39 | fps | Protection profile | Description-only creation failed staging on both originals. | Confirm FPS allocation, detached rollback, listener behavior and exclusions. |
+| 40 | fps | Alert settings | No measured delivery to an alert receiver. | Verify redacted delivery, quiet clean traffic and restoration of the receiver. |
+| 42 | avr | Reporting settings | An inherited profile was tested separately. | Measure sampling, retention and delivered counts. Restore the prior settings. |
+| 43 | sys | Provisioning | Discarded checks exposed SWG capacity limits on F5BIGIP2. A copy exposed a PEM license issue. | Verify resources, startup, service health and restoration for each requested switch. |
+| 44 | sys | Management settings | Temporary isolation exercised management access. | Test a static address and route change with console recovery and reconnection. |
+| 45 | auth | User role | Inventory reads only. | Change a disposable identity, verify allowed and denied operations, then revoke access. |
+| 46 | auth | Authentication provider | Provider discovery only. | Check fallback login, provider failure, role mapping and restoration of the old provider. |
+| 47 | cm | Config sync | HA trials synchronized and removed a fixed service. | Verify direction, refusal of conflicting changes and recovery of each peer’s baseline. |
+| 48 | cm | Failover | Planned mirrored handoff passed. Automatic takeover missed 6 of 120 new requests. | Confirm a single owner on rejoin and restore original ownership. Expect reconnects without mirroring. |
+| 49 | ilx | Workspace | Two generated archives remained after deletion. | Keep replay disabled until isolated recovery restores both workspace and archive inventory. |
+| 50 | ilx | Plugin | A prior exception put the fixture on hold. | Prove workspace recovery first. Check isolated activation, removal and package inventory. |

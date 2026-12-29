@@ -165,5 +165,18 @@ test('a restored URL filter cannot establish a rollback for the interrupted bot 
  assert.equal(interrupted.restoration.savedMatched,true);
  assert.equal(interrupted.restoration.runningMatched,false);
  assert.equal(interrupted.restoration.temporaryStorageRemoved,true);
- assert.match(bot.review(bot.example).warnings.join(' '),/Bot-defense rollback remains unverified/);
+});
+
+import {protectionRow} from '../lib/protection107.mjs';
+import {requireProtectionQualification} from '../lib/protection-qualification107.mjs';
+test('bot review distinguishes restored detached creation from listener-bound edits',()=>{
+ const command='create security bot-defense profile /Common/qa_bot api-access-strict-mitigation disabled';
+ const row=protectionRow(command);
+ assert.equal(requireProtectionQualification([row]),true);
+ assert.throws(()=>requireProtectionQualification([{...row,value:'enabled'}]),/PROTECTION_UNQUALIFIED/);
+ const report=bot.review(bot.example);
+ assert.match(report.warnings.join(' '),/Both test VEs restored a detached profile with strict API mitigation disabled/);
+ assert.match(report.warnings.join(' '),/Rollback for a listener-bound change remains unverified/);
+ assert.equal(report.status,'REVIEW');
+ assert.equal(report.deploymentEnabled,false);
 });

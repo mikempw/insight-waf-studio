@@ -4,16 +4,19 @@ This is a development record for the [41 remaining VE forms](VE-BACKLOG-106.md).
 
 ## What passed
 
-The same worker build (`9822dc0`) produced [six paired protection receipts](evidence/protection-107-live.json) and the controller produced [four DNS receipts](evidence/cache-107-live.json). That is **16 committed changes with verified rollback across four specific examples**. The four examples come from a backlog of 41 forms. No larger configuration, combined change or production adapter inherits their results.
+The same worker build (`9822dc0`) produced [six paired protection receipts](evidence/protection-107-live.json) and the controller produced [four DNS receipts](evidence/cache-107-live.json). The later [six controller receipts](evidence/detached-107-live.json) add the empty application service, DoS profile and linked access pair. In total **22 committed transactions across seven specific examples** restored their baselines. See the [41-row tracker](VE-STATUS-107.md) for remaining work. No larger configuration, combined change or production adapter inherits their results.
 
 | Row | Tested scope | F5BIGIP1 | F5BIGIP2 | Outside the evidence |
 | --- | --- | --- | --- | --- |
 | 3 | Transparent DNS cache | Controller restored | Controller restored | Packaged delivery, profile links and DNS answers |
 | 4 | Resolver with default route domain | Controller restored | Controller restored | Packaged delivery, forwarding and DNS answers |
+| 6 | Empty application service, generated folder | Controller restored | Controller restored | Populated templates and packaged delivery |
 | 14 | Detached bot-defense profile, strict API mitigation disabled | Linux, Windows, Docker restored | Linux, Windows, Docker restored | Application attachment, traffic mitigation and other profile settings |
+| 15, 16 | One detached DoS profile shared by both forms | Controller restored | Controller restored | Dedicated DoS provisioning, listener binding and protection |
+| 17, 18 | One APM policy and profile transaction | Controller restored | Controller restored | Listener, sessions, external storage and packaged delivery |
 | 21 | Detached APM URL filter with the measured description | Linux, Windows, Docker restored | Linux, Windows, Docker restored | SWG provisioning, assignment and filtering |
 
-The [41-row regression](test/ve107-matrix.test.mjs) runs each of the 18 command previews and 23 local comparisons. It checks the generator or comparison and refusal behavior. The other 37 rows have no completed paired committed lifecycle in this run. Keep all 41 general forms outside production deployment. The specific SWG capacity failures, PEM license error, missing APM inverse and other per-task dependencies are recorded below and in the [original matrix](VE-BACKLOG-106.md).
+The [41-row regression](test/ve107-matrix.test.mjs) runs each of the 18 command previews and 23 local comparisons. It checks the generator or comparison and refusal behavior. The other 32 rows have no completed paired committed lifecycle in this run. Keep all 41 general forms outside production deployment. The specific SWG capacity failures, PEM license error, combined APM rejection and other per-task dependencies are recorded below and in the [original matrix](VE-BACKLOG-106.md).
 
 ## Read the evidence
 
@@ -78,6 +81,14 @@ The passing workers used isolated standalone APM + ASM + LTM copies. Each trial 
 
 The [receipt matcher](lib/protection-qualification107.mjs) verifies only these exact detached commands. The attended supervisor uses a reserved copy and a test transport. The production authorization path remains closed. The real program still needs to enforce the exact profile scope and verify the full URL filter, then pass its own delivery tests before customer use.
 
+## Separate rollback on the committed state
+
+For each of the [six later trials](test/detached107-live.test.mjs), MCPD rejected the missing-object delete with `01020036:3`. The APM negative control targets only the profile. Each trial required a clean proposal, the expected combined refusal, exact committed readback, a clean inverse from that state, and two full baseline checks. Failure after a submit stopped the trial. The controller restored the original disk instead of retrying an uncertain write. No interrupted attempt counts toward the total.
+
+- **Application service.** The initial readback stopped because TMOS created a folder and nested service. The next run confirmed both, then stopped at the flat-path inverse check. Both appliances rejected combined creation and nested deletion with `01020036:3`. Deleting `/Common/qa_app.app/qa_app` separately after creation also removed the folder. Studio previews this inverse for the measured example only.
+- **DoS.** The initial readback missed generated metadata. The revised check requires the observed ownership and timestamp relationships. Both appliances rejected the combined proposal with `01070295:3` and restored the detached description-only example by separate removal.
+- **APM.** The initial check expected two objects. The full listing contained those two plus two agents, six customization groups and three policy items. The [updated inventory check](test/linked107-inventory.mjs) requires the exact generated content and twelve matching timestamp fields. It preserves every unrelated byte and the full transaction guard. Both VEs rejected the combined proposal with `01070295:3` and accepted the separate profile-first reversal. The wizard still holds arbitrary pairs.
+
 ## Rechecking the offline model
 
 The Rust regression checks that the pinned offline engine fails the direct LDAP transaction before staging. It reports a generic transaction failure. The wizard supplies the recorded missing-DN explanation using the real TMSH evidence. The corresponding two-field declaration remains under review.
@@ -85,6 +96,6 @@ The Rust regression checks that the pinned offline engine fails the direct LDAP 
 Recheck the remaining focused cases with Node and Rust from the repository root.
 
 ```sh
-node --test test/ve107-matrix.test.mjs test/access-task-review.test.mjs test/cache107-lifecycle.test.mjs test/cache107-live.test.mjs test/original107-comparison.test.mjs test/protection-qualification107.test.mjs test/module106-survey.test.mjs
+node --test test/detached107-live.test.mjs test/ve107-matrix.test.mjs test/access-task-review.test.mjs test/cache107-lifecycle.test.mjs test/cache107-live.test.mjs test/original107-comparison.test.mjs test/protection-qualification107.test.mjs test/module106-survey.test.mjs
 cargo test --manifest-path offline/Cargo.toml --locked --offline --test ldap107
 ```

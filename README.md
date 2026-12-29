@@ -1,6 +1,6 @@
 # Insight BIG-IP Studio 1.06
 
-**1.07 development** · [Read the paired rollback results and remaining limits](VE-QUALIFICATION-107.md). The installation steps below describe the published 1.06 release.
+**1.07 development** · [Check all 41 forms](VE-STATUS-107.md) · [Review paired rollback evidence](VE-QUALIFICATION-107.md). The installation steps below describe the published 1.06 release.
 
 Plan a BIG-IP change, check dependencies, and see how to undo it before touching a device. Studio can build a service from scratch, compare two local configurations, or help you edit a WAF policy.
 

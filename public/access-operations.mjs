@@ -161,7 +161,7 @@ export const operations=Object.freeze([
 // can inspect a pair without providing a deployment-capable inverse.
 const policy='apm policy access-policy',profile='apm profile access',log='apm log-setting';
 const logFields='log-settings { /Common/default-log-setting }';
-const hold='MCPD 01070295 rejected combined access profile creation and deletion. Verify the inverse separately on the resulting state.';
+const hold='MCPD 01070295 rejected combined access profile creation and deletion. Both lab copies restored the fixed pair with a separate profile-first reversal. Verify the inverse for your exact pair.';
 const pair={module:'apm',requires:['apm','ltm'],hold};
 function binding(value){
  return ['access-policy '+value,logFields];

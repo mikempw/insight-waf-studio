@@ -135,7 +135,7 @@ const gateway=entry({
 const bot=entry({
  module:'security',task:'Bot defense',fixture:'bot-defense',modules:['asm','ltm'],object:'/Common/qa_bot',
  evidence:'MCPD rejected the balanced-parent example with 01020036:3 on ASM + LTM. TMSH stopped during staging on APM + LTM. Verify parent visibility separately.',
- followup:'A detached profile passed discarded validation on an APM + ASM + LTM copy. After creation, Studio could not confirm that unrelated settings were unchanged. The copy was discarded. Bot-defense rollback remains unverified.',
+ followup:'Both test VEs restored a detached profile with strict API mitigation disabled. Rollback for a listener-bound change remains unverified. Test the parent, listener and client behavior before changing mitigation.',
  inventory:{listeners:['/Common/shop'],parents:['/Common/shop_base']},
  signals:{apiTrafficPresent:true,apiClientsTested:true,browserClientsTested:true},
  before:{listener:'/Common/shop',parent:'/Common/shop_base',strictApiMitigation:false},
