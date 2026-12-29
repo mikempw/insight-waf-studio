@@ -25,6 +25,29 @@ const stamp='2024-02-29:23:59:57';
 const dosFields=['app-service','creation-time','creation-user','description','last-modified-time','modify-user'];
 const dosBody=['app-service none','creation-time '+stamp,'creation-user synthetic_login','description qa',
  'last-modified-time '+stamp,'modify-user synthetic_login'].join('\n    ');
+function appPair(prefix){
+ const service=`sys application service ${prefix}qa_app.app/qa_app {
+    device-group none
+    inherited-devicegroup true
+    inherited-traffic-group true
+    lists none
+    metadata none
+    strict-updates disabled
+    tables none
+    traffic-group ${prefix}traffic-group-1
+    variables none
+}
+`;
+ const folder=`sys folder ${prefix}qa_app.app {
+    app-service /Common/qa_app.app/qa_app
+    device-group none
+    inherited-devicegroup true
+    inherited-traffic-group true
+    traffic-group ${prefix}traffic-group-1
+}
+`;
+ return {service,folder};
+}
 // Keep all synthetic data out of the Bash parser as literal hex bytes.
 // Git Bash can otherwise normalize CRLF in the script before execution.
 const quote=s=>"$'"+Buffer.from(s).toString('hex').replace(/../g,x=>'\\x'+x)+"'";
@@ -65,8 +88,11 @@ test('only the two existing fixtures on a known combined disposable copy have di
 });
 for(const [family,kind,name,body,other] of cases){
  const object=kind+' /Common/'+name;
- const stanza=kind+' Common/'+name+' {\n    '+(family==='dos'?dosBody:body)+'\n}\n';
- const local=stanza.replace(' Common/',' ');
+ const legacy=kind+' Common/'+name+' {\n    '+(family==='dos'?dosBody:body)+'\n}\n';
+ const globalPair=appPair('Common/'),localPair=appPair('');
+ const stanza=family==='app'?globalPair.service+globalPair.folder:legacy;
+ const local=family==='app'?localPair.service+localPair.folder:stanza.replace(' Common/',' ');
+ const property=family==='app'?'lists none':body;
  const base=before+after;
  const post=before+stanza+after;
  const fixture=[
@@ -75,7 +101,7 @@ for(const [family,kind,name,body,other] of cases){
   ' [[ $# == 3 && $1 == -q && $2 == -c ]] || return 88',
   ' case "$3" in',
   "  'cd /; list recursive') printf '%s' \"$root\" ;;",
-  "  'cd /Common; list "+kind+"') printf '%s' \"$scoped\" ;;",
+  "  'cd /Common; list "+(family==='app'?'recursive':kind)+"') printf '%s' \"$scoped\" ;;",
   '  *) return 89 ;;',
   ' esac',
   ' return "$status"',
@@ -89,7 +115,7 @@ for(const [family,kind,name,body,other] of cases){
    'status=1','owned && exit 6','retained_object && exit 7',
    'root='+quote(base),'scoped=','empty_objects && exit 8','status=0'];
   for(const bad of [local,local.replace(name,name.toUpperCase()),local.replace(name,name+'.app/'+name),
-   local.replace(body,'description secret'),local+local,local+'warning\n']){
+   local.replace(property,'description secret'),local+local,local+'warning\n']){
    lines.push('scoped='+quote(bad),'empty_objects && exit 9');
    if(bad!==local)lines.push('retained_object && exit 10');
   }
@@ -104,14 +130,49 @@ for(const [family,kind,name,body,other] of cases){
  test(family+' rejects generated, referenced, extra, malformed and partially read state',{skip},()=>{
   const lines=[...fixture,'scoped='+quote(local)];
   for(const bad of [base,stanza,post+stanza,post+'sys folder Common/'+name+'.app { }\n',
-   post.replace(body,body+'\n    '+other+' secret'),post.replace('    '+body,'   '+body),
-   post.replace(name,name.toUpperCase()),post.replace(name,name+'.app/'+name),post.replace(body,'description changed'),
+   post.replace(property,property+'\n    '+other+' secret'),post.replace('    '+property,'   '+property),
+   post.replace(name,name.toUpperCase()),post.replace(name,name+'.app/'+name),post.replace(property,'description changed'),
    post.replace('private','other'),post.replace('hostname',' hostname'),post.slice(0,-1),post+'\n',post.replace('\n','\r\n'),
    after+stanza+before,post.replace(' {\n',' {\n    description "secret\n'),post.replace('}\n',''),
    before+'sys db other {\n    value "\n'+stanza+'outside"\n}\n'+after]){
    lines.push('root='+quote(bad),'owned && exit '+lines.length);
   }
   lines.push('root='+quote(post),'running='+sha(post),'owned && exit 2','exit 0');
+  assert.equal(shell(lines.join('\n')),'');
+ });
+ if(family==='app')test('application service and folder match both recursive views with no other owned bytes',{skip},()=>{
+  const middle='sys db another {\n    value "unrelated"\n}\n';
+  const remainder=before+middle+after;
+  const measured=before+globalPair.service+middle+globalPair.folder+after;
+  const references='ltm virtual Common/shop {\n    app-service /Common/qa_app.app/qa_app\n}\n';
+  const lines=[...fixture,'running='+sha(remainder),'root='+quote(remainder),'scoped='+quote(middle),'empty_objects || exit 1',
+   'root='+quote(measured),'scoped='+quote(localPair.service+middle+localPair.folder),'retained_object && owned || exit 2',
+   'root='+quote(measured.replace('unrelated','sibling')),'owned && exit 3',
+   'running='+sha(remainder+references),'root='+quote(measured+references),'owned && exit 4',
+   'root='+quote(remainder+references),'empty_objects && exit 5',
+   'running='+ref.running,'root='+quote(post),'scoped='+quote(local+references),'retained_object && exit 6'];
+  function malformed({service,folder},prefix){
+   const both=service+folder;
+   return [service,folder,folder+service,service+service+folder,service+folder+folder,
+    service.replace('lists none','template none')+folder,
+    service.replace('strict-updates disabled','strict-updates enabled')+folder,
+    service.replace('inherited-devicegroup true','inherited-device-group true')+folder,
+    service.replace('    metadata none\n','')+folder,
+    service.replace('    tables none','    tables none\n    template none')+folder,
+    service+folder.replace('app-service /Common/','app-service Common/'),
+    service+folder.replace('device-group none','device-group other'),
+    service+folder.replace('inherited-traffic-group true','inherited-traffic-group false'),
+    both.replace('traffic-group '+prefix+'traffic-group-1','traffic-group other'),
+    service+folder.replace('traffic-group '+prefix+'traffic-group-1','traffic-group other'),
+    both.replace('qa_app.app/qa_app','qa_app'),both.replace('qa_app.app','qa_app.APP')];
+  }
+  for(const bad of [...malformed(globalPair,'Common/'),local,legacy]){
+   lines.push('root='+quote(before+bad+after),'owned && exit 7');
+  }
+  for(const bad of [...malformed(localPair,''),stanza,legacy.replace(' Common/',' ')]){
+   lines.push('scoped='+quote(bad),'retained_object && exit 8');
+  }
+  lines.push('exit 0');
   assert.equal(shell(lines.join('\n')),'');
  });
  if(family==='dos')test('DoS requires exactly the measured eight lines, effective user and identical calendar-valid times in both views',{skip},()=>{
@@ -147,6 +208,7 @@ for(const [family,kind,name,body,other] of cases){
   if(ok)return parseDetachedDiagnostic(family,line.trimEnd());
  }
  test(family+' diagnostics reveal flags and known top-level names only',{skip},()=>{
+  const post=before+legacy+after;
   const field=body.split(' ')[0];
   const fields=family==='dos'?dosFields:[field];
   assert.deepEqual(diagnostic(post),{present:true,fieldMatches:true,exact:true,folder:false,nested:false,

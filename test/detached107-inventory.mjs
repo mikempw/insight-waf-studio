@@ -133,6 +133,74 @@ owned() (
   [[ "$scoped_digest" =~ ^[a-f0-9]{64}$ && "$scoped_digest" = "$global_digest" ]]
 )`;
 
+// On the measured combined copy, "template none" creates a nested service
+// and a separate folder. Only these complete top-level stanzas belong to
+// the trial. Everything between them remains in the root fingerprint.
+const appProjector=String.raw`
+import hashlib,re,sys
+def need(ok):
+ if not ok: sys.exit(1)
+mode,baseline=sys.argv[1:]
+need(mode in ("empty","before","local","owned"))
+local=mode in ("empty","local")
+held=mode in ("local","owned")
+prefix=b"" if local else b"Common/"
+group=prefix+b"traffic-group-1"
+service=b"sys application service "+prefix+b"qa_app.app/qa_app {\n"
+folder=b"sys folder "+prefix+b"qa_app.app {\n"
+inherited=(b"    device-group none\n"
+ b"    inherited-devicegroup true\n"
+ b"    inherited-traffic-group true\n")
+traffic=b"    traffic-group "+group+b"\n"
+pair=[
+ (service,inherited+b"    lists none\n    metadata none\n    strict-updates disabled\n    tables none\n"+
+  traffic+b"    variables none\n}\n"),
+ (folder,b"    app-service /Common/qa_app.app/qa_app\n"+inherited+traffic+b"}\n")
+]
+stream=getattr(sys.stdin,"buffer",sys.stdin)
+rest=hashlib.sha256()
+size=lines=depth=count=0
+keys=set()
+quoted=False
+tokens=re.compile(br"\x5c.|[\x22{}]")
+while True:
+ line=stream.readline(65537)
+ if not line: break
+ size+=len(line)
+ lines+=1
+ need(size<=33554432 and lines<=500000 and len(line)<=65536)
+ need(line.endswith(b"\n") and not re.search(br"[\x00-\x08\x0b-\x1f\x7f]",line))
+ if depth==0:
+  if held and count<len(pair) and line==pair[count][0]:
+   body=pair[count][1]
+   need(stream.read(len(body))==body)
+   size+=len(body)
+   lines+=body.count(b"\n")
+   need(size<=33554432 and lines<=500000)
+   count+=1
+   continue
+  header=re.match(br"^([a-z][a-z0-9-]* [a-z][a-z0-9-]*(?: [^{}\t\n]+)?) \{( \})?\n\Z",line)
+  need(header and len(line)<=2048 and not quoted)
+  key=header.group(1)
+  need(key.count(b"\x22")%2==0 and key not in keys and len(keys)<100000)
+  keys.add(key)
+  if not header.group(2): depth=1
+ elif not quoted and depth==1 and line==b"}\n":
+  depth=0
+ else:
+  if depth==1 and not quoted: need(line.startswith((b" ",b"\t")) or key.startswith(b"ltm rule "))
+  for token in tokens.finditer(line):
+   item=token.group()
+   if item==b"\x22": quoted=not quoted
+   elif not quoted and item in (b"{",b"}"):
+    depth+=1 if item==b"{" else -1
+    need(0<depth<=64)
+ need(b"qa_app" not in line.lower())
+ rest.update(line)
+need(not quoted and depth==0 and count==(2 if held else 0))
+if not local: need(keys and rest.hexdigest()==baseline)
+`;
+
 // The lifecycle independently checks boot, provisioning, saved files,
 // readiness, the complete running state and the policy for each submit.
 export function detachedInventory(family){
@@ -146,11 +214,11 @@ export function detachedInventory(family){
  [[ $# == 1 && "$object" = '${f.key}' && "$running" =~ ^[a-f0-9]{64}$ ]] || return 1
  local query
  case "$1" in
-  empty|local) query='cd /Common; list ${f.kind}' ;;
+  empty|local) query='cd /Common; list ${family==='app'?'recursive':f.kind}' ;;
   before|owned) query='cd /; list recursive' ;;
   *) return 1 ;;
  esac
- tmsh -q -c "$query" </dev/null 2>&1 | /usr/bin/python -E -S -B -c ${quote(projector(f))} "$1" "$running" ${family==='dos'?'2>/dev/null':'>/dev/null 2>&1'}
+ tmsh -q -c "$query" </dev/null 2>&1 | /usr/bin/python -E -S -B -c ${quote(family==='app'?appProjector:projector(f))} "$1" "$running" ${family==='dos'?'2>/dev/null':'>/dev/null 2>&1'}
 )
 empty_objects(){ [[ $# == 0 ]] && detached_projection empty && detached_projection before; }
 ${family==='dos'?dosChecks:`retained_object(){ [[ $# == 0 ]] && detached_projection local; }
@@ -159,6 +227,8 @@ owned(){ [[ $# == 0 ]] && detached_projection owned; }`}`;
 
 // Separate from every lifecycle guard. Never treat a diagnostic as
 // authorization, even when the target and all other bytes match.
+// The historical app diagnostic checks the original flat path. It reports
+// nested paths as related objects and cannot approve the measured pair.
 export function detachedDiagnosticProgram(ref,family){
  check(arguments.length===2&&ref?.disposableCopy===true&&ref.modules===trialProfile&&
   ['F5BIGIP1','F5BIGIP2'].includes(ref.name)&&[ref.boot,ref.running,ref.saved,ref.point,ref.target,ref.config].every(hex));
