@@ -3,21 +3,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
+import {readFileSync} from 'node:fs';
 import {EventEmitter} from 'node:events';
 import {PassThrough,Writable} from 'node:stream';
 import {hash} from '../lib/live-verify.mjs';
 import {compileProposal,inverseLines} from '../lib/verified-plan.mjs';
-import {activeVectors} from './module106-survey.mjs';
+import {activeVectors,vectors} from './module106-survey.mjs';
+import {accessVectors} from './access107.mjs';
 import {alternatives,candidates,originals} from './profile107.mjs';
 import {qaScope as platformScope} from './qa106.mjs';
 import {campaignScope} from './rc94-attended.mjs';
-import {combinedProfile,combinedWave,combinedGroups,combinedWorkerTarget,
+import {combinedProfile,combinedWave,combinedGroups,combinedWorkerTarget,combinedBrowserFixture,requireBrowserBatch,
  combinedWorkerScope,combinedBatchScope,combinedBatches} from './combined107-exercise.mjs';
 
 const address=side=>'192.0.2.'+side;
 const args=(side,socket)=>['-T','-F','/dev/null','-S',socket,'-oBatchMode=yes','-oProxyCommand=false','--','root@'+address(side)];
 const platforms=['win32','linux','docker'];
-const waves=['protection','only-filter','only-bot-strict'];
+const workerWaves=['protection','only-filter','only-bot-strict'];
+const browserWaves=['ui-cache','ui-resolver','ui-app','ui-dos','ui-linked','ui-filter','ui-bot'];
+const waves=[...workerWaves,...browserWaves];
 function trial(side='1',platform='linux',wave='protection'){
  const references=originals.map((modules,i)=>({name:'F5BIGIP'+(i+1),modules,target:hash(address(i+1)),
   boot:hash('boot'+i),running:hash('running'+i),saved:hash('saved'+i),point:hash('point'+i),config:hash('config'+i)}));
@@ -25,16 +29,18 @@ function trial(side='1',platform='linux',wave='protection'){
   running:hash('running'),boot:hash('boot'),config:hash('config'),point:hash('point')};
  const path=platform==='win32'?'/mnt/c/Test Folder':'/tmp/qa';
  const spec={wave,side,platform,folder:path+'/operator',storage:path+'/private',
-  node:platform==='win32'?path+'/operator/node.exe':'/usr/bin/node',child:path+'/qa106-child.mjs'};
+  node:platform==='win32'?path+'/operator/node.exe':'/usr/bin/node',
+  child:path+(browserWaves.includes(wave)?'/ui106-child.mjs':'/qa106-child.mjs')};
  const step='combined-qa-'+platform;
  const grant={scope:'workflow94',code:hash('test'),deploymentEnabled:false,disposableCopies:false,
   references,moduleTrial:ref,moduleWorker:spec,wizardFixture:combinedWorkerScope(side,step,ref,spec)};
  return {step,ref,spec,grant};
 }
 const records=wave=>combinedGroups[wave].map((text,index)=>({group:wave,index,digest:hash(text),samples:Array(4).fill('A'.repeat(16)),
- history:['REVIEWED','DISPATCHING','RETAINED','RESTORING','RESTORED'],replayRejected:true}));
+ history:['REVIEWED','DISPATCHING','RETAINED','RESTORING','RESTORED'],
+ ...(browserWaves.includes(wave)?{delivery:['RETAINED','RESTORED'],signOut:true}:{replayRejected:true})}));
 
-test('only two reversible survey shapes are eligible, always as single proposals with no duplicate controls',()=>{
+test('the three existing worker waves still cover only two reversible survey shapes without duplicate controls',()=>{
  assert.equal(combinedProfile,candidates.access);
  assert.notEqual(combinedProfile,candidates.combined);
  assert.deepEqual(Object.keys(combinedGroups),waves);
@@ -56,6 +62,98 @@ test('only two reversible survey shapes are eligible, always as single proposals
   assert.equal(combinedWave(wave),false);
 });
 
+test('each browser wave binds exactly one observed batch and its separately verified inverse',()=>{
+ const registry=[...vectors(),...activeVectors(),...accessVectors()];
+ for(const wave of browserWaves){
+  const name=wave.slice(3);
+  assert.equal(combinedBrowserFixture(wave),name);
+  const key=({bot:'bot-strict',linked:'access-pair'})[name]??name;
+  const [,forward,reverse]=registry.find(([id])=>id===key);
+  const change=forward.join('\n');
+  const undo=name==='app'?'delete sys application service /Common/qa_app.app/qa_app':reverse.join('\n');
+  assert.deepEqual(combinedGroups[wave],[change]);
+  const rows=compileProposal(change);
+  assert.deepEqual(rows.map(row=>row.command),forward);
+  assert.deepEqual(inverseLines(rows,undo),undo.split('\n'));
+  assert.equal(requireBrowserBatch(wave,change,undo),true);
+  assert.throws(()=>requireBrowserBatch(wave,change+' ',undo));
+  assert.throws(()=>requireBrowserBatch(wave,change,undo+'\n'));
+  assert.throws(()=>requireBrowserBatch('browser',change,undo));
+  assert.throws(()=>requireBrowserBatch(wave==='ui-app'?'ui-cache':'ui-app',change,undo));
+  if(name==='app')assert.throws(()=>requireBrowserBatch(wave,change,'delete sys application service /Common/qa_app'));
+  if(name==='linked'){
+   assert.equal(forward.length,2);
+   assert.throws(()=>requireBrowserBatch(wave,forward.toReversed().join('\n'),undo));
+   assert.throws(()=>requireBrowserBatch(wave,change,reverse.toReversed().join('\n')));
+  }
+ }
+ for(const wave of [...workerWaves,'ui-node','ui-app\n','ui-bot-strict','ui-fraud','ui-',null,['ui-app']])
+  assert.equal(combinedBrowserFixture(wave),undefined);
+});
+
+test('browser observations require both ledger states and sign-out, independently of non-UI replay refusal',()=>{
+ for(const wave of browserWaves){
+  assert.equal(combinedBatches(wave,records(wave)),true);
+  for(const mutate of [r=>delete r.signOut,r=>r.signOut=false,r=>r.replayRejected=true,r=>delete r.delivery,
+   r=>r.delivery.pop(),r=>r.delivery.reverse(),r=>r.delivery.push('RESTORED'),r=>r.history.pop(),
+   r=>r.samples.pop(),r=>r.samples[1]='B'.repeat(16),r=>r.group='browser',r=>r.digest=hash('other')]){
+   const batch=records(wave);
+   mutate(batch[0]);
+   assert.throws(()=>combinedBatches(wave,batch));
+  }
+  assert.throws(()=>combinedBatches(wave,[...records(wave),...records(wave)]));
+ }
+});
+
+test('only the private Python input pipe carries the token, with the selected fixture for new waves',async()=>{
+ const subject=new URL('ui106-browser.mjs?synthetic',import.meta.url).href;
+ const token=hash('synthetic disposable token');
+ const frames=[];
+ let exit=0;
+ function spawn(executable,args,options){
+  assert.equal(JSON.stringify([executable,args,options]).includes(token),false);
+  assert.deepEqual(options.stdio,['pipe','ignore','pipe']);
+  const child=new EventEmitter();
+  child.stderr=new PassThrough();
+  child.stdin=new Writable({write(data,_,done){
+   frames.push(JSON.parse(data));
+   if(exit)child.stderr.write('Browser trial stopped at logout\n'+token);
+   done();
+   setImmediate(()=>child.emit('close',exit,null));
+  }});
+  return child;
+ }
+ const synthetic={spawn,execFileSync:()=>'/synthetic',existsSync:()=>true};
+ globalThis.ui107Mock=synthetic;
+ const hook=registerHooks({
+  resolve(name,ctx,next){
+   if(ctx.parentURL===subject&&['node:child_process','node:fs'].includes(name))
+    return {shortCircuit:true,url:'data:text/javascript,export const {spawn,execFileSync,existsSync}=globalThis.ui107Mock'};
+   return next(name,ctx);
+  },
+  load(url,ctx,next){
+   if(url!==subject)return next(url,ctx);
+   return {format:'module',shortCircuit:true,
+    source:'const process={platform:"linux",env:{}};\n'+readFileSync(new URL(subject),'utf8')};
+  }
+ });
+ const {launchBrowser}=await import(subject).finally(()=>{hook.deregister();delete globalThis.ui107Mock});
+ await launchBrowser(19601,token);
+ await launchBrowser(19602,token,'node');
+ assert.deepEqual(frames,[{port:19601,token},{port:19602,token}]);
+ for(const wave of browserWaves){
+  const fixture=combinedBrowserFixture(wave);
+  await launchBrowser(19606,token,fixture);
+  assert.deepEqual(frames.at(-1),{port:19606,token,fixture});
+ }
+ for(const args of [[19600,token],[19607,token],[19601,token,'other'],[19601,token,'bot','extra'],
+  [19601,token,['bot']],[19601,token,'ui-linked'],[19601,token+'x','app']])
+  await assert.rejects(launchBrowser(...args),{message:'BROWSER_INPUT'});
+ assert.equal(frames.length,9);
+ exit=1;
+ await assert.rejects(launchBrowser(19606,token,'linked'),{message:'BROWSER_LOGOUT'});
+});
+
 test('every platform, wave, slot, storage and original/copy identity remains bound to the new grant',()=>{
  const scopes=new Set();
  for(const side of ['1','2'])for(const platform of platforms)for(const wave of waves){
@@ -75,6 +173,8 @@ test('every platform, wave, slot, storage and original/copy identity remains bou
   for(const patch of [{wave:'global'},{wave:['carrier']},{side:+side},{folder:'/tmp/../other'},
    {storage:'/a\nb'},{node:'./node'},{child:'/tmp/other.mjs'},{extra:true}])
    assert.throws(()=>combinedWorkerScope(side,step,ref,{...spec,...patch}));
+  const child=spec.child.replace(/(?:qa|ui)106-child\.mjs$/,browserWaves.includes(wave)?'qa106-child.mjs':'ui106-child.mjs');
+  assert.throws(()=>combinedWorkerScope(side,step,ref,{...spec,child}));
   for(const patch of [{disposableCopy:false},{modules:candidates.combined},{boot:grant.references[1].boot},
    {config:grant.references[0].config},{point:grant.references[1].point},{target:hash('other')},{privateKey:'invalid'}]){
    const copy={...ref,...patch};
@@ -82,7 +182,7 @@ test('every platform, wave, slot, storage and original/copy identity remains bou
   }
   assert.throws(()=>combinedWorkerTarget(grant,side,'module-qa-'+platform));
  }
- assert.equal(scopes.size,18);
+ assert.equal(scopes.size,60);
 });
 
 let state;

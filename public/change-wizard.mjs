@@ -3,6 +3,7 @@ import {comparisonFor,taskComparison} from './task-comparison.mjs';
 import {planActions} from './plan-actions.mjs';
 import {surveyReview,moduleRequirement,moduleGuidance} from './survey-review106.mjs';
 import {extendedOperation,extendedQualified,moduleScoped,moduleProfile} from './extended-operations.mjs';
+import {ve107Form,ve107Proposal,ve107Profile,ve107Requirement,ve107Levels} from './ve-scope107.mjs';
 import {declarationReview} from './declaration-review.mjs';
 import {recordedBatch,editorRows,profileRows,routeRows} from './recorded-batches.mjs';
 import {generatedRecovery,boundRecovery,combinedConstraint} from './rollback-evidence.mjs';
@@ -396,6 +397,19 @@ export function contract(module,task){
    mcp:modeled&&spec[3]!=='attach-tls'&&(module==='ltm'||(module==='ssl'&&spec[3]==='destination'))?['bigip_lab_inspect','bigip_lab_validate_transaction']:[],apply:false};
 }
 export function prepare(edits,levels=new Map()){
+ if(edits.some(edit=>edit.ve107!==undefined)){
+  const form=ve107Proposal(edits);
+  if(!form)return {changes:[],holds:['Choose one fixed configuration without edits or additional tasks. Keep the access policy and profile together, in that order.'],rollbackOrder:[]};
+  const holds=ve107Levels(levels)?[]:['Check provisioning. '+ve107Requirement];
+  const changes=[];
+  for(const [i,{module,task,object,value}] of form.rows.entries()){
+   const adapter={...contract(module,task),extension:true,mode:'fixed',reviewDependencies:ve107Profile,
+    rollback:'The controller must check recovery for the enrolled target.'};
+   changes.push({module,task,object,value,key:module+' / '+task+' / '+object,
+    adapter,dependsOn:i?[changes[0].key]:[],preview:form.commands[i],command:holds.length?null:form.commands[i]});
+  }
+  return {changes,holds,rollbackOrder:changes.map(r=>r.key).reverse()};
+ }
  const rowsCreated=new Set(),holds=[],byKey=new Map(),ordered=[],seen=new Set();
  const extensionKeys=new Set();
  if(['swg','urldb'].every(id=>edits.some(e=>e.module===id))){
@@ -728,12 +742,18 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
      }
      next('Review change',()=>{quick=guidedEdits(goal,data);go(5)});
    }else if(step===0){
+     const fixed=ve107Proposal(edits);
      if(!current&&!edits.length)content.append(btn('Guided tasks',()=>{
        if((targets||url||strategy!==strategies[0]||model!=='Offline only')&&!confirm('Reset deployment and repository options for offline setup?'))return;
        strategy=strategies[0];model='Offline only';targets=url='';simple=true;go(0);
      }));
-     if(current)content.append(btn('Resume unfinished edit',()=>go(1)));
-     if(edits.length){
+     if(current&&!fixed)content.append(btn('Resume unfinished edit',()=>go(1)));
+     if(fixed){
+       content.append(el('h3','Fixed configuration'),el('p',fixed.scope),el('pre',fixed.change),
+        el('p',ve107Requirement),btn('Remove fixed configuration',()=>{edits=[];discardCheck();draw()}));
+       if(current)note('Your earlier draft is saved in this tab. Remove the fixed configuration to resume it.');
+       next('Continue to dry run',()=>go(2));
+     }else if(edits.length){
        for(const x of edits){
          const row=el('div');row.className='planRow';row.append(el('strong',x.module.toUpperCase()+' · '+x.task+' · '+x.object),
          btn('Edit',()=>{current={...x,index:edits.indexOf(x)};go(1)}),btn('Remove',()=>{const i=edits.indexOf(x);edits.splice(i,1);
@@ -748,6 +768,7 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
      d.append(el('summary','Load module inventory from list sys provision'),area,btn('Read inventory',()=>{
        const v=provision(area.value);assert(v.size,'No sys provision blocks found.');levels=v;draw();
      }));content.append(d);
+     if(!fixed){
      const search=field('Find a module or task','',()=>{},null,'Virtual server, APM, system…');
      const grid=el('div');grid.className='moduleGrid';
      const count=el('div');count.className='moduleCount';count.setAttribute('aria-live','polite');
@@ -769,6 +790,7 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
      };
      search.oninput=populate;populate();
      content.append(btn('Another module',()=>{current={module:'other',label:'Additional module',tasks:['Configuration change'],task:'Configuration change',object:'',value:''};go(1)}));
+     }
    }else if(step===1){
      const c=current;
      field('Task',c.task,task=>{
@@ -782,6 +804,22 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
      const spec=specFor(c.module,c.task);
      const op=extensionFor(c.module,c.task);
      const waf=c.module==='asm'&&c.task==='WAF policy';
+     const fixed=ve107Form(c.module,c.task);
+     if(fixed){
+      const panel=el('details');panel.className='planVerify';
+      panel.append(el('summary','Fixed configuration tested on both VEs'),el('p',fixed.scope),el('p',ve107Requirement),
+       el('p','This option uses only the commands shown here. Your editable draft stays separate.'),
+       el('pre',fixed.change),el('p','Recovery after creation'),el('pre',fixed.undo));
+      if(fixed.separate)
+       panel.append(el('p','MCPD rejected creation and removal together. The lab verified removal separately after creation.'));
+      if(edits.length)panel.append(el('p','Start an empty plan to review this configuration on its own.'));
+      else panel.append(btn('Add fixed configuration',()=>{
+       assert(view===revisionView&&current===c&&!edits.length&&ve107Proposal(fixed.rows)===fixed,
+         'Reopen the task and check the fixed commands.');
+       edits=[...fixed.rows];discardCheck();go(0);
+      }));
+      content.append(panel);
+     }
      if(c.module==='vcmp')note('vCMP requires compatible physical hardware. A Virtual Edition cannot host a guest or allocate hardware slots.');
      taskComparison({module:c.module,task:c.task,content,el,drafts:declarationDrafts,work,dialog,$,download});
      const statistics=c.module==='analytics'&&c.task==='Statistics';
@@ -906,7 +944,9 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
    }else{
      const {changes,holds,rollbackOrder}=prepare(simple?quick:edits,levels);
      const extended=changes.some(x=>x.adapter.extension);
-     const qualified=()=>!extended||(changes.length===1&&extendedQualified(changes[0].module,changes[0].task));
+     const fixed=simple?null:ve107Proposal(edits);
+     const qualified=()=>fixed?ve107Proposal(edits)===fixed&&ve107Levels(levels)&&fixed.change===batch:
+      !extended||(changes.length===1&&extendedQualified(changes[0].module,changes[0].task));
      if(model!=='Offline only'&&changes.some(x=>!x.adapter.mcp.length))holds.push(extended?
       'The trusted VE check does not cover this plan. Choose Offline only to keep the preview.':
       'Use offline simulation. The trusted VE adapter accepts selected LTM and TLS listener changes only.');
@@ -971,6 +1011,10 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
      if(step===5){
        heading.textContent=extended?'Review proposed commands':holds.length?'Resolve plan issues':offline?'Review and verify your change':'Review before trusted verification';
        if(extended){
+         if(fixed){
+           note(ve107Requirement);note(fixed.scope);
+           note('The recorded restoration applies to these commands on lab copies. Review the current target and its recovery plan before approval.');
+         }
          if(changes.some(x=>moduleScoped(x.module,x.task)))note(moduleRequirement);
          note('No verification has run. The offline engine cannot verify this entire plan or its rollback.');
          if(!holds.length&&!live)note('Use Single device with an enrolled controller and no repository to request a live review.');

@@ -21,6 +21,10 @@ inventory(){
 }
 # Bind all other objects even for creates with appliance-assigned defaults.
 other(){
+ if [[ -n ${paired_kind:-} ]];then paired_other "$1";return $?;fi
+ if [[ ${extension_kind:-} = 'security bot-defense profile' || ${extension_kind:-} = 'apm url-filter' ]];then
+  protection_other "$1";return $?
+ fi
  local result media=${2:-raw} category=none
  if [[ ${extension_kind:-} = 'sys url-db url-category' || ${extension_kind:-} = 'auth partition' ]]; then
   category=$(tmsh -q list sys provision level | awk '
@@ -31,7 +35,6 @@ other(){
  fi
  result=$(tmsh -q -c 'cd /; list recursive' |
  { if [[ $format = 2 ]]; then studio_domain_listing "$1" "$keys" | stable_virtual_time; else cat; fi; } |
- { if [[ ${extension_kind:-} = "security bot-defense profile" ]]; then bot_profile_peers "$1" "$extension_name"; else cat; fi; } |
  { if [[ $media = active ]]; then studio_media_listing "$interface_refs"; else cat; fi; } | awk -v keys="$keys" -v address="${extension_address:-}" -v kind="${extension_kind:-}" -v profile="$category" -v phase="$1" -v object="${extension_name:-}" '
  BEGIN {n=split(keys,k,"|"); for(i=1;i<=n;i++) touched[k[i]]=1}
  /^[^[:space:]}]/ {
@@ -133,7 +136,10 @@ if [[ $action = rollback ]]; then
 else
  [[ $first = "$original" && $rest = "$untouched" ]] || { echo DRIFT; exit 85; }
  batch "${forward[@]}" || { echo FORWARD; exit 85; }
- batch "${forward[@]}" "${reverse[@]}" || { echo INVERSE; exit 85; }
+ if [[ -n ${paired_kind:-} ]];then
+  paired_preflight || { echo INVERSE; exit 85; }
+ else batch "${forward[@]}" "${reverse[@]}" || { echo INVERSE; exit 85; }
+ fi
 fi
 guard_submission || exit 86
 echo READY
@@ -152,6 +158,10 @@ restore(){
  else same "$original" || return 1
  fi
  expected=$original
+ if [[ -n ${paired_kind:-} ]];then
+  local restored
+  restored=$(paired_other original) && [[ $restored = "$untouched" ]] || return 1
+ fi
  guard_submission
 }
 # A dropped controller channel rolls back only a known, stable post-image.
@@ -177,6 +187,7 @@ if [[ $action = deploy && $verb = APPLY ]];then
  fi
  changed=$(snapshot) && [[ $changed != "$original" ]] && untouched_after || exit 89
  expected=$changed
+ phase=changed
  pending=yes
  guard_submission || exit 90
  echo "APPLIED $changed"

@@ -19,7 +19,7 @@ function sample(module,task){
  return op.compile(op);
 }
 import {botDiagnosticProgram,parseBotDiagnostic} from './bot107-diagnostic.mjs';
-import {combinedGroups,combinedWave} from './combined107-exercise.mjs';
+import {combinedGroups,combinedWave,combinedBrowserFixture,requireBrowserBatch} from './combined107-exercise.mjs';
 const fixtureGroups={...fixedGroups,...combinedGroups,
  global:['Data center','DNS pool','Wide IP'].map(task=>sample('gtm',task)),
  firewall:['Address list','Rule list','Firewall policy'].map(task=>sample('afm',task)),
@@ -35,7 +35,7 @@ export function qaScope(platform,wave){
   hash(JSON.stringify([platform,wave,waves[wave].map(g=>fixtureGroups[g])])):null;
 }
 function launch({node,folder,storage,platform,child,wave},phase){
- const file=wave==='browser'?'ui106-child.mjs':'qa106-child.mjs';
+ const file=wave==='browser'||combinedBrowserFixture(wave)?'ui106-child.mjs':'qa106-child.mjs';
  // Three dependent commits and three inverse receipts include a full
  // clone identity check at each handoff. Bound this worker separately.
  const limit=combinedWave(wave)||['global','firewall','reports'].includes(wave)?650000:402000;
@@ -65,7 +65,10 @@ function statistics(guest){
 }
 export async function exercise106(spec,guest,client,confirm,ref,stage,management){
  const {platform,wave}=spec;
- check(qaScope(platform,wave));
+ check(typeof wave==='string'&&qaScope(platform,wave));
+ const fixture=wave==='browser'?'node':combinedBrowserFixture(wave);
+ const ui=!!fixture;
+ if(ui)check(!management&&['1','2'].includes(spec.side));
  const groups=waves[wave].filter(g=>(g==='interface')===!!management);
  check(groups.length);
  const make=await builder();
@@ -162,6 +165,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
    }
    if(mode==='inspect'&&i===2){
     const {undo}=await qualifyTransaction(decodeInventory(line),change,plan.original);
+    if(ui&&fixture!=='node')requireBrowserBatch(wave,change,undo);
     if(!plan.undo)plan.undo=undo;
     check(undo===plan.undo);
    }
@@ -229,7 +233,6 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
    await finished;
   }
  }
- const ui=wave==='browser';
  const port=19601+platforms.indexOf(platform)*2+Number(spec.side)-1;
  let browser,finished=false,recovering=false;
  const advance=()=>{
@@ -246,7 +249,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
   console.error('Qualification step',marker);
   if(!ui)send({action,change});
  };
- send({platform,target:ref.target,...(ui?{port}:{})});
+ send({platform,target:ref.target,...(ui?{port,fixture}:{})});
  try{
   for await(const line of attendedLines(app,()=>channel)){
    check(line.length<2048&&!complete);
@@ -258,9 +261,10 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
    if(r.type==='confirm')send({ok:true});
    else if(!ui&&r.type==='ready')advance();
    else if(ui&&r.type==='browser'){
-    check(!browser&&r.port===port&&/^[a-f0-9]{64}$/.test(r.token));
+    check(!browser&&typeof r.token==='string'&&/^[a-f0-9]{64}$/.test(r.token)&&
+     same(r,{type:'browser',port,fixture,token:r.token}));
     advance();
-    browser=launchBrowser(port,r.token).then(()=>true,error=>{
+    browser=launchBrowser(port,r.token,fixture).then(()=>true,error=>{
      const reason=/^BROWSER_[A-Z_]{2,32}$/.test(error.message)?error.message:'BROWSER_UNCONFIRMED';
      console.error('Qualification step',reason);
      app.stdin.end();
@@ -268,7 +272,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
      return false;
     });
    }else if(ui&&r.type==='ready-to-finish'){
-    check(!finished&&browser&&await browser);
+    check(!finished&&browser&&same(r,{type:'ready-to-finish'})&&await browser);
     check(!channel&&!opens.length&&!verbs.length&&!phases.length&&!schedule.length&&current.action==='rollback');
     finished=true;
     send({finish:true});
@@ -335,8 +339,8 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
     current=null;
    }else if(r.type==='complete'){
     if(ui){
-     check(finished&&same(r.history,['REVIEWED','DISPATCHING','RETAINED','RESTORING','RESTORED'])&&
-       same(r.delivery,['RETAINED','RESTORED']));
+     check(finished&&same(r,{type:'complete',history:['REVIEWED','DISPATCHING','RETAINED','RESTORING','RESTORED'],
+       delivery:['RETAINED','RESTORED']}));
      Object.assign(current.result,{history:r.history,delivery:r.delivery,signOut:true});
      current=null;
     }

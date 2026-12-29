@@ -1,0 +1,76 @@
+// UI selection only. The controller independently validates command bytes,
+// recorded evidence, current provisioning, preimages and rollback.
+import {extendedOperation} from './extended-operations.mjs';
+
+export const ve107Profile=Object.freeze(['apm','asm','ltm']);
+export const ve107Requirement='Requires a standalone BIG-IP on TMOS 17.5.1.6 build 0.0.25 with only APM, ASM and LTM at nominal level.';
+export function ve107Levels(levels){
+ return levels instanceof Map&&(!levels.size||ve107Profile.every(id=>levels.get(id)==='nominal')&&
+  [...levels].every(([id,level])=>ve107Profile.includes(id)||level==='none'));
+}
+
+function row(module,task,object,value){
+ return Object.freeze({ve107:true,module,task,object,value});
+}
+const forms=[];
+function define(family,rows,commands,undo,scope){
+ const change=commands.join('\n');
+ const separate=!['filter','bot'].includes(family);
+ forms.push(Object.freeze({family,rows:Object.freeze(rows),commands:Object.freeze(commands),change,undo,scope,separate}));
+}
+define('cache',[row('ltm-dns','Cache','/Common/studio_cache','Regional')],
+ ['create ltm dns cache transparent /Common/studio_cache description Regional'],
+ 'delete ltm dns cache transparent /Common/studio_cache',
+ 'Creates a detached transparent DNS cache. DNS answers and traffic behavior were not tested.');
+define('resolver',[row('ltm-dns','Resolver','/Common/studio_resolver','Regional')],
+ ['create ltm dns cache resolver /Common/studio_resolver description Regional'],
+ 'delete ltm dns cache resolver /Common/studio_resolver',
+ 'Creates a detached resolver cache in route domain 0. It does not change system DNS servers.');
+define('app',[row('app','Application service','/Common/qa_app','none')],
+ ['create sys application service /Common/qa_app template none'],
+ 'delete sys application service /Common/qa_app.app/qa_app',
+ 'Creates an empty application service and its folder. Recovery targets the nested service. No template runs.');
+for(const [module,task] of [['afm','DoS profile'],['security','DoS protection']]){
+ define('dos',[row(module,task,'/Common/qa_dos','qa')],
+  ['create security dos profile /Common/qa_dos description qa'],
+  'delete security dos profile /Common/qa_dos',
+  'Both DoS tasks create the same detached profile once. No listener binding, threshold or mitigation is included.');
+}
+define('linked',[row('apm','Access policy','/Common/qa_access','access-policy'),
+ row('apm','Access profile','/Common/qa_ap','/Common/qa_access')],
+ ['create apm policy access-policy /Common/qa_access type access-policy',
+  'create apm profile access /Common/qa_ap access-policy /Common/qa_access log-settings add { /Common/default-log-setting }'],
+ 'delete apm profile access /Common/qa_ap\ndelete apm policy access-policy /Common/qa_access',
+ 'Adds the policy and profile together using the default log setting. Recovery removes the profile first. Sign-in and session behavior were not tested.');
+define('filter',[row('swg','URL filter','/Common/qa_filter','qa')],
+ ['create apm url-filter /Common/qa_filter description qa'],
+ 'delete apm url-filter /Common/qa_filter',
+ 'Creates a detached APM URL filter. No SWG provisioning, access policy binding or URL filtering is included.');
+define('bot',[row('security','Bot defense','/Common/qa_bot','disabled')],
+ ['create security bot-defense profile /Common/qa_bot api-access-strict-mitigation disabled'],
+ 'delete security bot-defense profile /Common/qa_bot',
+ 'Creates a detached profile with strict API mitigation disabled. The comparison below stays separate. This action does not change a listener or apply comparison settings.');
+
+export function ve107Form(module,task){
+ return forms.find(form=>form.rows.some(r=>r.module===module&&r.task===task))??null;
+}
+export const ve107Command=change=>forms.find(form=>form.change===change)??null;
+
+// An editable preview with identical example values is still a preview.
+// Require an explicit choice of the fixed proposal and canonical row order.
+export function ve107Proposal(rows){
+ if(!Array.isArray(rows)||rows.length<1||rows.length>2)return null;
+ const form=ve107Form(rows[0]?.module,rows[0]?.task);
+ if(!form||rows.length!==form.rows.length)return null;
+ for(const [i,expected] of form.rows.entries()){
+  const input=rows[i];
+  if(!input||Object.getPrototypeOf(input)!==Object.prototype||
+    Object.keys(input).length!==Object.keys(expected).length||
+    !Object.keys(expected).every(k=>Object.hasOwn(input,k)&&input[k]===expected[k]))return null;
+  if(form.family!=='bot'){
+   const op=extendedOperation(expected.module,expected.task);
+   if(!op||op.compile(expected)!==form.commands[i])return null;
+  }
+ }
+ return form;
+}

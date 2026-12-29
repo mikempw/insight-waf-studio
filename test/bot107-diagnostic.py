@@ -16,17 +16,19 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def read_inventory():
-    # One bounded recursive read per phase. No file or cached inventory.
-    limit = 32 * 1024 * 1024
-    with subprocess.Popen(['timeout', '-k', '1', '15', 'tmsh', '-q', '-c', 'cd /; list recursive'],
-                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as child:
+def read_inventory(scoped):
+    # Independently sample the same two fixed views as the worker.
+    query = ('cd /Common; list security bot-defense profile api-access-strict-mitigation'
+             if scoped else 'cd /; list recursive')
+    limit = 768 * 1024 if scoped else 32 * 1024 * 1024
+    with subprocess.Popen(['timeout', '-k', '1', '15', 'tmsh', '-q', '-c', query],
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as child:
         data = child.stdout.read(limit + 1)
         if len(data) > limit:
             child.kill()
             raise ValueError()
         require(child.wait() == 0)
-    require(data.endswith(b'\n') and b'\0' not in data)
+    require((data.endswith(b'\n') or (scoped and not data)) and b'\0' not in data)
     return data
 
 
@@ -35,20 +37,25 @@ def same_boot(expected):
         require(digest(source.read(128)) == expected)
 
 
-# Same narrow timestamp projection as lib/plan-times.sh. No other bytes
-# are normalized. Track the exact raw comparison separately.
-def stable(lines):
-    virtual = False
-    result = []
-    for line in lines:
-        if re.fullmatch(rb'ltm virtual [^ ]+ \{', line):
-            virtual = True
-        elif line.startswith(b'}'):
-            virtual = False
-        if virtual and re.fullmatch(rb'    last-modified-time \d{4}-\d\d-\d\d:\d\d:\d\d:\d\d', line):
-            line = b'    last-modified-time <device-time>'
-        result.append(line)
-    return result
+def scoped_projection(data, state):
+    # Match COMPLETE peer semantics without invoking the worker parser.
+    # Shell command substitution strips the final LF from the peer list.
+    rows = data.split(b'\n')
+    require(rows.pop() == b'' and len(rows) < 768 and len(rows) % 3 == 0)
+    peers, names = [], set()
+    for i in range(0, len(rows), 3):
+        header, field, close = rows[i:i + 3]
+        match = re.fullmatch(rb'security bot-defense profile (?:/?Common/)?([A-Za-z0-9_][A-Za-z0-9_.-]{0,126}) \{', header)
+        require(match and close == b'}' and re.fullmatch(rb'    api-access-strict-mitigation (enabled|disabled)', field))
+        name = match.group(1)
+        require(name.lower() not in names)
+        names.add(name.lower())
+        if name.lower() == b'qa_bot':
+            require(name == b'qa_bot' and field == b'    api-access-strict-mitigation disabled')
+        else:
+            peers.append(b'/Common/' + name + b' ' + field[4:])
+    require((b'qa_bot' in names) == (state != 'ABSENT'))
+    return digest(b'\n'.join(peers))
 
 
 target = b'security bot-defense profile Common/qa_bot {'
@@ -99,41 +106,45 @@ def summarize(lines):
     return {tag: (len(body), lines_hash(body)) for tag, body in groups.items()}
 
 
-def capture(expected_boot, baseline=None):
+def capture(expected_boot, baseline=None, expected_peers=None):
     same_boot(expected_boot)
-    data = read_inventory()
+    scoped = read_inventory(True)
+    data = read_inventory(False)
     same_boot(expected_boot)
+    require(data.endswith(b'\n') and b'\0' not in data)
     raw = data[:-1].split(b'\n')
     if baseline is not None:
         for key in fixture:
             require(raw.count(key + b' {') == 1)
     state, peers = profile(raw)
-    normalized = stable(peers)
+    raw_hash = lines_hash(peers)
+    scoped_hash = scoped_projection(scoped, state)
+    combined = digest(target[:-2] + b'\n' + scoped_hash.encode('ascii') + b'\n' + bytes.fromhex(raw_hash))
     if baseline is not None:
-        require(state == 'ABSENT' and lines_hash(normalized) == baseline)
-    return state, lines_hash(peers), lines_hash(normalized), summarize(normalized)
+        require(state == 'ABSENT' and raw_hash == baseline and combined == expected_peers)
+    return state, raw_hash, combined, summarize(peers)
 
 
 def compare(before, after):
-    _, raw, stable_hash, groups = before
-    state, raw_after, stable_after, changed = after
+    _, raw, combined, groups = before
+    state, raw_after, combined_after, changed = after
     result = ['BOT107', state, 'RAW_SAME' if raw == raw_after else 'RAW_DIFF',
-              'PEERS_SAME' if stable_hash == stable_after else 'PEERS_DIFF']
+              'PEERS_SAME' if combined == combined_after and raw == raw_after else 'PEERS_DIFF']
     for tag in sorted(set(groups) | set(changed)):
         if groups.get(tag) == changed.get(tag):
             continue
         first = groups.get(tag, (0,))[0]
         last = changed.get(tag, (0,))[0]
         result.append(tag + ('_MORE' if last > first else '_LESS' if last < first else '_EDIT'))
-    if len(result) == 4 and stable_hash != stable_after:
-        result.append('ORDER')
+    if len(result) == 4 and result[3] == 'PEERS_DIFF':
+        result.append('ORDER' if raw != raw_after else 'BOT_EDIT')
     return ' '.join(result)
 
 
-def main(boot, baseline):
+def main(boot, baseline, expected_peers):
     os.environ.pop('LC_ALL', None)
-    require(all(re.fullmatch('[0-9a-f]{64}', item) for item in (boot, baseline)))
-    before = capture(boot, baseline)
+    require(all(re.fullmatch('[0-9a-f]{64}', item) for item in (boot, baseline, expected_peers)))
+    before = capture(boot, baseline, expected_peers)
     print('READY', flush=True)
     require(sys.stdin.readline(16) == 'COMPARE\n')
     print(compare(before, capture(boot)), flush=True)

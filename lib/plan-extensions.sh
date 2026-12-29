@@ -1,6 +1,7 @@
 # Fixed namespace reads. Emit only names for dependencies, never key or
 # certificate bodies. The full snapshot independently protects other fields.
 extended_inventory(){
+ if [[ -n ${paired_kind:-} ]];then paired_inventory;return $?;fi
  local obj=${extension_name#/}
  tmsh -q list sys provision level || return 1
  case "$extension_kind" in

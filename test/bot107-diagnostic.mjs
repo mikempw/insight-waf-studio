@@ -18,9 +18,11 @@ export function botDiagnosticProgram(ref,plan){
   plan?.format===2&&plan.change===command&&plan.undo===inverse&&plan.boot===ref.boot&&!plan.changed&&
   typeof plan.original==='string'&&/^17\.5\.1\.6 0\.0\.25 nominal Standalone(?: [a-f0-9]{64}){3}$/.test(plan.original));
  const baseline=plan.original.split(' ')[4];
- check(baseline===plan.untouched&&baseline!==ref.running);
+ // The original snapshot contains the raw root listing. The worker
+ // separately binds both that remainder and the scoped peer projection.
+ check(hex(plan.untouched)&&baseline!==ref.running&&plan.untouched!==baseline&&plan.untouched!==ref.running);
  return 'set +x\nulimit -c 0 || exit 1\nexec timeout -k 1 145 python3 -I -B -S -c '+
-  quote(source)+' '+ref.boot+' '+baseline+' 2>/dev/null';
+  quote(source)+' '+ref.boot+' '+baseline+' '+plan.untouched+' 2>/dev/null';
 }
 
 const entry=/^(APM|ASM|AUTH|BOT|CM|FILTER|LOG|LTM|NET|NODE|OTHER|POOL|SECURITY|SYS|VADDR|VIRTUAL)_(EDIT|MORE|LESS)$/;
@@ -30,8 +32,9 @@ export function parseBotDiagnostic(line){
  check(marker==='BOT107'&&['ABSENT','PINNED','VARIANT'].includes(profile)&&
   ['RAW_SAME','RAW_DIFF'].includes(raw)&&['PEERS_SAME','PEERS_DIFF'].includes(peers));
  const different=peers==='PEERS_DIFF';
- check(different===(changes.length>0)&&(!different||raw==='RAW_DIFF')&&
-  (profile!=='VARIANT'||different));
+ check(different===(changes.length>0)&&(raw==='RAW_SAME'||different)&&
+  (!different||raw==='RAW_DIFF'||changes.length===1&&changes[0]==='BOT_EDIT')&&
+  (profile!=='VARIANT'||raw==='RAW_DIFF'));
  if(changes.length!==1||changes[0]!=='ORDER'){
   let previous='';
   for(const token of changes){
@@ -40,6 +43,7 @@ export function parseBotDiagnostic(line){
    previous=match[1];
   }
  }
+ // Preserve the supervisor interface. No virtual timestamps are ignored.
  return {profile,rawChanged:raw==='RAW_DIFF',normalizedChanged:different,changes,
   diagnosticOnly:true,productionApproved:false,deploymentEnabled:false};
 }

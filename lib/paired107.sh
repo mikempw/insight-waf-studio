@@ -1,0 +1,81 @@
+# Independent of policy inputs. This file is loaded only after matching an
+# exact command batch. The original snapshot includes the raw root listing.
+paired_environment(){
+ local field
+ tmsh -q show sys mcp-state | grep -w full-config-load-succeed >/dev/null &&
+ tmsh -q list cm device one-line | awk 'END{exit NR!=1 || $1!="cm" || $2!="device" || NF<4}' &&
+ tmsh -q list sys provision level | awk '
+  /^sys provision / {if(inside||NF!=4||$4!="{"||seen[$3]++)exit 1; module=$3;inside=1;got=0;next}
+  $1=="level" {if(!inside||NF!=2||got++)exit 1
+   if($2=="nominal") {active[module]=1;n++} else if($2!="none")exit 1
+   next}
+  $1=="}" && NF==1 {if(!inside||!got)exit 1;inside=0;next}
+  NF {exit 1}
+  END{if(inside||n!=3||!active["ltm"]||!active["apm"]||!active["asm"])exit 1}'
+}
+cache_remainder(){
+ tmsh -q -c 'cd /; list recursive' | LC_ALL=C awk -v target="$object" '
+  {
+   header=$0
+   sub(/ Common\//," /Common/",header)
+   if(header==target " {"){
+    if(count++ || getline<=0 || $0!="    description Regional")exit 1
+    if(target=="ltm dns cache resolver /Common/studio_resolver" &&
+       (getline<=0 || $0!="    route-domain Common/0"))exit 1
+    if(getline<=0 || $0!="}")exit 1
+    next
+   }
+   print
+  }
+  END{if(count!=1)exit 1}' | digest
+}
+paired_other() (
+ local baseline=${original:-$first} running extras scoped actual
+ [[ $# == 1 && $baseline == '17.5.1.6 0.0.25 nominal Standalone '* ]] && paired_environment || exit 1
+ read -r running extras <<< "${baseline#*Standalone }"
+ [[ $running =~ ^[a-f0-9]{64}$ ]] || exit 1
+ scoped=$running
+ case "$1" in
+  original)
+   empty_objects || exit 1
+   if [[ $paired_kind = linked ]];then scoped=$linked_scoped_base;fi
+   actual=$(tmsh -q -c 'cd /; list recursive' | digest) && [[ $actual = "$running" ]] || exit 1 ;;
+  changed)
+   if [[ $paired_kind = linked ]];then
+    scoped=$untouched
+    linked_scoped_base=$scoped
+   fi
+   retained_object || exit 1
+   if [[ $paired_kind = cache || $paired_kind = resolver ]];then
+    actual=$(cache_remainder) && [[ $actual = "$running" ]] || exit 1
+   else owned || exit 1
+   fi ;;
+  *) exit 1 ;;
+ esac
+ [[ $scoped =~ ^[a-f0-9]{64}$ ]] && printf '%s\n' "$scoped"
+)
+paired_inventory(){
+ local status=ABSENT
+ [[ $phase = original || $phase = changed ]] || return 1
+ if [[ $phase = changed ]];then status=PRESENT;fi
+ printf 'STUDIO107 %s apm,asm,ltm %s COMPLETE\n' "$paired_kind" "$status"
+}
+# Negative controls never authorize a submit on their own. Require the
+# exact paired receipts in the controller, an empty namespace here and
+# a clean forward validation. Validate the inverse again on the postimage.
+paired_preflight(){
+ local result expected_code=01020036:3
+ case "$paired_kind" in
+  dos|linked) expected_code=01070295:3 ;;
+  cache|resolver)
+   result=$(interactive_check "${forward[0]}" "${forward[0]}") &&
+    [[ $result = "REJECTED 01020066:3" ]] && guard_submission || return 1 ;;
+  app) ;;
+  *) return 1 ;;
+ esac
+ result=$(interactive_check "${reverse[0]}") && [[ $result = "REJECTED 01020036:3" ]] &&
+  guard_submission &&
+  result=$(interactive_check "${forward[@]}" "${reverse[@]}") &&
+  [[ $result = "REJECTED $expected_code" ]] && guard_submission &&
+  result=$(paired_other original) && [[ $result = "$untouched" ]]
+}

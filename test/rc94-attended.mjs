@@ -32,6 +32,7 @@ export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
   'attended-waf-recovery.mjs','attended-waf-copy.mjs','attended-waf-explicit.mjs','attended-waf-export.sh','attended-waf.mjs','attended-waf.sh','rc46-lab.sh','rc34-asm.mjs','rc30-asm-services.mjs',
   'attended-matrix.mjs','ve-corpus.mjs','../offline/src/probe.sh','attended-wizard.mjs','attended-service-recovery.mjs','attended-self.mjs','attended-http.mjs','attended-idle.mjs','interface-recovery.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
+  '../lib/cache107-inventory.mjs','../lib/detached107-inventory.mjs','../lib/linked107-inventory.mjs','../lib/validation-probe107.mjs','../lib/paired107.mjs','../lib/paired107.sh','../lib/qualification107.mjs','../lib/protection-qualification107.mjs','../evidence/cache-107-live.json','../evidence/detached-107-live.json','../evidence/protection-107-live.json','../public/ve-scope107.mjs','../public/plan-actions.mjs',
   'profile107.mjs','linked107-inventory.mjs','detached107-inventory.mjs','detached107-lifecycle.mjs','detached107-lifecycle.sh',
   'bot107-diagnostic.mjs','bot107-diagnostic.py','cache107-lifecycle.mjs','cache107-lifecycle.sh','cache107.mjs','access107.mjs','module106-provision.mjs','module106-survey.mjs','module106-grant.mjs','module106-exercise.mjs','combined107-exercise.mjs',
   '../lib/gtm-model106.mjs','../lib/gtm-inventory106.sh','../lib/afm-model106.mjs','../lib/afm-inventory106.sh',
@@ -108,7 +109,7 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   const spec=grant.moduleWorker;
   // Only the measured profile with an active pre/post observer on a
   // freshly reserved copy may exercise the bot path. No standalone retry.
-  if(worker107)check(['only-filter','protection'].includes(spec.wave));
+  if(worker107)check(['only-filter','protection','ui-cache','ui-resolver','ui-dos','ui-app','ui-linked','ui-filter','ui-bot'].includes(spec.wave));
   const {moduleExercise,combinedExercise}=await import('./module106-exercise.mjs');
   check(scope==='workflow94'&&current()&&grant.expires>Date.now()+1050000);
   const key=step+side;

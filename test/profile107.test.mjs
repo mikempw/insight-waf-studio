@@ -89,7 +89,7 @@ test('only the paired reduced profile can be proposed on the disposable copies',
   assert.doesNotMatch(probe,/submit cli transaction(?! validate-only)|\bcommit\w*\b/);
  }
 });
-test('six proposals and duplicate controls stay outside the deployed evidence set',()=>{
+test('only the two paired protection commands qualify and duplicates remain blocked',()=>{
  const controls=combinedVectors();
  assert.equal(controls.length,12);
  for(let i=0;i<controls.length;i+=2){
@@ -98,7 +98,9 @@ test('six proposals and duplicate controls stay outside the deployed evidence se
   const row=extendedRow(create);
   assert.ok(['protection','carrier'].includes(row?.family),id);
   assert.ok(extendedUndo(row,remove));
-  assert.throws(()=>requireExtendedQualification([row]),/EXTENDED_UNQUALIFIED/);
+  if(row.family==='protection')assert.equal(requireExtendedQualification([row]),true);
+  else assert.throws(()=>requireExtendedQualification([row]),/EXTENDED_UNQUALIFIED/);
+  assert.throws(()=>requireExtendedQualification([row,row]),/EXTENDED_UNQUALIFIED/);
  }
 });
 

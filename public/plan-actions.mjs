@@ -1,5 +1,7 @@
 // An authenticated administrator can enroll one target. Deployment requests
 // never carry SSH credentials, device addresses or a client-provided inverse.
+import {ve107Command} from './ve-scope107.mjs';
+
 const reasons={
  TEMPORAL_UNAVAILABLE:'Check the Temporal worker in Deployment status. No new write can start while it is unavailable.',
  DELIVERY_UNCONFIRMED:'The workflow did not return a confirmed result. Inspect the controller journal and BIG-IP before taking further action.',
@@ -150,6 +152,12 @@ export function planActions(parent,api,change,current=()=>true,target=null){
    add('h3','Proposal changed');
    add('p','The reviewed transaction does not match this revision. Recheck the original plan.');return;
   }
+  const fixed=ve107Command(change);
+  if(status==='REVIEWED'&&fixed&&r.undo!==fixed.undo){
+   add('h3','Recovery plan changed');
+   add('p','The reviewed rollback differs from the tested recovery commands. Check deployment status before continuing.');
+   return;
+  }
   add('h3',({REVIEWED:'Ready for live approval',RETAINED:'Running configuration changed',RESTORED:'Configuration and service restored',
    RECOVERED_FAILURE:'Deployment failed and was rolled back'})[status]||'Unconfirmed deployment');
   add('p','BIG-IP '+r.management+' · HTTP service '+r.service);
@@ -159,7 +167,9 @@ export function planActions(parent,api,change,current=()=>true,target=null){
    if(status==='REVIEWED'&&target&&target!==r.management){
     add('p','This controller is enrolled for a different BIG-IP. Return to Targets and check the management address.');
    }else if(status==='REVIEWED'&&r.change===change){
-    add('p',r.risks?.some(item=>item.code==='SCOPED_FIELDS')?
+    add('p',fixed?.separate?
+     'MCPD validated creation. The lab verified recovery separately. After creation, Studio must confirm the new state and validate the rollback commands before retaining the change.':
+     fixed||r.risks?.some(item=>item.code==='SCOPED_FIELDS')?
      'Studio checked the selected fields and their inverse. MCPD validated the change and combined rollback. The configured service probe passed.':
      'Strict Rust and WebAssembly checks passed. MCPD validated the change and combined rollback. The service is healthy.');
     for(const risk of r.risks)add('p',risk.reason);

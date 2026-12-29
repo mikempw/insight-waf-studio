@@ -9,6 +9,7 @@ const stages=new Set(['setup','sign-in','initial-status','build','offline','revi
  'deploy','rollback','restored-status','logout']);
 const python='/mnt/c/Python312/python.exe';
 const timeout=240000;
+const fixtures=new Set(['node','cache','resolver','app','dos','linked','filter','bot']);
 
 function prepare(){
  const env={WSL_INTEROP:process.env.WSL_INTEROP};
@@ -22,8 +23,9 @@ function prepare(){
   env:{...env,WSLENV:'PYTHONPATH/p',PYTHONPATH:deps}};
 }
 
-export async function launchBrowser(port,token){
- if(process.platform!=='linux'||!Number.isSafeInteger(port)||
+export async function launchBrowser(port,token,fixture='node'){
+ if(process.platform!=='linux'||![2,3].includes(arguments.length)||!fixtures.has(fixture)||
+   !Number.isSafeInteger(port)||port<19601||port>19606||
    typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))throw Error('BROWSER_INPUT');
  let launch;
  try{launch=prepare()}catch{throw Error('BROWSER_PREFLIGHT')}
@@ -50,6 +52,6 @@ export async function launchBrowser(port,token){
    const reason=stages.has(stage)?stage.toUpperCase().replaceAll('-','_'):'UNCONFIRMED';
    reject(Error('BROWSER_'+reason));
   });
-  child.stdin.end(JSON.stringify({port,token})+'\n');
+  child.stdin.end(JSON.stringify(fixture==='node'?{port,token}:{port,token,fixture})+'\n');
  });
 }

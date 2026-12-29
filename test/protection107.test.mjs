@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 import {existsSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {test} from 'node:test';
-import {protectionRow,protectionUndo,protectionScope,protectionQualify,protectionReadback} from '../lib/protection107.mjs';
+import {protectionRow,protectionUndo,protectionScope,protectionQualify,protectionReadback,requireProtectionInventory} from '../lib/protection107.mjs';
 import {stageScope,stageVectors} from './stage106-cases.mjs';
 import evidence from '../evidence/stage-106-controls.json' with {type:'json'};
 import {operations} from '../public/access-operations.mjs';
@@ -65,6 +65,7 @@ for(const [id,measured,scope,setting] of [
   assert.equal(command,'create '+key+' '+setting);
   assert.equal(undo,'delete '+key);
   assert.deepEqual(protectionScope(row,before),{modules:measured,source:'stage-106'});
+  for(const raw of [before,after])assert.throws(()=>requireProtectionInventory(row,raw),/PROTECTION_PROVISIONING/);
   assert.equal(protectionUndo(row,undo),true);
   assert.deepEqual(protectionQualify([row],before),[undo]);
   assert.equal(protectionReadback(row,after,undo),true);
@@ -80,6 +81,10 @@ for(const [id,measured,scope,setting] of [
    const prefix=nominal(modules);
    const base=prefix+marker(false),post=prefix+target+marker(true);
    assert.deepEqual(protectionScope(row,post),{modules,source:'combined-candidate'});
+   for(const text of [base,post]){
+    if(modules==='apm,asm,ltm')assert.equal(requireProtectionInventory(row,text),true);
+    else assert.throws(()=>requireProtectionInventory(row,text),/PROTECTION_PROVISIONING/);
+   }
    assert.deepEqual(protectionQualify([row],base),[undo]);
    assert.equal(protectionReadback(row,post,undo,base),true);
    assert.throws(()=>protectionReadback(row,post,undo,before),/PROTECTION_DRIFT/);
@@ -140,23 +145,80 @@ for(const [id,measured,scope,setting] of [
  });
 }
 
-test('unindented bot response pages remain in the exact profile, with independent sibling verification',{skip},()=>{
- const profile=['security bot-defense profile Common/qa_bot {',
-  ...Array.from({length:81},(_,i)=>i<24?'<p>fixture</p>':'    nested '+i),'}',''].join('\n');
- const sibling='ltm pool Common/other { }\n';
- const observed='351792993586645532c28ac4614b38ef89251b5661e2fd33801a2b5d9bd2aa9b';
- const mock=source.replace(observed,createHash('sha256').update(profile).digest('hex'));
- const invoke=(input,phase='changed',reader=mock)=>spawnSync(bash,
-  ['--noprofile','--norc','-c',reader+'\nbot_profile_peers "$1" /Common/qa_bot','test',phase],
-  {input,encoding:'utf8',timeout:10000});
- assert.notEqual(invoke(profile,'changed',source).status,0);
- const restored=invoke(sibling+profile+sibling);
- assert.equal(restored.status,0,restored.stderr);
- assert.equal(restored.stdout,sibling+sibling);
- assert.equal(invoke(sibling,'original').stdout,sibling);
- assert.notEqual(invoke(profile,'original').status,0);
- for(const invalid of [sibling,profile+profile,profile.replace('fixture','edited'),profile.replace('nested 35','}'),
-   profile.replace('nested 40','ltm pool Common/other { }'),profile.slice(0,-2)]){
-  assert.notEqual(invoke(invalid).status,0);
+const python=process.platform==='win32'?'python':'python3';
+const botPin='351792993586645532c28ac4614b38ef89251b5661e2fd33801a2b5d9bd2aa9b';
+const botBlock=['security bot-defense profile Common/qa_bot {',
+ ...Array.from({length:81},(_,i)=>i<24?'<p>fixture</p>':'    nested '+i),'}',''].join('\n');
+const filterBlock='apm url-filter Common/qa_filter {\n    description qa\n}\n';
+const sibling='ltm pool Common/other { }\n';
+const provision=nominal('ltm,apm,asm')+'sys provision swg {\n    level none\n}\n';
+const stub=String.raw`
+tmsh(){
+ case "$*" in
+  "-q list sys provision level") printf '%s' "$LEVELS";[[ $FAULT != levels ]] ;;
+  "-q -c cd /Common; list $QUERY") printf '%s' "$SCOPED";[[ $FAULT != scoped ]] ;;
+  "-q -c cd /; list recursive") printf '%s' "$ROOT";[[ $FAULT != root ]] ;;
+  *) return 1 ;;
+ esac
+}
+extension_kind="$KIND"
+extension_name="$NAME"
+protection_other "$PHASE"
+`;
+for(const [id,setting,block] of [
+ ['url-filter','description qa',filterBlock],
+ ['bot-strict','api-access-strict-mitigation disabled',botBlock]
+]){
+ const row=protectionRow(staged.find(([key])=>key===id)[1]);
+ const {kind,object}=row;
+ const target=kind+' '+object.slice(8)+' {\n    '+setting+'\n}\n';
+ const peer=target.replace(object.slice(8),'private_fixture');
+ const script=source.replace(botPin,sha(botBlock));
+ function run(patch={},ok=true,program=script){
+  const options={LEVELS:provision,SCOPED:target+peer,ROOT:sibling+block,PHASE:'changed',FAULT:'',
+   NAME:object,KIND:kind,QUERY:kind+' '+setting.split(' ')[0],...patch};
+  const p=spawnSync(bash,['--noprofile','--norc'],{encoding:'utf8',timeout:15000,
+   input:program.replace('/usr/bin/python -E -S -B -c',python+' -E -S -B -c')+'\n'+stub,
+   env:{...process.env,MSYS2_ARG_CONV_EXCL:'*',...options}});
+  assert.ifError(p.error);
+  assert.equal(p.stderr,'');
+  assert.equal(p.status,ok?0:1,JSON.stringify(Object.keys(patch)));
+  if(!ok)return assert.equal(p.stdout,'');
+  assert.match(p.stdout,/^[a-f0-9]{64}\n$/);
+  return p.stdout;
  }
-});
+ test(id+' binds both scoped and full sibling bytes to the deployed inventory',{skip},()=>{
+  const prior={PHASE:'original',SCOPED:peer,ROOT:sibling};
+  const before=run(prior);
+  assert.equal(run(),before);
+  assert.equal(run({ROOT:block+sibling}),before);
+  assert.notEqual(run({SCOPED:target+peer.replace('private','another')}),before);
+  assert.notEqual(run({ROOT:sibling.replace('other','another')+block}),before);
+  assert.notEqual(run({ROOT:sibling+block+'apm url-filter Common/extra { }\n'}),before);
+  run({...prior,ROOT:sibling+block},false);
+  run({...prior,SCOPED:target+peer},false);
+  if(block===botBlock)run({},false,source);
+  else assert.equal(run({},true,source),before);
+ });
+ test(id+' rejects drift, incomplete sibling reads, ambiguous names and generated-body changes',{skip},()=>{
+  for(const patch of [
+   {NAME:'/Common/other'},{KIND:kind+' '},{PHASE:'restore'},
+   {FAULT:'scoped'},{FAULT:'root'},{FAULT:'levels'},{SCOPED:peer},{SCOPED:target+target},
+   {SCOPED:target.replace(setting,'description wrong')},
+   ...[sibling,'',block,sibling+block+block,sibling+block.slice(0,-1),sibling+block+'warning\n',
+    sibling+block.replace('Common/','/Common/'),sibling+block+block.replace('qa_','QA_'),
+    sibling+block.replace('Common/',''),sibling+block+'ltm pool Common/truncated {\n',
+    'ltm rule Common/other {\n    set x "\n'+block+'"\n}\n',
+    ...(block===botBlock?[sibling+block.replace('fixture','edited'),sibling+block.replace('nested 35','}'),
+     sibling+block.replace('nested 40','ltm pool Common/other { }')]:
+     [sibling+block.replace('    description qa','    description bogus'),
+      sibling+block.replace('    description qa','    description qa\n    categories { }')])
+   ].map(ROOT=>({ROOT}))
+  ])run(patch,false);
+ });
+ test(id+' rejects additional, missing, duplicated and malformed levels at the point of use',{skip},()=>{
+  for(const LEVELS of ['',nominal('ltm,apm'),nominal('ltm,asm'),nominal('apm,asm,ltm,swg'),
+   provision+nominal('apm'),provision.replace('nominal','minimum'),provision.replace('none','dedicated'),
+   provision.slice(0,-1),provision+'STUDIO_END\n',provision.replace('ltm','gtm')])run({LEVELS},false);
+ });
+}

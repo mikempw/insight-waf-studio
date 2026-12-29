@@ -9,6 +9,7 @@ import {paired106,reports} from './qualification-106.mjs';
 if(!paired106())throw Error('Check the paired 1.06 trial records before packaging');
 for(const change of [...extendedSamples,...additionalSamples,...moduleSamples])requireExtendedQualification([extendedRow(change)]);
 const files=`
+ VE-QUALIFICATION-107.md VE-STATUS-107.md lib/cache107-inventory.mjs lib/detached107-inventory.mjs lib/linked107-inventory.mjs lib/validation-probe107.mjs lib/paired107.mjs lib/paired107.sh lib/qualification107.mjs lib/protection-qualification107.mjs evidence/cache-107-live.json evidence/detached-107-live.json evidence/protection-107-live.json
  TASK-LIMITS-106.md VE-BACKLOG-106.md evidence/idle-106-http.json evidence/module-106-live.json evidence/module-106-http.json evidence/module-106-restore.json evidence/module-106-survey.json evidence/recovery-106-names.json evidence/stage-106-controls.json evidence/additional-106-live.json evidence/extended-106-live.json evidence/extended-106-initial.json evidence/extended-106-corrections.json
 OPERATOR-1.0.md STUDIO-DEPLOYMENT.md APPLICATIONS.md MCP.md MCP-QUALIFICATION.md studio.mjs studio-mcp.mjs Dockerfile.controller
  lib/controller-store.mjs lib/plan-runtime.mjs evidence/portable-controller.json evidence/mcp-controller.json
