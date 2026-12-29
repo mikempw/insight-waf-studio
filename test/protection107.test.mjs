@@ -149,7 +149,10 @@ const python=process.platform==='win32'?'python':'python3';
 const botPin='351792993586645532c28ac4614b38ef89251b5661e2fd33801a2b5d9bd2aa9b';
 const botBlock=['security bot-defense profile Common/qa_bot {',
  ...Array.from({length:81},(_,i)=>i<24?'<p>fixture</p>':'    nested '+i),'}',''].join('\n');
-const filterBlock='apm url-filter Common/qa_filter {\n    description qa\n}\n';
+const filterBlock='apm url-filter Common/qa_filter {\n    description qa\n    url-filter-type url-filter-swg-lite\n}\n';
+test('full URL-filter inventory agrees with the observed four-line TMOS object',()=>{
+ assert.equal(sha(filterBlock),'d197ae8b6002c7d0584cfa3bc386a2ca5892bc6bbe27900d31fc6d81e377c581');
+});
 const sibling='ltm pool Common/other { }\n';
 const provision=nominal('ltm,apm,asm')+'sys provision swg {\n    level none\n}\n';
 const stub=String.raw`
@@ -212,6 +215,8 @@ for(const [id,setting,block] of [
     ...(block===botBlock?[sibling+block.replace('fixture','edited'),sibling+block.replace('nested 35','}'),
      sibling+block.replace('nested 40','ltm pool Common/other { }')]:
      [sibling+block.replace('    description qa','    description bogus'),
+      sibling+block.replace('    url-filter-type url-filter-swg-lite\n',''),
+      sibling+block.replace('url-filter-swg-lite','url-filter-swg'),
       sibling+block.replace('    description qa','    description qa\n    categories { }')])
    ].map(ROOT=>({ROOT}))
   ])run(patch,false);

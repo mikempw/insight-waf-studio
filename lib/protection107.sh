@@ -158,7 +158,8 @@ while True:
      block.update(part)
     need(block.hexdigest()=="351792993586645532c28ac4614b38ef89251b5661e2fd33801a2b5d9bd2aa9b")
    else:
-    need(read()==b"    description qa\n" and read()==b"}\n")
+    need(read()==b"    description qa\n" and
+         read()==b"    url-filter-type url-filter-swg-lite\n" and read()==b"}\n")
    continue
   if not header.group(2): depth=1
  elif depth==1 and not quoted and line==b"}\n":
