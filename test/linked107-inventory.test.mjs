@@ -14,6 +14,23 @@ const log='apm log-setting Common/default-log-setting { }\n';
 const before='sys global-settings {\n    hostname private.invalid\n}\n'+log;
 const after=before+profile+policy;
 const scoped=text=>text.replaceAll('Common/','');
+// These bytes are fictional. Substitute their fingerprints only in the
+// local stub, leaving the generated supervisor and diagnostic untouched.
+const localPin='c52bdd8ce68544628cb79c35ecded929fc91043fdb5500a1b3a04cb35e0f534d';
+const rootPin='b912bce3bf19ec8b5f095aa411a234f1c303c1b8dee2ef66f55b4c18be720566';
+const stamp='2026-04-21:03:10:17';
+const children=Array.from({length:11},(_,i)=>'apm policy customization-group Common/qa_ap_child_'+i+' {'+
+ (i<6?'\n    create-time '+stamp+'\n    last-update-time '+stamp+'\n    source standard\n'+
+ '    checksum synthetic\n    principal fixture\n}\n':' }\n'));
+const enriched=profile.replace('    access-policy','    type ltm-apm\n    access-policy');
+const pair=policy+enriched;
+const objects=pair+children.join('');
+const post=before+objects;
+function synthetic(root=objects,local=scoped(pair)){
+ const script=linkedInventory();
+ for(const pin of [rootPin,localPin])assert.equal(script.split(pin).length,2);
+ return script.replace(rootPin,sha(root.replaceAll(stamp,'STAMP'))).replace(localPin,sha(local));
+}
 const ref={name:'F5BIGIP1',modules:'apm,asm,ltm',disposableCopy:true,running:sha(before),
  saved:sha('saved'),boot:sha('boot'),config:sha('config'),point:sha('point'),target:sha('target')};
 const bash=process.platform==='win32'?join(process.env.ProgramFiles||'','Git','bin','bash.exe'):'/bin/bash';
@@ -50,8 +67,8 @@ function run(script,status=0){
  if(status)assert.equal(p.stdout,'');
  return p.stdout;
 }
-const held='p='+quote(scoped(policy))+'\na='+quote(scoped(profile))+'\nfull='+quote(after);
-const setup=linkedInventory()+'\nempty_objects || exit 11\n'+held+'\n';
+const held='p='+quote(scoped(policy))+'\na='+quote(scoped(enriched))+'\nfull='+quote(post);
+const setup=synthetic()+'\nempty_objects || exit 11\n'+held+'\n';
 const shell={skip:!existsSync(bash)&&'Requires Bash'};
 
 test('only a fixed pair on an identified disposable combined copy has a diagnostic',()=>{
@@ -61,7 +78,7 @@ test('only a fixed pair on an identified disposable combined copy has a diagnost
   assert.equal(d.split("tmsh -q -c 'cd /; list recursive'").length,2);
   assert.equal(d.match(/^same_copy \|\| exit/gm)?.length,2);
   for(const script of [d,linkedInventory()])
-   assert.doesNotMatch(script,/\b(create|delete|modify|submit|load|save|commit|restore|password|passphrase)\b/);
+   assert.doesNotMatch(script,/\b(create(?!-time)|delete|modify|submit|load|save|commit|restore|password|passphrase)\b/);
  }
  for(const key in ref)assert.throws(()=>linkedDiagnosticProgram({...ref,[key]:undefined}));
  for(const patch of [{name:'other'},{modules:'apm,ltm'},{boot:ref.boot+'\n'},{disposableCopy:false}])
@@ -70,14 +87,43 @@ test('only a fixed pair on an identified disposable combined copy has a diagnost
 });
 
 test('scope and full digest match separately through retention and restoration',shell,()=>{
- const expanded=profile.replace(' { Common/default-log-setting }',' {\n        Common/default-log-setting\n    }');
  assert.equal(run(setup+[
   'retained_object && owned || exit 12',
-  'a='+quote(scoped(expanded)),'full='+quote(before+policy+expanded),
+  'full='+quote(policy+before+(enriched+children.join('')).replaceAll(stamp,'2028-02-29:00:05:12')),
   'retained_object && owned || exit 13',
   'if empty_objects;then exit 14;fi',
   'p=""','a=""','full='+quote(before),'empty_objects || exit 15'
  ].join('\n')),'');
+ assert.equal(run(linkedInventory()+'\nempty_objects || exit 16\n'+held+
+  '\nif retained_object || owned; then exit 17; fi'),'');
+});
+
+test('the entire generated group is pinned in order except twelve identical, valid clock values',shell,()=>{
+ const wrong=[
+  after,before+pair,post.replace(children[10],''),post+children[10].replace('child_10','child_11'),
+  before+pair+children.toReversed().join(''),post.replace('checksum synthetic','checksum altered'),
+  post.replace('principal fixture','principal changed'),post.replace('source standard','source modern'),
+  post.replace('    create-time','     create-time'),post.replace(stamp,'2026-04-21:03:10:18'),
+  post.replaceAll(stamp,'2026-02-29:03:10:17'),post.replaceAll(stamp,'2026-04-21:03:10:60'),
+  post.replaceAll(stamp,'STAMP'),post.replace('last-update-time','create-time'),
+  post.replace('type ltm-apm','type other'),post.replace('private','sibling'),
+  post.replace('Common/qa_ap_child_1 ','Other/qa_ap_child_1 '),post+children[0]
+ ];
+ assert.equal(run(setup+wrong.map((s,i)=>'full='+quote(s)+'\nif owned;then exit '+(30+i)+';fi').join('\n')),'');
+});
+
+test('independent checks survive a matching test digest for a malformed pair or group',shell,()=>{
+ const wrong=[
+  objects.replace('access-policy Common/qa_access','access-policy Common/other'),
+  objects.replace('default-log-setting','other'),objects.replace('last-update-time','create-time'),
+  objects.replace(children[10],''),objects.replace('    create-time '+stamp+'\n','')
+ ];
+ for(const obj of wrong){
+  assert.equal(run(synthetic(obj)+'\nfull='+quote(before+obj)+'\nif owned;then exit 20;fi'),'');
+ }
+ const local=scoped(pair).replace('    type ltm-apm','    create-time '+stamp);
+ assert.equal(run(synthetic(objects,local)+'\nempty_objects || exit 21\np='+quote(local)+
+  '\nif retained_object;then exit 22;fi'),'');
 });
 
 test('one-sided, malformed, ambiguous or stale listings cannot authorize an inverse',shell,()=>{
@@ -85,15 +131,16 @@ test('one-sided, malformed, ambiguous or stale listings cannot authorize an inve
   ['retained_object','p=""'],['retained_object','a=""'],['retained_object','log=""'],
   ['retained_object','log='+quote(scoped(log)+'apm log-setting extra { }\n')],
   ['retained_object','p='+quote(policy)],['retained_object','p="$p$p"'],
-  ['retained_object','a='+quote(scoped(profile).replace('qa_access','wrong'))],
-  ['retained_object','a='+quote(scoped(profile).replace('default-log-setting','other'))],
+  ['retained_object','a='+quote(scoped(enriched).replace('qa_access','wrong'))],
+  ['retained_object','a='+quote(scoped(enriched).replace('default-log-setting','other'))],
+  ['retained_object','a='+quote(scoped(profile))],
   ['retained_object','fail="apm profile"'],['retained_object','fail="apm log"'],
   ['owned','fail="recursive"'],
-  ...[before,before+profile,after+profile,scoped(after),after.slice(0,-1),after.replace('type access-policy','caption qa'),
-   after.replace('qa_access','other'),after.replace('private','sibling'),after.replace('    type','  type'),
-   after.replace('log-settings','extra unknown\n    log-settings'),after.replace('default-log-setting }','other }'),
-   after+'apm profile access Common/QA_AP { }\n',after+'apm profile access Common/other { }\n',
-   after.replace('type access-policy','type access-policy\n    type access-policy')].map(s=>['owned','full='+quote(s)])
+  ...[before,before+profile,post+profile,scoped(post),post.slice(0,-1),post.replace('type access-policy','caption qa'),
+   post.replace('qa_access','other'),post.replace('    type','  type'),
+   post.replace('log-settings','extra unknown\n    log-settings'),post.replace('default-log-setting }','other }'),
+   post+'apm profile access Common/QA_AP { }\n',post+'apm profile access Common/other { }\n',
+   post.replace('type access-policy','type access-policy\n    type access-policy')].map(s=>['owned','full='+quote(s)])
  ];
  assert.equal(run(setup+bad.map(([fn,patch],i)=>'if ('+patch+'\n'+fn+');then exit '+(21+i)+';fi').join('\n')),'');
 });
@@ -101,7 +148,11 @@ test('one-sided, malformed, ambiguous or stale listings cannot authorize an inve
 test('initial presence, incomplete default log query and restored sibling changes stop the baseline',shell,()=>{
  const src=linkedInventory()+'\n';
  const cases=['log=""','fail="apm policy"','fail="recursive"','p='+quote(scoped(policy)),
-  'full='+quote(after),'log='+quote('apm log-setting other { }\n')];
+  'p='+quote('apm profile access qa_access_old { }\n'),
+  'full='+quote(after),'log='+quote('apm log-setting other { }\n'),
+  ...[children[10],'apm profile access Common/QA_AP_old { }\n',
+   'ltm virtual Common/other {\n    description Common/qa_access_old\n}\n']
+   .map(s=>'running='+sha(before+s)+'\nfull='+quote(before+s))];
  assert.equal(run(src+cases.map((s,i)=>'if ('+s+'\nempty_objects);then exit '+(61+i)+';fi').join('\n')+
   '\nempty_objects || exit 70\nlog="$log"'+quote('apm log-setting extra { }\n')+'\nif empty_objects;then exit 71;fi'),'');
 });

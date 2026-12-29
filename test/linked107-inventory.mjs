@@ -22,11 +22,12 @@ function fixture(){
   ['delete '+profile,'delete '+policy]]]));
 }
 
-// Keep the Python 2.7/3 byte stream on the guest. Remove only the exact
-// pair, never its siblings, before comparing the byte-for-byte remainder.
-// The diagnostic exposes neither field values nor arbitrary identifiers.
+// The scoped reads expose only the pair. The root listing additionally
+// contains eleven generated APM objects. Hash those observed bytes on the
+// guest in listing order, allowing only the shared creation timestamp to
+// vary. The independent diagnostic still describes just the two inputs.
 const projector=String.raw`
-import hashlib,re,sys
+import datetime,hashlib,re,sys
 def need(ok):
  if not ok: sys.exit(1)
 mode,baseline=sys.argv[1:]
@@ -39,6 +40,12 @@ log=b"apm log-setting "+prefix+b"default-log-setting"
 allowed=[[x.encode("ascii") for x in group] for group in ${JSON.stringify(fields)}]
 stream=getattr(sys.stdin,"buffer",sys.stdin)
 rest=hashlib.sha256()
+owned=hashlib.sha256()
+ownedHeader=re.compile(br"^apm [a-z -]+ "+prefix+br"qa_(?:ap|access)[A-Za-z._0-9-]* \{( \})?\n\Z")
+clock=re.compile(br"^    (create-time|last-update-time) (\d{4}-\d\d-\d\d:\d\d:\d\d:\d\d)\n\Z")
+counts={b"create-time":0,b"last-update-time":0}
+stamp=None
+ownedCount=0
 keys=set()
 seen=[set(),set()]
 body=[[],[]]
@@ -52,6 +59,7 @@ while True:
  lines+=1
  need(size<=33554432 and lines<=500000 and len(line)<=65536)
  need(line.endswith(b"\n") and not re.search(br"[\x00-\x08\x0b-\x1f\x7f]",line))
+ field=False
  if not depth:
   header=re.match(br"^([a-z][a-z0-9-]* [a-z][a-z0-9-]*(?: [^{}\t\n]+)?) \{( \})?\n\Z",line)
   need(header and len(line)<=2048 and not quoted)
@@ -60,11 +68,14 @@ while True:
   keys.add(key)
   if local: need(key.startswith((b"apm policy access-policy ",b"apm profile access ",b"apm log-setting ")))
   index=0 if key==policy else 1 if key==profile else -1
+  selected=bool(ownedHeader.match(line)) if mode!="diagnose" else index>=0
+  if selected: ownedCount+=1
   if not header.group(2): depth=1
  elif not quoted and depth==1 and line==b"}\n":
   depth=0
  else:
   if depth==1 and not quoted:
+   field=True
    need(line.startswith((b" ",b"\t")) or key.startswith(b"ltm rule "))
    if index>=0:
     item=line.split(None,1)
@@ -80,27 +91,47 @@ while True:
  if index>=0:
   need(len(body[index])<4096)
   body[index].append(line)
+ if selected:
+  match=clock.match(line) if field and mode!="diagnose" else None
+  if match:
+   name,when=match.groups()
+   need(not local and (stamp is None or stamp==when))
+   if stamp is None:
+    try: datetime.datetime(*[int(x) for x in re.split(br"[-:]",when)])
+    except ValueError: sys.exit(1)
+    stamp=when
+   counts[name]+=1
+   line=b"    "+name+b" STAMP\n"
+  owned.update(line)
  else:
-  if re.search(br"(?<![a-z0-9_-])qa_(?:access|ap)(?![a-z0-9_-])",line.lower()): related=True
+  if re.search(br"qa_(?:access|ap)",line.lower()): related=True
   rest.update(line)
 need(not quoted and not depth)
-need(log in keys if local else len(keys)>int(policy in keys)+int(profile in keys))
+need(log in keys if local else len(keys)>ownedCount)
 kind=b"    type access-policy\n"
 binding=b"    access-policy "+prefix+b"qa_access\n"
 setting=prefix+b"default-log-setting"
 logs=[b"    log-settings { "+setting+b" }\n",b"    log-settings {\n        "+setting+b"\n    }\n"]
 pb,ab=[b"".join(x) for x in body]
-exactPolicy=pb==policy+b" {\n"+kind+b"}\n"
-exactProfile=any(ab==profile+b" {\n"+content+b"}\n" for logline in logs for content in (binding+logline,logline+binding))
+logMatches=any(b"\n"+x in ab for x in logs)
 if mode=="diagnose":
+ exactPolicy=pb==policy+b" {\n"+kind+b"}\n"
+ exactProfile=any(ab==profile+b" {\n"+content+b"}\n" for logline in logs for content in (binding+logline,logline+binding))
  flags=[policy in keys,profile in keys,kind in body[0],binding in body[1],
-        any(b"\n"+x in ab for x in logs),exactPolicy,exactProfile,related,rest.hexdigest()==baseline]
+        logMatches,exactPolicy,exactProfile,related,rest.hexdigest()==baseline]
  names=[",".join(x.decode("ascii") for x in a if x in s) or "-" for a,s in zip(allowed,seen)]
  print(" ".join([str(int(x)) for x in flags]+names))
 else:
  need(not related)
- if mode in ("empty","before"): need(policy not in keys and profile not in keys)
- else: need(exactPolicy and exactProfile)
+ if mode in ("empty","before"): need(ownedCount==0)
+ else:
+  need(policy in keys and profile in keys and binding in body[1] and logMatches)
+  if local:
+   need(ownedCount==2 and stamp is None)
+   need(owned.hexdigest()=="c52bdd8ce68544628cb79c35ecded929fc91043fdb5500a1b3a04cb35e0f534d")
+  else:
+   need(ownedCount==13 and counts[b"create-time"]==6 and counts[b"last-update-time"]==6)
+   need(owned.hexdigest()=="b912bce3bf19ec8b5f095aa411a234f1c303c1b8dee2ef66f55b4c18be720566")
  if mode=="empty": print(rest.hexdigest())
  else: need(rest.hexdigest()==baseline)
 `;
