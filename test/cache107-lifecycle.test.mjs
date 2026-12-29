@@ -19,8 +19,8 @@ const skip=!existsSync(bash)&&'Requires Bash';
 const ref={name:'F5BIGIP1',modules:trialProfile,disposableCopy:true,target:hash('192.0.2.91'),
  config:hash('configuration'),point:hash('isolated-copy'),boot:hash('boot'),saved:hash('saved'),running:hash('running')};
 const events=['READY CREATE','READBACK','INVERSE_VALIDATED','READY DELETE','RESTORED'];
-const scopes={cache:'d720612237d8dee4375b2f64c4ba359f8bd0e558a77a51eac31afdf65f83b033',
- resolver:'92acb18ece3bc96da5eaefa8c6f75c42b0abc9a3f353c09003633117b855b095'};
+const scopes={cache:'cdcc375f2b845ea848ee4710395f990e60de1bcdd058ee757c46a91e0ce8c1e2',
+ resolver:'46831534b28d3e3c6299f28dff1a17a533570f3b9dcb67db5a380c0182ce08b3'};
 const pair=family=>cacheVectors('empty').find(([id])=>id===family+'-exact').slice(1).flat();
 test('a single fixed scope binds the original wizard command, its exact inverse and copy identity',()=>{
  for(const family of Object.keys(scopes)){
@@ -34,7 +34,10 @@ test('a single fixed scope binds the original wizard command, its exact inverse 
    assert.match(code,/guard_submission "\$@" && send_line 'submit cli transaction'/);
    assert.equal(code.match(/result=\$\(commit_cache /g)?.length,2);
    assert.doesNotMatch(code,/load sys config|save sys config|commit_current|commit_priority|reboot|probe_pair/);
-   assert.match(code,/tmsh -q -c "cd \/; list recursive ltm dns cache \$kind"/);
+   assert.doesNotMatch(code,/list recursive ltm dns cache/);
+   assert.equal(code.match(/tmsh -q -c "cd \/Common; list ltm dns cache \$kind"/g)?.length,2);
+   assert.equal(code.match(/tmsh -q -c 'cd \/; list recursive' <\/dev\/null 2>&1/g)?.length,2);
+   assert.match(code,/environment && retained_cache && owned && guard_snapshot/);
   }
  }
  for(const key of Object.keys(ref))assert.throws(()=>cacheLifecycleProgram({...ref,[key]:undefined},'cache'));
@@ -229,7 +232,7 @@ sha256sum(){
 }
 cache_listing(){
  [[ -e held ]] || return 0
- echo "ltm dns cache transparent Common/studio_cache {"
+ echo "ltm dns cache transparent $1studio_cache {"
  echo "    description Regional"
  echo "}"
 }
@@ -245,9 +248,10 @@ tmsh(){
   '-q list sys provision level')
    local m
    for m in ltm apm asm;do printf 'sys provision %s {\n    level nominal\n}\n' "$m";done ;;
-  '-q -c cd /; list recursive') echo BASE; cache_listing ;;
-  '-q -c cd /; list recursive ltm dns cache transparent') cache_listing ;;
-  '-q -c cd /; list recursive ltm dns cache resolver'|'-q -c cd /; list recursive ltm dns cache validating-resolver') ;;
+  '-q -c cd /; list recursive') echo 'sys provision ltm { }'; cache_listing Common/ ;;
+  '-q -c cd /Common; list ltm dns cache transparent') cache_listing '' ;;
+  '-q -c cd /Common; list ltm dns cache resolver'|'-q -c cd /Common; list ltm dns cache validating-resolver') ;;
+  '-q -c cd /; list recursive ltm dns cache transparent') return 0 ;;
   '-q -c cd /; list ltm node recursive; list ltm pool recursive; list ltm virtual recursive') ;;
   '-q list sys global-settings hostname') echo 'sys global-settings { hostname test.invalid }' ;;
   '-q -c cd /; list net vlan recursive; list net route-domain recursive; list net self recursive') ;;
@@ -323,7 +327,7 @@ test('the controller frame and full simulated guest exchange both permission mes
  }});
  const runtime=await import(entry).finally(()=>{loaderHook.deregister();delete globalThis.syntheticCacheSpawn});
  assert.ok(intercepted);
- const reference={...ref,running:hash('BASE\n'),saved:hash('SAVED\n'),point:hash('guest-simulation')};
+ const reference={...ref,running:hash('sys provision ltm { }\n'),saved:hash('SAVED\n'),point:hash('guest-simulation')};
  const guest=['-T','-F','/dev/null','-S','/synthetic/socket','-oBatchMode=yes','-oProxyCommand=false','--','root@192.0.2.91'];
  inode=1;
  launch=(args,frame)=>{

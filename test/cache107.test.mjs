@@ -14,9 +14,9 @@ import initial from '../evidence/extended-106-initial.json' with {type:'json'};
 import survey from '../evidence/module-106-survey.json' with {type:'json'};
 
 const hashes={
- empty:'e848ebb53047379f4a35bf791fcfd0e946bc427c0ab5b6d270ae1452403b7035',
- 'retained-cache':'55f5a6bbaff84f443ce5a77fa41a70af21cabb97e065be973b03c8fb69dd4b00',
- 'retained-resolver':'833c3b94d6a8137fc43b27b18782a66378b9f68948fd57689e5a6e21c4e60da0'
+ empty:'0a32a0f476fd9c425360a1d49ed0740f258ac89e837148543d7c0f63eda4f2c5',
+ 'retained-cache':'2b4c60bb204ea422adfcd568d1a62fdf7a3103f0b3b4d9075478b5a70c3dd596',
+ 'retained-resolver':'4474a48aed76128f83bacb5cc1a353a8ac3a310626a7975c449b977452148e3b'
 };
 const ref={name:'F5BIGIP1',modules:trialProfile,disposableCopy:true,
  ...Object.fromEntries(['target','config','point','boot','running','saved'].map((k,i)=>[k,String(i).repeat(64)]))};
@@ -139,38 +139,56 @@ test('program retains lock, per-probe permission, validation-only, PTY discard a
   assert.equal(syntax.status,0,syntax.stderr);
  }
 });
-test('only all-empty namespaces or an exact independent retained fixture can reach the probe',{skip},()=>{
- const script=['set -o pipefail','tmsh(){',
-  ' [[ $1 = -q && $2 = -c && $3 = "cd /; list recursive ltm dns cache $kind" ]] || return 1',
-  ' case "$kind" in',
-  '  transparent) printf "%s" "$transparent" ;;',
-  '  resolver) printf "%s" "$resolver" ;;',
-  '  validating-resolver) [[ "$deny" = no ]] || return 1; printf "%s" "$validating" ;;',
-  '  *) return 1 ;;',' esac','}',
-  'transparent=""; resolver=""; validating=""; deny=no'];
- for(const state of Object.keys(hashes)){
+for(const state of Object.keys(hashes)){
+ test(state+' needs identical scoped and global cache inventories with no other partitions',{skip},()=>{
   const generated=cacheProgram(ref,state);
   const definition=generated.slice(generated.indexOf('cache_inventory(){'),generated.indexOf('unchanged(){'));
   assert.match(definition,/^cache_inventory\(\)\{/);
-  const variable=state==='retained-resolver'?'resolver':'transparent';
-  const object='ltm dns cache '+variable+' Common/studio_'+(variable==='resolver'?'resolver':'cache')+' { description Regional }';
-  script.push(definition,'transparent=""; resolver=""; validating=""; deny=no',
-   state==='empty'?'cache_inventory || exit 1':'if cache_inventory; then exit 2; fi',
-   variable+"='"+object+"'",state==='empty'?'if cache_inventory; then exit 3; fi':'cache_inventory || exit 4',
-   variable+"='"+object.replace('Regional','other')+"'",'if cache_inventory; then exit 5; fi',
-   variable+"='"+(state==='empty'?'':object)+"'","validating='private diagnostic'",'if cache_inventory; then exit 6; fi',
-   'validating=""; deny=yes','if cache_inventory; then exit 7; fi');
- }
- const run=spawnSync(bash,['--noprofile','--norc'],{input:script.join('\n')+'\n',encoding:'utf8',timeout:10000});
- assert.ifError(run.error);
- assert.equal(run.stdout,'');
- assert.equal(run.status,0,run.stderr);
-});
+  assert.doesNotMatch(definition,/list recursive ltm dns cache/);
+  const script=['set -o pipefail',definition,'tmsh(){',
+   ' [[ $# == 3 && $1 = -q && $2 = -c ]] || return 1',
+   ' case "$3" in',
+   '  "cd /Common; list ltm dns cache transparent") printf "%s" "$transparent"; [[ $deny != transparent ]] ;;',
+   '  "cd /Common; list ltm dns cache resolver") printf "%s" "$resolver"; [[ $deny != resolver ]] ;;',
+   '  "cd /Common; list ltm dns cache validating-resolver") printf "%s" "$validating"; [[ $deny != validating ]] ;;',
+   '  "cd /; list recursive") printf "%s" "$global"; [[ $deny != global ]] ;;',
+   '  "cd /; list recursive ltm dns cache "*) return 0 ;;',
+   '  *) return 1 ;;',' esac','}'];
+  const type=state==='retained-resolver'?'resolver':'transparent';
+  const bare='ltm dns cache '+type+' studio_'+(type==='resolver'?'resolver':'cache')+' {\n    description Regional\n}\n';
+  const full=bare.replace(' studio_',' Common/studio_');
+  const base='sys provision ltm {\n    level nominal\n}\n';
+  const held=state!=='empty';
+  const clean={transparent:'',resolver:'',validating:'',deny:'',global:base+(held?full:''),[type]:held?bare:''};
+  const unexpected=[
+   {[type]:held?'':bare},{global:base+(held?'':full)},{global:''},{global:'unexpected diagnostic\n'},
+   {validating:'ltm dns cache validating-resolver unknown { }\n'},
+   {[type]:full},{[type]:bare.replace('Regional','other')},{global:base+full.replace('Regional','other')},
+   {global:clean.global+full},{global:clean.global+full.replace('Common/','Other/')},
+   {global:clean.global+'ltm dns cache validating-resolver /Elsewhere/item { }\n'},
+   {global:clean.global+'ltm dns cache unknown Common/other { }\n'},
+   {global:clean.global+'ltm dns cache resolver "Tenant/cache name" { }\n'},
+   {global:base+full.replace('Regional','Regional\n    extra field')},{global:base+full.slice(0,-2)},
+   ...['transparent','resolver','validating','global'].map(deny=>({deny}))
+  ];
+  for(const [i,patch] of [{},...unexpected].entries()){
+   for(const [name,value] of Object.entries({...clean,...patch}))script.push(name+"='"+value+"'");
+   script.push(i===0?'cache_inventory || exit 1':'if cache_inventory; then exit '+(i+1)+'; fi');
+  }
+  const run=spawnSync(bash,['--noprofile','--norc'],{input:script.join('\n')+'\n',encoding:'utf8',timeout:45000});
+  assert.ifError(run.error);
+  assert.equal(run.stdout,'');
+  assert.equal(run.stderr,'');
+  assert.equal(run.status,0,'inventory check '+run.status);
+ });
+}
 
 import dns107 from '../evidence/dns-107.json' with {type:'json'};
 import {dnsScope} from './module106-survey.mjs';
 test('both originals agree on missing and duplicate controls and reject all four combined inverse forms',()=>{
- assert.equal(dns107.scope,dnsScope());
+ // Historical controller observations predate the dual-view inventory.
+ assert.equal(dns107.scope,'db86590d502cbfa335727672af79c1f3544849368b576cf9157153f8dd24c8db');
+ assert.notEqual(dns107.scope,dnsScope());
  assert.equal(dns107.managementRestored&&dns107.baselineMatched,true);
  assert.deepEqual(dns107.results.map(r=>r.modules),['asm,ltm','apm,ltm']);
  for(const [i,r] of dns107.results.entries()){

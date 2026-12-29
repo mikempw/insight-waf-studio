@@ -42,36 +42,46 @@ export function cacheVectors(state){
 }
 export function cacheScope(state){
  check(arguments.length===1);
- const scope=['cache-107',profiles,state,trials(state)];
+ const scope=['cache-107',profiles,state,trials(state),inventory(state)];
  return createHash('sha256').update(JSON.stringify(scope)).digest('hex');
 }
 
-// Each namespace read must succeed. A validator cache, a second object,
-// a different description or any unrecognized output prevents the trial.
+// A recursive type-specific read can report success with no objects
+// while a committed cache exists. Require both Common and global views.
+// Neither view prints configuration data or tolerates another cache.
 export function emptyCacheInventory(){
  check(arguments.length===0);
  return inventory('empty');
 }
 function inventory(state){
  const [id]=selected(state);
- const target=state==='empty'?'none':kind(id);
- return [
-  'cache_inventory(){',
-  ' local kind expected observed',
-  ' for kind in transparent resolver validating-resolver; do',
-  "  expected=''",
-  '  if [[ $kind = '+target+' ]]; then',
-  "   expected='"+key(id)+" { description Regional }'",
-  '  fi',
-  '  observed=$(tmsh -q -c "cd /; list recursive ltm dns cache $kind" </dev/null 2>&1 | LC_ALL=C awk \'',
-  '   {if(NR>12 || length($0)>256 || !NF || $0~/[^a-zA-Z0-9_.\\/{} \\t-]/)exit 1',
-  '    for(i=1;i<=NF;i++)row=row (row==""?"":" ") $i}',
-  '   END{sub(/ Common\\//," /Common/",row);print row}',
-  "  ') || return 1",
-  '  [[ "$observed" == "$expected" ]] || return 1',
-  ' done',
-  '}'
- ].join('\n');
+ const retained=state!=='empty';
+ const common=retained?key(id).replace('/Common/',''):'';
+ const global=retained?key(id).replace('/Common/','Common/'):'';
+ return String.raw`cache_inventory(){
+ local kind expected
+ for kind in transparent resolver validating-resolver; do
+  expected=''
+  if [[ $kind = ${retained?kind(id):'none'} ]]; then
+   expected='${common}'
+  fi
+  tmsh -q -c "cd /Common; list ltm dns cache $kind" </dev/null 2>&1 | LC_ALL=C awk -v want="$expected" '
+   NR==1 && want!="" && $0==want " {" {next}
+   NR==2 && $0=="    description Regional" {next}
+   NR==3 && $0=="}" {next}
+   {bad=1}
+   END{exit bad || NR!=(want==""?0:3)}' || return 1
+ done
+ tmsh -q -c 'cd /; list recursive' </dev/null 2>&1 | LC_ALL=C awk -v want='${global}' '
+  phase==1 {if($0!="    description Regional")bad=1;phase=2;next}
+  phase==2 {if($0!="}")bad=1;phase=0;next}
+  tolower($0)~/^[ \t]*\/?ltm[ \t]+dns[ \t]+cache([ \t]|$)/ {
+   if(want=="" || $0!=want " {" || found)bad=1
+   phase=1;found=1;next
+  }
+  /^[a-z][a-z0-9-]* [a-z][a-z0-9-]* .*\{( \})?$/ {other=1}
+  END{exit !other || bad || phase || found!=(want!="")}' || return 1
+}`;
 }
 export function cacheProgram(ref,state){
  check(arguments.length===2&&ref?.disposableCopy===true&&['F5BIGIP1','F5BIGIP2'].includes(ref.name)&&

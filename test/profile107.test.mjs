@@ -118,7 +118,7 @@ test('the unlicensed copy is a provisioning observation with no task verdicts',(
  assert.ok(Object.values(blocked.restoration).every(v=>v===true));
 });
 test('the original DNS diagnostic requires empty namespaces and discarded transactions',()=>{
- assert.equal(dnsScope(),'db86590d502cbfa335727672af79c1f3544849368b576cf9157153f8dd24c8db');
+ assert.equal(dnsScope(),'0a9a7944480c877ef35228eadd696c84c4c03f540b314bb015277885a046e007');
  const h='2'.repeat(64);
  for(const modules of originals){
   const ref={modules,running:h,saved:h,boot:h};
