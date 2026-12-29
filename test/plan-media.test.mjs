@@ -32,8 +32,8 @@ sys global-settings {
 `;
 const changed=listing(speed,speed);
 function run(refs,input=changed){
- const r=spawnSync(bash,['--noprofile','--norc','-c',helper+'\nset -o pipefail\nstudio_media_listing "$refs"'],
-  {input,encoding:'utf8',env:{...process.env,refs},timeout:10000,windowsHide:true});
+ const r=spawnSync(bash,['--noprofile','--norc','-c',helper+'\nset -o pipefail\nstudio_media_listing "$refs" < <(printf %s "$fixture")'],
+  {encoding:'utf8',env:{...process.env,refs,fixture:input},timeout:10000,windowsHide:true});
  assert.ifError(r.error);
  assert.equal(r.stderr,'');
  return r;
