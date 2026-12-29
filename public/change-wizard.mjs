@@ -1211,10 +1211,10 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
        });
      }else{
        heading.textContent=approved===evidence?'Simulation complete':'Review this revision again';
-       note('No deployment performed. You can keep the plan and its verified rollback for review.');
+       note('No deployment performed by this simulation. You can keep the plan and its verified rollback for review.');
        content.append(saveProof(true),
          saveProof(false));
-       if(livePlans?.())note('For live review, go back to Approval with a single-device plan. No device changes were made by this simulation.');
+       if(livePlans?.())note('If you started a separate live action, open Deployment status in Studio to check the result. For a new live review, go back to Approval with a single-device plan.');
        else note('Deployment disabled. Verify the target state, live rollback and post-change readback before deploying. No post-change checks ran.');
        const execute=btn('Execute changes',()=>{});execute.disabled=true;buttons.append(execute,btn('Finish',()=>dialog.close(),true));
      }

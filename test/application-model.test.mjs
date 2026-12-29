@@ -5,9 +5,41 @@ import {readFileSync,existsSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {nativePath} from '../lib/plan-runtime.mjs';
 import {draft,sampleConfig,inventory,applicationPlan,assess,emptyBase,compareApps} from '../public/application-model.mjs';
+import {applicationLiveLimits} from '../public/applications.mjs';
+import {compileProposal} from '../lib/verified-plan.mjs';
 
 const shop=()=>({...draft(),name:'shop',hostname:'shop.example.com',vip:'192.0.2.10',
  members:[{address:'192.0.2.31',port:'80'},{address:'192.0.2.32',port:'8080'}]});
+test('application guidance explains each incompatible command without weakening the typed proposal',()=>{
+ let supported=0;
+ for(const tls of [false,true])for(const count of [1,2])for(const kind of ['HTTP','TCP'])for(const monitor of ['tcp','none']){
+  const d={...shop(),tls,kind,monitor,members:shop().members.slice(0,count)};
+  const plan=applicationPlan(d),before=structuredClone(d);
+  const message=applicationLiveLimits(d,plan).join(' ');
+  assert.equal(message.includes('HTTP listener profile'),kind==='HTTP');
+  assert.equal(message.includes('multiple backends'),count>1);
+  assert.equal(message.includes('health monitor'),monitor!=='none');
+  assert.deepEqual(d,before);
+  if(plan.typed){
+   supported++;
+   assert.equal(message,'');
+   assert.equal(compileProposal(plan.batch).length,3);
+  }else{
+   assert.match(message,/Keep the protections and redundancy/);
+   assert.throws(()=>compileProposal(plan.batch),/UNSUPPORTED_TASK/);
+  }
+ }
+ assert.equal(supported,2);
+ const advanced={...shop(),balance:'least-connections-member',waf:true,useGit:true,url:'https://example.org/team/store'};
+ const findings=applicationLiveLimits(advanced,applicationPlan(advanced),{rollback:false,route:false,tx:{change_report:{decision:'BLOCK'}}}).join(' ');
+ for(const text of ['custom load balancing','security attachments','Git review','rollback is unverified','route is unconfirmed','blocking findings'])
+  assert.ok(findings.includes(text));
+ const d=draft(inventory(sampleConfig)[0]);
+ d.members[0].address='192.0.2.33';
+ const imported=applicationLiveLimits(d,applicationPlan(d)).join(' ');
+ assert.match(imported,/adding members to an existing pool/);
+ assert.doesNotMatch(imported,/health monitor|HTTP listener|multiple backends/);
+});
 async function inspect(mode,base,change,target,flow){
  const ctx={TextEncoder,TextDecoder,atob,postMessage:r=>ctx.result=r};
  runInNewContext(readFileSync(new URL('../public/offline-worker.js',import.meta.url),'utf8'),ctx);

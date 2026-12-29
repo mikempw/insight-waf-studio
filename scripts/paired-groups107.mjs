@@ -1,0 +1,60 @@
+// Build-time cross-check. Each fixed proposal has historical VE evidence.
+// A group here is neither a new general-purpose operation nor a claim of
+// packaged deployment coverage on Windows, Linux and Docker.
+import {isDeepStrictEqual as same} from 'node:util';
+import {compileProposal,inverseLines} from '../lib/verified-plan.mjs';
+import {requireExtendedQualification} from '../lib/extended-qualification.mjs';
+import {catalog,prepare} from '../public/change-wizard.mjs';
+import {ve107Command,ve107Form,ve107Profile,ve107Proposal} from '../public/ve-scope107.mjs';
+
+const selections=[
+ ['cache',['ltm-dns','Cache']],
+ ['resolver',['ltm-dns','Resolver']],
+ ['app',['app','Application service']],
+ ['dos',['afm','DoS profile'],['security','DoS protection']],
+ ['linked',['apm','Access policy'],['apm','Access profile']],
+ ['filter',['swg','URL filter']],
+ ['bot',['security','Bot defense']]
+];
+const active=['apm','asm','ltm'];
+const levels=new Map(active.map(id=>[id,'nominal']));
+const check=ok=>{if(!ok)throw Error('FIXED_GROUP_MISMATCH')};
+const identity=({module,task})=>[module,task];
+
+function group(family,choices){
+ const first=ve107Form(...choices[0]);
+ const {change,undo,scope}=first;
+ const rows=compileProposal(change);
+ // Both DoS labels select one command. The two access tasks form one
+ // ordered transaction and have to be undone together, profile first.
+ check(same(rows.map(identity),family==='dos'?choices.slice(0,1):choices));
+ check(rows.every(row=>row.family===(['filter','bot'].includes(family)?'protection':'paired107')));
+ check(rows.map(row=>row.command).join('\n')===change&&same(inverseLines(rows,undo),undo.split('\n')));
+ check(requireExtendedQualification(rows)===true&&ve107Command(change)===first);
+ for(const choice of choices){
+  const form=ve107Form(...choice);
+  check(form.family===family&&form.change===change&&form.undo===undo&&form.scope===scope&&
+   form.separate===!['filter','bot'].includes(family)&&ve107Proposal(form.rows)===form);
+  check(same(form.rows.map(identity),family==='linked'?choices:[choice]));
+  const {changes,holds,rollbackOrder}=prepare(form.rows,levels);
+  check(!holds.length&&same(changes.map(identity),form.rows.map(identity))&&
+   changes.every(row=>row.adapter.mode==='fixed')&&same(changes.map(row=>row.command),form.commands)&&
+   form.commands.join('\n')===change&&same(rollbackOrder,changes.map(row=>row.key).reverse()));
+ }
+ return {family,tasks:choices.map(([module,task])=>({module,task})),change,undo,scope};
+}
+
+export function pairedGroups107(){
+ const offered=catalog.flatMap(([module,,...tasks])=>tasks.filter(task=>ve107Form(module,task)).map(task=>[module,task]));
+ const groups=[];
+ if(same(ve107Profile,active)&&offered.length===9){
+  for(const [family,...choices] of selections){
+   if(!choices.every(choice=>offered.some(entry=>same(entry,choice))))continue;
+   try{groups.push(group(family,choices))}catch{/* Omit the entire affected group. */}
+  }
+ }
+ const rowCount=groups.reduce((n,group)=>n+group.tasks.length,0);
+ const verified=rowCount===9&&groups.length===7&&new Set(groups.map(group=>group.change)).size===7;
+ return {verified,active:[...active],level:'nominal',rowCount,groups,
+  limitation:'Exact proposals on disposable VE copies only. Each requires an enrolled target check. These observations do not establish application behavior or coverage on every packaged platform.'};
+}

@@ -32,6 +32,8 @@ const reasons={
  MCPD_INVERSE_UNCONFIRMED:'The forward check passed, but the BIG-IP could not validate the batch together with its inverse. Review the rollback and split unrelated objects into separate changes.',
  MCPD_UNCONFIRMED:'The controller did not receive a complete validation response. Check device health and the last recorded state before retrying.',
  MCPD_REJECTED:'MCPD did not confirm the transaction and its reversal. Check dependencies on the device.',
+ COMMIT_UNCONFIRMED:'The BIG-IP may have committed the change. Studio lost confirmation before it could verify the new state or recovery.',
+ POST_STATE:'The BIG-IP may have committed the change. Studio could not confirm a distinct, complete configuration after submission.',
  POST_INVERSE:'The BIG-IP applied the change, but Studio could not validate the rollback commands against the new configuration. Compare the affected objects with the reviewed rollback and check service health.',
  POST_DRIFT:'The BIG-IP applied the change, but Studio could not confirm that the configuration stayed stable. Check device readiness and service health, then compare the running configuration with the deployment journal.',
  SERVICE:'The enrolled service failed its health check.',
@@ -69,9 +71,10 @@ export function planActions(parent,api,change,current=()=>true,target=null){
     const code=/\(([A-Z_]+)\)/.exec(e.message)?.[1];
     const reason=reasons[code]||(code?.startsWith('RUST_')?reasons.RUST_REJECTED:null);
     const postCommit=code==='POST_INVERSE'||code==='POST_DRIFT';
-    add('h3',postCommit?'Rollback unconfirmed after deployment':'Deployment needs attention');
+    const uncertain=code==='COMMIT_UNCONFIRMED'||code==='POST_STATE';
+    add('h3',uncertain?'Deployment outcome unknown':postCommit?'Rollback unconfirmed after deployment':'Deployment needs attention');
     add('p',e.message+' '+(reason||'Check controller enrollment, connectivity and the last recorded state.'));
-    if(postCommit)add('p','Do not retry deployment or rollback. Check deployment status and preserve the journal until you confirm the current state.');
+    if(postCommit||uncertain)add('p','Do not retry deployment or rollback. Check deployment status and preserve the journal until you confirm the current state.');
     else if(op==='deploy'||op==='rollback')add('p','Do not retry an uncertain write. Check the journal first.');
     action('Check deployment status','status',{});
    }
@@ -146,6 +149,15 @@ export function planActions(parent,api,change,current=()=>true,target=null){
   if(status==='AVAILABLE'){
    add('p','No pending deployment on '+r.management+'.');
    if(change)action('Check on enrolled BIG-IP','review',{change});
+   return;
+  }
+  if(status==='DISPATCHING'||status==='RESTORING'){
+   add('h3',status==='DISPATCHING'?'Deployment unconfirmed':'Rollback unconfirmed');
+   add('p','BIG-IP '+r.management+' · Journal stage '+status);
+   add('p','These are the reviewed commands. The journal cannot confirm which changes are currently active.');
+   if(typeof r.change==='string'&&r.change){add('strong','Reviewed change');add('pre',r.change)}
+   if(typeof r.undo==='string'&&r.undo){add('strong','Reviewed rollback');add('pre',r.undo)}
+   add('p','Do not run these commands or retry a write. Preserve the journal and compare it with the running configuration and service health.');
    return;
   }
   if(status==='REVIEWED'&&r.change!==change){

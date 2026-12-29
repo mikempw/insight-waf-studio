@@ -118,6 +118,17 @@ untouched_after(){
  [[ $format = 2 && -n ${interface_refs:-} ]] &&
  value=$(other changed active) && [[ $value = "$untouched" ]]
 }
+# The raw snapshot does not cover the separately scoped peer inventory.
+# Recheck it after controller waits and inverse rehearsal, and after undo.
+has_scoped_peers(){
+ [[ -n ${paired_kind:-} || ${extension_kind:-} = 'security bot-defense profile' ||
+    ${extension_kind:-} = 'apm url-filter' ]]
+}
+check_scoped_phase(){
+ has_scoped_peers || return 0
+ local value
+ value=$(other "$1") && [[ $value = "$untouched" ]]
+}
 expected=$first
 guard_submission || exit 81
 phase=original
@@ -152,17 +163,14 @@ restore(){
  [[ $expected = "$changed" && $changed != "$original" ]] &&
  guard_submission && untouched_after && batch "${reverse[@]}" || return 1
  pending=no
+ check_scoped_phase changed || return 1
  commit "${reverse[@]}" || return 1
  if [[ $format = 2 && -n $monitor_keys$reverse_monitor_keys${interface_refs:-} ]]; then
   monitor_keys="$reverse_monitor_keys" wait_monitors "$original" || return 1
  else same "$original" || return 1
  fi
  expected=$original
- if [[ -n ${paired_kind:-} ]];then
-  local restored
-  restored=$(paired_other original) && [[ $restored = "$untouched" ]] || return 1
- fi
- guard_submission
+ check_scoped_phase original && guard_submission
 }
 # A dropped controller channel rolls back only a known, stable post-image.
 cleanup(){
@@ -176,6 +184,7 @@ read_verb(){ IFS= read -r -u 3 -t 110 verb; }
 read_verb && guard_submission || exit 87
 if [[ $action = review && $verb = CLOSE ]];then echo CLOSED; exit 0; fi
 if [[ $action = deploy && $verb = APPLY ]];then
+ check_scoped_phase original || exit 87
  commit "${forward[@]}" || exit 88
  # A monitor can report "checking" during its first interval. Do not
  # retain that transient state. A settled failure still needs the exact
@@ -197,7 +206,10 @@ if [[ $action = deploy && $verb = APPLY ]];then
  guard_submission || { echo POST_DRIFT; exit 92; }
  echo "$readiness"
  read_verb && guard_submission || exit 93
- if [[ $verb = RETAIN && $readiness = REVERSIBLE ]];then pending=no; echo RETAINED; exit 0; fi
+ if [[ $verb = RETAIN && $readiness = REVERSIBLE ]];then
+  if has_scoped_peers;then check_scoped_phase changed && guard_submission || exit 93;fi
+  pending=no; echo RETAINED; exit 0
+ fi
 fi
 [[ $verb = RESTORE && ( $action = rollback || $pending = yes ) ]] && restore || exit 94
 echo RESTORED

@@ -7,6 +7,31 @@ const views=['Guided','Technical','Expert'];
 const labelFor=app=>app.vip?app.vip+':'+app.port:'Other listener';
 const json=value=>JSON.stringify(value,null,2);
 const list=items=>items.join(', ')||'None listed';
+// Explain existing holds only. The typed plan and the controller still decide
+// whether the user can request a live review.
+export function applicationLiveLimits(d,plan,result){
+ const reasons=[];
+ if(!plan.typed){
+  if(d.app)reasons.push('adding members to an existing pool');
+  else{
+   if(d.kind==='HTTP')reasons.push('the HTTP listener profile');
+   if(d.members.length>1)reasons.push('multiple backends in one pool');
+   if(d.monitor!=='none')reasons.push('a health monitor in the pool creation command');
+   if(d.balance!=='round-robin')reasons.push('a custom load balancing mode');
+  }
+  if(!reasons.length)reasons.push('the generated service commands');
+ }
+ const messages=[];
+ if(reasons.length)messages.push('Live application deployment does not support '+new Intl.ListFormat('en',{type:'disjunction'}).format(reasons)+'. Keep the protections and redundancy your service needs. You can simulate and export this plan.');
+ if(plan.intents.length)messages.push('The requested security attachments still need a verified recovery path.');
+ if(d.useGit)messages.push('This plan requires a Git review. Export the plan for your repository workflow.');
+ if(result){
+  if(!result.rollback)messages.push('Offline rollback is unverified. Check the starting configuration and recovery findings.');
+  if(!result.route)messages.push('The client route is unconfirmed. Check the listener, pool and test request.');
+  if(result.tx.change_report?.decision==='BLOCK')messages.push('Resolve the blocking findings in the offline review.');
+ }
+ return messages;
+}
 export function applications({$,el,download,verifier,api,livePlans,offlineEdition}){
  const dialog=$('applicationDialog');
  let d,step=0,view='Guided',result=null,complete=false,screen='editor',epoch=0,busy=false;
@@ -257,8 +282,8 @@ export function applications({$,el,download,verifier,api,livePlans,offlineEditio
   if(strategies.indexOf(d.strategy)>=3)field(deploy,'targets',d.strategy==='Single device'?'Management IPv4':'Targets in order, separated by commas');
   if(d.strategy==='Single device'){
    try{
-    if(!applicationPlan({...d,strategy:'Offline simulation',useGit:false}).typed)
-     deploy.append(note('This application uses operations outside the live adapter. You can simulate and export it.','appWarn'));
+    const plan=applicationPlan({...d,strategy:'Offline simulation',useGit:false});
+    for(const message of applicationLiveLimits(d,plan))deploy.append(note(message,'appWarn'));
    }catch{ /* Full validation runs before leaving Delivery. */ }
   }
   if(strategies.indexOf(d.strategy)>3)deploy.append(note('Planning only. This controller cannot execute group deployments.','appWarn'));
@@ -372,8 +397,10 @@ export function applications({$,el,download,verifier,api,livePlans,offlineEditio
    }));
   }
   if(d.strategy==='Single device'){
-   if(!plan.typed||plan.intents.length||plan.git||!result.rollback||!result.route||result.tx.change_report?.decision==='BLOCK')
-    body.append(note('This plan is outside the available live operations. Export it for review. No device changes are enabled.','appWarn'));
+   if(!plan.typed||plan.intents.length||plan.git||!result.rollback||!result.route||result.tx.change_report?.decision==='BLOCK'){
+    body.append(note('Live deployment is unavailable for this plan.','appWarn'));
+    for(const message of applicationLiveLimits(d,plan,result))body.append(note(message,'appWarn'));
+   }
    else if(!livePlans())body.append(note('Sign in to the connected controller as an administrator for live review.','appWarn'));
    else{
     const checked=result,revision=epoch;
@@ -386,7 +413,8 @@ export function applications({$,el,download,verifier,api,livePlans,offlineEditio
  function approve(){
   if(!result?.ready){go(4);return}
   const plan=applicationPlan(d);
-  body.append(note(complete?'Simulation complete. No configuration was sent to a device.':'This confirms the simulation only. Device changes require a separate target review.','appNote'));
+  body.append(note(complete?'Simulation complete. The simulation did not send commands to a device.':'This confirms the simulation only. Device changes require a separate target review.','appNote'));
+  if(livePlans())body.append(note('If you started a separate live action, open Deployment status in Studio to check the result.'));
   summary(plan);
   const back=group('Verified rollback','The offline engine restored the starting configuration and the original connection path.');
   back.append(el('pre',result.tx.generated_rollback.script));

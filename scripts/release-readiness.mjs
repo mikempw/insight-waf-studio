@@ -284,6 +284,14 @@ if(args.length===0){
   product.status='HOLD';
  }
  const {paired106}=await import('./qualification-106.mjs');
+ const {pairedGroups107}=await import('./paired-groups107.mjs');
+ product.studioTransactions.fixed107=pairedGroups107();
+ if(!product.studioTransactions.fixed107.verified){
+  product.blockers.push('Restore the seven exact VE proposals, their wizard selections and paired rollback evidence.');
+  product.deploymentEnabled=false;
+  product.productionReady=false;
+  product.status='HOLD';
+ }
  product.studioTransactions.extendedTrialsVerified=standalone.length===18&&extendedSamples.length===5&&additionalSamples.length===5&&
   moduleSamples.length===8&&new Set(standalone.map(r=>r.module+'/'+r.task)).size===18;
  if(!product.studioTransactions.extendedTrialsVerified){
