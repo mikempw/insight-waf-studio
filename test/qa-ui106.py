@@ -259,6 +259,15 @@ def walkthrough(args, token, additional, modules):
                 flow.get_by_text("Practice inverse and readback checks offline", exact=True).click()
                 click(flow, "Run worked example")
                 expect(flow).to_contain_text("No command ran, no device was contacted and rollback remains unverified.")
+                if args.check_linked_record and module == "apm" and task in ("Access policy", "Access profile"):
+                    summary = flow.get_by_text("How both lab VEs restored the linked APM example", exact=True)
+                    summary.click()
+                    details = summary.locator("..")
+                    expect(details.locator("pre")).to_have_count(2)
+                    expect(details.locator("pre").last).to_have_text(
+                        "delete apm profile access /Common/qa_ap\ndelete apm policy access-policy /Common/qa_access")
+                    click(flow, "Check draft against listings")
+                    expect(summary).to_have_count(0)
                 preview = flow.locator(".commandPreview")
                 if (module, task) == schedule:
                     status = flow.get_by_label("Automatic downloads (true or false)", exact=True)
@@ -349,6 +358,7 @@ def main():
     parser.add_argument("runtime", choices=("windows", "linux", "docker"))
     parser.add_argument("package", help="Extracted package directory or local image tag")
     parser.add_argument("--port", type=int, required=True)
+    parser.add_argument("--check-linked-record", action="store_true", help="Require the 1.07 APM worked example and draft separation")
     parser.add_argument("--node", default="node", help="Node 24 path for Linux")
     parser.add_argument("--wsl-docker-root", action="store_true", help="Use the WSL root Docker client, keeping the container unprivileged")
     parser.add_argument("--screenshots", help="Optional synthetic screenshots directory")

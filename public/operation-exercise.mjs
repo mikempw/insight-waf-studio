@@ -71,6 +71,20 @@ export function exerciseOperation(draft,before,after){
   nativeVerified:false,rollbackVerified:false,productionApproved:false,deploymentEnabled:false};
 }
 
+// Only the worked example can show this recorded sequence. Keep the two
+// transactions separate from the draft, report.inverse and delivery plan.
+function accessExample(el){
+ const panel=el('details');
+ const steps=['Access policy','Access profile'].map(task=>typed(extendedOperation('apm',task)).row.command);
+ panel.append(el('summary','How both lab VEs restored the linked APM example'),
+  el('p','The lab created both objects in one transaction. The profile also requires the default log setting.'),
+  el('pre',steps.join('\n')),
+  el('p','After confirming all 13 generated objects, Studio validated a separate inverse. The profile must be removed first.'),
+  el('pre','delete apm profile access /Common/qa_ap\ndelete apm policy access-policy /Common/qa_access'),
+  el('p','Both TMOS 17.5.1.6 lab copies returned to their original configuration. The lab did not test sign-in or existing sessions. This record applies only to these example objects.'));
+ return panel;
+}
+
 export function renderExercise({content,el,op,read}){
  const sample=sampleFor(op);
  if(!sample)return ()=>{};
@@ -107,10 +121,12 @@ export function renderExercise({content,el,op,read}){
     el('p','Typed command preview'),el('pre',report.commands.join('\n')));
    if(report.inverse.length)output.append(el('p','Proposed inverse in reverse order'),el('pre',report.inverse.join('\n')));
    for(const message of report.findings)output.append(el('p',message));
+   if(example&&op.module==='apm'&&['Access policy','Access profile'].includes(op.task))
+    output.append(accessExample(el));
    if(report.controls.unchangedRefused&&report.controls.duplicateRefused)
     output.append(el('p','The unchanged and duplicate listings were both rejected.'));
    if(report.controls.existingRefused)output.append(el('p','The changed listing was rejected as a new starting state.'));
-   output.append(el('p','Only selected fields were compared. No command ran, no device was contacted and rollback remains unverified.'));
+   output.append(el('p','Only selected fields were compared for this draft. No command ran, no device was contacted and rollback remains unverified.'));
   }catch{
    output.append(el('p','Check the draft fields and use complete, sanitized listings of at most 65,536 characters each. No result is available.'));
   }
