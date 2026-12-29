@@ -11,6 +11,8 @@ import {PassThrough,Writable} from 'node:stream';
 import test from 'node:test';
 import {hash} from '../lib/live-verify.mjs';
 import {vectors} from './module106-survey.mjs';
+import {accessVectors} from './access107.mjs';
+import {linkedInventory} from './linked107-inventory.mjs';
 import {detachedInventory} from './detached107-inventory.mjs';
 import survey from '../evidence/module-106-survey.json' with {type:'json'};
 import {detachedLifecycleProgram,detachedLifecycleScope} from './detached107-lifecycle.mjs';
@@ -23,7 +25,10 @@ const ref={name:'F5BIGIP1',modules:trialProfile,disposableCopy:true,target:hash(
 const events=['READY CREATE','READBACK','INVERSE_VALIDATED','READY DELETE','RESTORED'];
 const codes={app:'REJECTED 01020036:3',dos:'REJECTED 01070295:3'};
 const missing='MISSING REJECTED 01020036:3'; // synthetic control, not a claim about the disposable copies
-const pair=family=>vectors().find(([id])=>id===family).slice(1).flat();
+const pair=family=>{
+ const [create,remove]=vectors().find(([id])=>id===family).slice(1).flat();
+ return [create,family==='app'?'delete sys application service /Common/qa_app.app/qa_app':remove];
+};
 const body=readFileSync(new URL('detached107-lifecycle.sh',import.meta.url),'utf8').replaceAll('\r\n','\n');
 test('two detached shapes bind the measured combined rejection, exact inverse, inventory and guard bytes',()=>{
  for(const [family,combined] of Object.entries(codes)){
@@ -32,7 +37,8 @@ test('two detached shapes bind the measured combined rejection, exact inverse, i
   assert.equal(detachedLifecycleScope(family),hash(JSON.stringify(['107/detached-lifecycle',trialProfile,family,
    create,remove,combined,hash(inventory),hash(body)])));
   assert.equal(survey.reports.length,2);
-  for(const {result} of survey.reports)
+  // Historical combined evidence used a flat service name. Never transfer it to the nested inverse.
+  if(family==='dos')for(const {result} of survey.reports)
    assert.deepEqual(result.checks.find(c=>c.id===family),{id:family,forward:'CLEAN',combined});
   for(const name of ['F5BIGIP1','F5BIGIP2']){
    const code=detachedLifecycleProgram({...ref,name},family);
@@ -194,7 +200,7 @@ sha256sum(){
  echo SAVED
 }
 empty_objects(){ [[ ! -e held ]]; }
-retained_object(){ [[ -f held ]]; }
+retained_object(){ [[ -f held && ! -e partial ]]; }
 owned(){ [[ -f held ]]; }
 tmsh(){
  case "$*" in
@@ -218,31 +224,48 @@ tmsh(){
 }
 fake_pty(){
  local normal='user@(ve)(cfg-sync Standalone)(Active)(/Common)(tmos)' cmd body='' answer validated=no
+ local proposal="$create" inverse_batch="$remove"
+ if [[ -n "$next_create" ]];then proposal+="|$next_create";inverse_batch+="|$next_remove";fi
  printf '%s# ' "$normal"
  while IFS= read -r cmd; do
   printf '%s\r\n' "$cmd"
   case "$cmd" in
    'create cli transaction') ;;
-   "$create"|"$remove")
-    body="$body$cmd"
+   "$create"|"$remove"|"$next_create"|"$next_remove")
+    [[ -n "$cmd" ]] || return 1
+    # Refuse only command two of the actual guarded batch after the
+    # validation-only control for that direction has already passed.
+    if [[ ( "$SYNTHETIC_FAULT" = reject-profile && "$phase" = CREATE && "$cmd" = "$next_create" && "$body" = "$create" ) ||
+          ( "$SYNTHETIC_FAULT" = reject-policy && "$phase" = DELETE && "$cmd" = "$next_remove" && "$body" = "$remove" ) ]];then
+     printf '%s\n' "$cmd" >> rejected
+     printf 'Syntax Error: simulated rejection\r\n[batch mode]%s# ' "$normal"
+     continue
+    fi
+    if [[ -n "$body" ]];then body+='|';fi
+    body+="$cmd"
     printf 'Command added to the current transaction\r\n' ;;
    'submit cli transaction validate-only')
     case "$body" in
-     "$create$remove")
+     "$proposal|$inverse_batch")
       if [[ "$object" == *qa_app ]];then printf '01020036:3: object missing\r\n'
       else printf '01070295:3: combined refusal\r\n';fi ;;
-     "$create") [[ ! -e held ]] || return 1;validated=yes ;;
-     "$remove") if [[ -e held ]]; then validated=yes;else printf '01020036:3: missing\r\n';fi ;;
+     "$proposal") [[ ! -e held ]] || return 1;validated=yes ;;
+     "$inverse_batch")
+      if [[ ! -e held ]];then printf '01020036:3: missing\r\n'
+      elif [[ "$SYNTHETIC_FAULT" = inverse-control ]];then printf '01070295:3: simulated refusal\r\n'
+      else validated=yes;fi ;;
+     "$remove") [[ ! -e held ]] || return 1; printf '01020036:3: missing\r\n' ;;
      *) return 1 ;;
     esac ;;
    'submit cli transaction')
+    printf '%s\n' "$body" >> submissions
     [[ "$validated" = yes ]] || return 1
-    if [[ "$body" = "$create" && ! -e held ]];then
+    if [[ "$body" = "$proposal" && ! -e held ]];then
      : > held
-    elif [[ "$body" = "$remove" && -f held ]];then
-     rm -- held || return 1
+     if [[ "$SYNTHETIC_FAULT" = partial-create ]];then : > partial;fi
+    elif [[ "$body" = "$inverse_batch" && -f held ]];then
+     if [[ "$SYNTHETIC_FAULT" = partial-delete ]];then : > partial;else rm -- held || return 1;fi
     else return 1;fi
-    echo "$body" >> submissions
     printf '%s# ' "$normal";continue ;;
    'delete cli transaction')
     if [[ -n "$body" ]];then
@@ -260,17 +283,25 @@ fake_pty(){
 }
 `;
 
-for(const family of Object.keys(codes))test(family+' full simulated guest exchanges both permissions and confirms restoration',{skip,timeout:180000},async t=>{
+const linked=accessVectors().find(([id])=>id==='access-pair').slice(1);
+const scenarios=[
+ ...[...Object.keys(codes),'linked'].map(family=>({family,exit:0,writes:2})),
+ ...[['reject-profile',86,0],['partial-create',87,1],['inverse-control',88,1],
+  ['reject-policy',89,1],['partial-delete',90,2]].map(([fault,exit,writes])=>({family:'linked',fault,exit,writes}))
+];
+for(const {family,fault='',exit,writes} of scenarios){
+const id=family+(fault?'-'+fault:'');
+test(id+(fault?' stops without replay or a restoration receipt':' full simulated guest exchanges both permissions and confirms restoration'),{skip,timeout:180000},async t=>{
  const cwd=mkdtempSync(join(tmpdir(),'studio-detached-synthetic-'));
  t.after(()=>rmSync(cwd,{recursive:true,force:true}));
- const entry=new URL('../lib/plan-runtime.mjs?simulated-'+family,import.meta.url).href;
+ const entry=new URL('../lib/plan-runtime.mjs?simulated-'+id,import.meta.url).href;
  let child,stderr='';
  const spawnLocal=(_path,args)=>{
   const loader=args.at(-1);
   assert.ok(loader.startsWith("/bin/bash -c 'IFS= read -r frame"));
   child=spawn(bash,['--noprofile','--norc','--login','-c','export PATH=/usr/bin:/bin; '+loader],{
    cwd,stdio:['pipe','pipe','pipe'],windowsHide:true,timeout:150000,
-   env:{HOME:cwd,PATH:'/usr/bin:/bin',...(process.platform==='win32'?{SystemRoot:process.env.SystemRoot}:{})}});
+   env:{HOME:cwd,PATH:'/usr/bin:/bin',SYNTHETIC_FAULT:fault,...(process.platform==='win32'?{SystemRoot:process.env.SystemRoot}:{})}});
   child.stderr.on('data',b=>stderr+=b.toString());
   return child;
  };
@@ -279,13 +310,13 @@ for(const family of Object.keys(codes))test(family+' full simulated guest exchan
  const loaderHook=registerHooks({resolve(name,ctx,next){
   if(name==='node:child_process'&&ctx.parentURL===entry){
    intercepted=true;
-   return {shortCircuit:true,url:'data:text/javascript,export const spawn=globalThis.syntheticDetachedSpawn#'+family};
+   return {shortCircuit:true,url:'data:text/javascript,export const spawn=globalThis.syntheticDetachedSpawn#'+id};
   }
   return next(name,ctx);
  }});
  const runtime=await import(entry).finally(()=>{loaderHook.deregister();delete globalThis.syntheticDetachedSpawn});
  assert.ok(intercepted);
- const reference={...ref,running:hash('sys provision ltm { }\n'),saved:hash('SAVED\n'),point:hash('guest-simulation'+family)};
+ const reference={...ref,running:hash('sys provision ltm { }\n'),saved:hash('SAVED\n'),point:hash('guest-simulation'+id)};
  const guest=['-T','-F','/dev/null','-S','/synthetic/socket','-oBatchMode=yes','-oProxyCommand=false','--','root@192.0.2.91'];
  inode=1;
  let launchError;
@@ -293,7 +324,9 @@ for(const family of Object.keys(codes))test(family+' full simulated guest exchan
   const generated=detachedLifecycleProgram(reference,family);
   const escape=s=>s.replaceAll("'","'\\''");
   assert.ok(frame.includes(escape(generated)));
-  const adapted=generated.replace(detachedInventory(family),'').replace(/lock=\/var\/run\/insight-studio-priority94[\s\S]*?\nguard_snapshot\(\)\{/,
+  const inventory=family==='linked'?linkedInventory():detachedInventory(family);
+  assert.ok(generated.includes(inventory));
+  const adapted=generated.replace(inventory,'').replace(/lock=\/var\/run\/insight-studio-priority94[\s\S]*?\nguard_snapshot\(\)\{/,
    ()=>appliance+'\nguard_snapshot(){').replace(/coproc LAB \{ [^\n]+/g,'coproc LAB { fake_pty; }')
    .replaceAll('/var/tmp','.');
   assert.doesNotMatch(adapted,/\/bin\/script|\/var\/run|flock |mkdir |rmdir /);
@@ -306,16 +339,31 @@ for(const family of Object.keys(codes))test(family+' full simulated guest exchan
  };
  let callbacks=0;
  try{
-  const result=await detachedLifecycle(guest,()=>{callbacks++;return true},reference,family);
-  assert.deepEqual(result.events,events);
-  assert.equal(result.missingDelete,missing.slice(8));
-  assert.equal(result.combined,codes[family]);
-  assert.equal(callbacks,4);
-  assert.deepEqual(readFileSync(join(cwd,'submissions'),'utf8').trimEnd().split('\n'),pair(family));
-  assert.equal(existsSync(join(cwd,'held')),false);
+  const batches=family==='linked'?linked:pair(family).map(cmd=>[cmd]);
+  const execute=()=>detachedLifecycle(guest,()=>{callbacks++;return true},reference,family);
+  if(fault){
+   await assert.rejects(execute(),{message:writes?'DETACHED_LIFECYCLE_RECOVERY_REQUIRED':'DETACHED_LIFECYCLE_SEQUENCE'});
+   await assert.rejects(execute(),/REPLAY/);
+  }else{
+   const result=await execute();
+   assert.deepEqual(result.events,events);
+   assert.equal(result.missingDelete,missing.slice(8));
+   assert.equal(result.combined,family==='linked'?'REJECTED 01070295:3':codes[family]);
+   assert.equal(result.proposal,hash(batches[0].join('\n')));
+   assert.equal(result.inverse,hash(batches[1].join('\n')));
+   assert.equal(result.status,'RESTORED');
+  }
+  assert.equal(child.exitCode,exit);
+  assert.equal(callbacks,fault?writes+1:4);
+  const log=name=>existsSync(join(cwd,name))?readFileSync(join(cwd,name),'utf8').trimEnd().split('\n'):[];
+  assert.deepEqual(log('submissions'),batches.slice(0,writes).map(batch=>batch.join('|')));
+  assert.deepEqual(log('rejected'),fault.startsWith('reject-')?[batches[writes][1]]:[]);
+  assert.equal(existsSync(join(cwd,'held')),!!fault&&writes>0);
+  assert.equal(existsSync(join(cwd,'partial')),fault.startsWith('partial-'));
   assert.equal(stderr,'');
  }catch(error){
   if(launchError)throw launchError;
   assert.fail(error.message+' callbacks='+callbacks+' exit='+child?.exitCode+' '+stderr.slice(0,500));
  }
 });
+}

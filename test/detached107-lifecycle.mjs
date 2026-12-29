@@ -38,9 +38,11 @@ function fixture(family){
  const app=family==='app';
  const object=app?'sys application service /Common/qa_app':'security dos profile /Common/qa_dos';
  const create='create '+object+(app?' template none':' description qa');
- const remove='delete '+object;
+ // "template none" creates the service in its generated application folder.
+ // Test the observed nested path for every delete, including the controls.
+ const remove='delete '+object+(app?'.app/qa_app':'');
  const combined=app?'REJECTED 01020036:3':'REJECTED 01070295:3';
- check(same(vectors().filter(([id])=>id===family),[[family,[create],[remove]]]));
+ check(same(vectors().filter(([id])=>id===family),[[family,[create],['delete '+object]]]));
  const inventory=detachedInventory(family);
  check(typeof inventory==='string'&&['empty_objects','retained_object','owned'].every(fn=>
   inventory.split(fn+'()').length===2));
