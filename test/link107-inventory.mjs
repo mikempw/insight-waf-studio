@@ -172,7 +172,7 @@ export function linkTrialInventory(){
  check(projector.split(old).length===2);
  const live=projector.replace(old,observed);
  const file=live
-  .replace(' rest.update(line)',' rest.update(line)\n if lines==1 and line.startswith(b"#TMSH-VERSION: "): continue');
+  .replace(' rest.update(line)',' rest.update(line)\n if lines==1 and line.startswith(b"#TMSH-VERSION: "): continue\n if not depth and line==b"\\x0a": continue');
  const read=linkInventory().replace(projector,live).replace('sha256sum /config/bigip_gtm.conf | digest','digest < /config/bigip_gtm.conf');
  return read+`
 link_original=$link_checkpoint

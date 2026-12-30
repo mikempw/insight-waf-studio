@@ -93,7 +93,7 @@ function run(fault,status,events){
  assert.ok(assignments.startsWith('\nboot=')&&assignments.endsWith("combined='MERGE_ONLY'"));
  assert.ok(fragment.startsWith('link_read() (')&&!fragment.includes('/config/bigip_gtm.conf'));
  const cwd=mkdtempSync(join(tmpdir(),'studio-link107-'));
- const header='#TMSH-VERSION: 17.5.1.6\n';
+ const header='#TMSH-VERSION: 17.5.1.6\n\n';
  const values={before,post,provision,fault,body:link107.create,savedBaseline:header+before,
   savedPost:header+dc.replaceAll('Common/','/Common/')+link.replaceAll('Common/','/Common/')+before,
   dc:dc.replaceAll('Common/',''),link:link.replaceAll('Common/',''),postHash:hash(post)};
@@ -122,6 +122,7 @@ test('postimage drift and an inconclusive inverse leave the disposable copy for 
  run('post',87,'LDVM');
  run('monitor',87,'LDVM');
  run('gtm-extra',87,'LDVM');
+ run('gtm-spacing',87,'LDVM');
  run('gtm-monitor',87,'LDVM');
  run('gtm-late',90,'LDVMIX');
  run('inverse',88,'LDVM');
@@ -169,7 +170,8 @@ tmsh(){
   '-q load sys config merge file '*)
    [[ ! -e owned ]] && cmp -s "$7" <(printf '%s' "$body") || return 1
    printf M >>events; : >owned
-   if [[ $fault == gtm-extra ]];then printf '%s' "$savedPost" | sed 's/lc.invalid/other.invalid/' >gtm.conf
+   if [[ $fault == gtm-spacing ]];then printf '%s' "$savedPost" | sed '/^$/d' >gtm.conf
+   elif [[ $fault == gtm-extra ]];then printf '%s' "$savedPost" | sed 's/lc.invalid/other.invalid/' >gtm.conf
    elif [[ $fault == gtm-monitor ]];then printf '%s' "$savedPost" | sed 's/bigip_link/other_link/' >gtm.conf
    else printf '%s' "$savedPost" >gtm.conf;fi
    echo "Loading configuration... $7" ;;
