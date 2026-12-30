@@ -143,6 +143,29 @@ test('a supplied signature result cannot silently override the active inline dra
  }
 });
 
+test('the supplied blocking observation cannot override a contradictory attack signature violation in the draft',()=>{
+ const input=wafReleaseExample(signature);
+ const named={name:'VIOL_ATTACK_SIGNATURE',block:true};
+ const run=settings=>verifyWafRelease(signature,input,documentOf(JSON.stringify({policy:{
+  name:input.change.policy,enforcementMode:'blocking',signatures:[{signatureId:input.change.signatureId,performStaging:false}],
+  'blocking-settings':settings
+ }})));
+ const other={name:'VIOL_METHOD',block:false};
+ assert.equal(run({violations:[other,named]}).localReleaseMatched,true);
+ for(const settings of [null,{$ref:'unresolved'},{$action:'delete',violations:[named]},
+  ...[[{...named,block:false}],[{...named,block:'true'}],[named,named],[{...named,$action:'delete'}],
+   [{...named,$ref:'private-reference'}],null].map(violations=>({violations}))]){
+  const result=run(settings);
+  assert.equal(result.status,'BLOCK');
+  assert.equal(result.localReleaseMatched,false);
+  assert.match(result.blockers.join(' '),/VIOL_ATTACK_SIGNATURE/);
+  assert.deepEqual(result.restore,[]);
+  assert.deepEqual(result.restoreDiff,[]);
+  assert.ok(!JSON.stringify(result).includes('private-reference'));
+  limits(result);
+ }
+});
+
 test('installed signature, revision, membership and effective flags remain distinct from inline overrides',()=>{
  for(const mutate of [
   r=>r.original.installed.signatureId++,r=>r.applied.installed.isUserDefined=true,

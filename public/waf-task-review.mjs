@@ -135,6 +135,16 @@ function checkDraft(task,doc,expectedName,applied,change,requireMatch){
   requireMatch(Object.hasOwn(entry,change.setting)&&
    settings.every(k=>!Object.hasOwn(entry,k)||entry[k]===applied.rule[k]),
    'The selected inline override or another explicit signature flag differs from the applied rule. Check the draft and staging state.');
+  // Individual signature flags cannot override a disabled violation.
+  // A minimal draft may omit the section and use the observed effective flag.
+  if(Object.hasOwn(p,'blocking-settings')){
+   const blocking=p['blocking-settings'];
+   const violations=blocking?.violations;
+   const matches=Array.isArray(violations)?violations.filter(v=>v?.name==='VIOL_ATTACK_SIGNATURE'):[];
+   const inline=value=>object(value)&&!('$action' in value)&&!('$ref' in value);
+   requireMatch(inline(blocking)&&matches.length===1&&inline(matches[0])&&matches[0].block===applied.attackSignatureBlock,
+    'Check VIOL_ATTACK_SIGNATURE in the draft. Supply one explicit blocking violation that matches the observed setting.');
+  }
  }
 }
 

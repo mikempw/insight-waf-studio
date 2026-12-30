@@ -108,6 +108,20 @@ const tasks=[
    if(duplicates(state.rules.map(rule=>rule.host)))block('Use one unambiguous decision per host.');
    return {rules:state.rules.map(r=>r.host+' '+r.action+(r.chain?' '+r.chain:'')).join(', '),defaultAction:state.defaultAction};
   },
+  impact(before,after,warnings){
+   // Compare only unambiguous exact hosts. Renaming a rule can remove
+   // inspection for the original host even if its chain is unchanged.
+   if([before,after].some(s=>duplicates(s.rules.map(r=>r.host))))return;
+   const proposed=new Map(after.rules.map(r=>[r.host,r.action]));
+   for(const {host,action} of before.rules){
+    const next=proposed.get(host)??after.defaultAction;
+    if(action===next||next==='inspect')continue;
+    const decision=(proposed.has(host)?'explicit ':'default ')+next;
+    warnings.push(host+' would move from '+action+' to '+decision+'. '+(next==='block'?
+     'Confirm that blocking this host is intended or keep its original rule.':
+     'Traffic would skip inspection. Keep the original rule or review the exception.'));
+   }
+  },
   restore:'Restore the previous rule order, chain choices and default decision. Check inspected, bypassed and blocked connections and certificate behavior.'
  }
 ];
@@ -133,6 +147,7 @@ function entry(spec){
   }
   const original=inspect(input.before,'Original configuration'),proposal=inspect(input.after,'Proposed configuration');
   if(input.before.name!==input.after.name)blockers.push('Review one existing object without renaming it.');
+  else spec.impact?.(input.before,input.after,warnings);
   const restore=['Confirm the saved export still matches the original topology and the installed SSLO package. Stop on drift.'];
   for(const key of Object.keys(original)){
    if(original[key]===proposal[key])continue;

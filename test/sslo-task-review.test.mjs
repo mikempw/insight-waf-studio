@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {reviews} from '../public/sslo-task-review.mjs';
+import {taskComparison} from '../public/task-comparison.mjs';
 import {buildTriple} from '../public/rc91-triple-builder.mjs';
 import {taskEvidence} from '../public/task-evidence.mjs';
 import {groups} from './rc29-module-groups.mjs';
@@ -125,4 +126,54 @@ test('security policy binds inspect actions to known chains and distinguishes sc
   rule.host=host;
   assert.throws(()=>policy.review(draft));
  }
+});
+
+test('policy review explains when a removed host inherits the default or an explicit block replaces inspection',()=>{
+ for(const prior of ['inspect','bypass']){
+  const draft=clone(policy);
+  if(prior==='bypass')Object.assign(draft.before.rules[0],{action:prior,chain:null});
+  draft.after.rules[0].host='replacement.example.invalid';
+  const removed=outcome(policy,draft,'REVIEW');
+  assert.match(removed.warnings.join(' '),/app\.example\.invalid.*default block/);
+  assert.match(removed.restore.join(' '),new RegExp('app\\.example\\.invalid '+prior));
+  draft.after.rules.push({host:'app.example.invalid',action:'block',chain:null});
+  const explicit=outcome(policy,draft,'REVIEW');
+  assert.match(explicit.warnings.join(' '),/app\.example\.invalid.*explicit block/);
+  assert.doesNotMatch(explicit.warnings.join(' '),/app\.example\.invalid.*default block/);
+ }
+});
+
+test('policy review distinguishes lost inspection from a chain change or redundant block',()=>{
+ const draft=clone(policy);
+ assert.doesNotMatch(outcome(policy,draft,'REVIEW').warnings.join(' '),/app\.example\.invalid/);
+ draft.after.rules[0].host='replacement.example.invalid';
+ draft.after.defaultAction='bypass';
+ const missing=outcome(policy,draft,'BLOCK');
+ assert.match(missing.warnings.join(' '),/app\.example\.invalid.*default bypass/);
+ draft.after.defaultAction='block';
+ Object.assign(draft.before.rules[0],{action:'block',chain:null});
+ assert.doesNotMatch(outcome(policy,draft,'REVIEW').warnings.join(' '),/app\.example\.invalid/);
+});
+
+test('the comparison form shows effective host changes and clears them on edit',()=>{
+ const el=(tag,textContent='')=>({tag,textContent,children:[],setAttribute(){},
+  append(...items){this.children.push(...items)},replaceChildren(...items){this.children=items}});
+ const content=el('main'),visit=node=>[node,...node.children.flatMap(visit)];
+ taskComparison({module:'sslo',task:policy.task,content,el,drafts:new Map()});
+ const input=visit(content).find(n=>n.tag==='textarea');
+ const compare=visit(content).find(n=>n.textContent==='Compare settings');
+ const text=()=>visit(content).map(n=>n.textContent).join(' ');
+ const draft=JSON.parse(input.value);
+ draft.after.rules[0].host='new.example.invalid';
+ input.value=JSON.stringify(draft);
+ input.oninput();
+ compare.onclick();
+ assert.match(text(),/app\.example\.invalid would move from inspect to default block/);
+ assert.match(text(),/MCPD acceptance and rollback remain unverified/);
+ draft.after.rules.push(...draft.before.rules);
+ input.value=JSON.stringify(draft);
+ input.oninput();
+ assert.doesNotMatch(text(),/default block/);
+ compare.onclick();
+ assert.doesNotMatch(text(),/would move/);
 });
