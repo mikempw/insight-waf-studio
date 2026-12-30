@@ -50,7 +50,60 @@ const suffix='ltm rule Common/other {\nwhen HTTP_REQUEST { return }\n}\n'+
  'security log profile "Common/Log all requests" { }\n';
 const base=prefix+suffix;
 const levels='sys provision ltm {\n    level nominal\n}\nsys provision fps {\n    level nominal\n}\nsys provision pem {\n    level none\n}\n';
-const body='    description qa\n';
+const body=`    alert-path /Synthetic1/
+    alert-token-header Synthetic1
+    app-service none
+    auto-transactions {
+        strong-integrity {
+            parameter Synthetic1
+        }
+    }
+    config-location /Synthetic1/
+    cookies {
+        client-side Synthetic1
+        components-state Synthetic1
+        encryption-disabled Synthetic1
+        fingerprint Synthetic1
+        html-field-obfuscation Synthetic1
+        malware-forensic Synthetic1
+        malware-guid Synthetic1
+        rules Synthetic1
+        secure-alert Synthetic1
+        secure-channel Synthetic1
+        transaction-data Synthetic1
+        user-inspection Synthetic1
+        user-name Synthetic1
+    }
+    description qa
+    fingerprint {
+        location /Synthetic1.js
+    }
+    forensic {
+        alert-path /Synthetic1/
+        cloud-config-path /Synthetic1/
+        exe-location /Synthetic1.js
+        self-post-location /Synthetic1.js
+        skip-path /Synthetic1/
+    }
+    javascript-location /Synthetic1/
+    javascript-removal-location /Synthetic1.js
+    malware {
+        bait-location /Synthetic1.js
+        flash-cookie-location /Synthetic1.js
+        same-domain-scripts-validation-header Synthetic1
+        self-bait-header Synthetic1
+        source-integrity-location /Synthetic1/
+    }
+    phishing {
+        alert-path /Synthetic1/
+        css-attribute-name Synthetic1
+        css-location /Synthetic1.js
+        image-location /Synthetic1.js
+    }
+    referrer-info-header Synthetic1
+    risk-engine-path /Synthetic1/
+    suggested-username-header Synthetic1
+`;
 const local='security anti-fraud profile qa_fraud {\n'+body+'}\n';
 const root=local.replace('qa_fraud','Common/qa_fraud');
 const post=prefix+root+suffix;
@@ -162,13 +215,15 @@ test('only the owned FPS stanza may be projected out of the measured namespace',
  projections(rows);
 });
 
-test('retention and removal require one description-only profile and unchanged recursive sibling bytes',{skip},()=>{
+test('retention and removal require the exact generated profile shape and unchanged recursive sibling bytes',{skip},()=>{
  const rows=[['local',local,hash(body)],['namespace',root],['owned',post,hash(body)],
   ['owned',post.replace('Common/qa_fraud','/Common/qa_fraud'),hash(body)],
   ['namespace',root+root],['namespace',local],['owned',post+root],
   ['owned',post.replace('hostname ','hostname  ')],['owned',base],
   ['owned',post.replace('Common/qa_fraud','Other/qa_fraud')]];
- for(const bad of [root,local.slice(0,-1),local+local,local+'Warning\n',local.replace('qa_fraud','qa_fps'),
+ for(const bad of [local.replace(body,'    description qa\n'),local.replace('app-service none','app-service linked'),
+  local.replace('Synthetic1','../example'),local.replace('Synthetic1','x;quit'),local.replace('Synthetic1','x'.repeat(65)),
+  local.replace('javascript-location','another-location'),root,local.slice(0,-1),local+local,local+'Warning\n',local.replace('qa_fraud','qa_fps'),
   local.replace(body,body+body),local.replace(body,body+'    app-service Common/other\n'),
   local.replace('description qa','description "qa"'),local.replace('description qa','description new'),
   local.replace('description qa','description qa; quit'),local.replace(body,''),
@@ -179,6 +234,7 @@ test('retention and removal require one description-only profile and unchanged r
   rows.push(['owned',left+root+right,false,left+right]);
  projections(rows);
  run([['retained_object',true],['owned',true],
+  ['owned',false,{listing:local.replace('Synthetic1','Synthetic2')}],
   ['owned',false,{listing:local.replace('    description','  description')}],
   ['owned',false,{namespace:root.replace('    description','  description')}],
   ...['levels','namespace','listing','everything'].map(fault=>['owned',false,{fault}])]);
