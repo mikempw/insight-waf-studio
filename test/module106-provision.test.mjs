@@ -126,7 +126,7 @@ for(const [i,ref] of references.entries()){
 test('incomplete, changed or ambiguous original state never reaches validation',{skip},()=>{
  for(const fault of ['version','batch','peer','unready','missing','duplicate','enabled','extra','failed','populated']){
   const r=simulate(1,fault);
-  assert.equal(r.status,81,fault);
+  assert.equal(r.status,fault==='batch'?80:81,fault);
   assert.equal(r.stdout+r.stderr,'',fault);
  }
 });

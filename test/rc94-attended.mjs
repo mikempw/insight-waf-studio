@@ -34,7 +34,7 @@ export function trialCode(){
   'attended-matrix.mjs','ve-corpus.mjs','../offline/src/probe.sh','attended-wizard.mjs','attended-service-recovery.mjs','attended-self.mjs','attended-http.mjs','attended-idle.mjs','interface-recovery.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
   '../lib/cache107-inventory.mjs','../lib/detached107-inventory.mjs','../lib/linked107-inventory.mjs','../lib/validation-probe107.mjs','../lib/paired107.mjs','../lib/paired107.sh','../lib/qualification107.mjs','../lib/protection-qualification107.mjs','../evidence/cache-107-live.json','../evidence/detached-107-live.json','../evidence/protection-107-live.json','../public/ve-scope107.mjs','../public/plan-actions.mjs',
   '../lib/rule107-inventory.mjs','../lib/cgnat107-inventory.mjs','../lib/template107.mjs','file107-merge.sh',
-  'profile107.mjs','linked107-inventory.mjs','detached107-inventory.mjs','detached107-lifecycle.mjs','detached107-lifecycle.sh',
+  'profile107.mjs','carrier107-save.mjs','linked107-inventory.mjs','detached107-inventory.mjs','detached107-lifecycle.mjs','detached107-lifecycle.sh',
   'bot107-diagnostic.mjs','bot107-diagnostic.py','cache107-lifecycle.mjs','cache107-lifecycle.sh','cache107.mjs','access107.mjs','module106-provision.mjs','module106-survey.mjs','module106-grant.mjs','module106-exercise.mjs','combined107-exercise.mjs',
   '../lib/gtm-model106.mjs','../lib/gtm-inventory106.sh','../lib/afm-model106.mjs','../lib/afm-inventory106.sh',
   '../lib/profiles-model106.mjs','../lib/profiles-inventory106.sh','../lib/carrier107.mjs','../lib/carrier107.sh','../lib/protection107.mjs','../lib/protection107.sh',
@@ -164,6 +164,29 @@ export async function exercise(scope,host,sockets,anchor,step,side){
    result.deploymentEnabled===false&&result.productionApproved===false&&result.trafficVerified===false);
   record(key+'-result',result);
   return result;
+ }
+ if(step==='carrier-save'){
+  const {priorCarrierRequest,saveProgram}=await import('./carrier107-save.mjs');
+  check(scope==='workflow94'&&current()&&grant.expires>Date.now()+660000);
+  const ref=priorCarrierRequest(grant,side,root),key=step+side;
+  record(key+'-intent',{step,side,fixture:grant.wizardFixture});
+  const result=await isolatedModule(links[index],index,ref,'provision',async(guest,client,confirm)=>{
+   await confirm();
+   check(current()&&same(ref,priorCarrierRequest(grant,side,root)));
+   record(key+'-dispatch',{step,side,fixture:grant.wizardFixture});
+   const r=spawnSync('/usr/bin/ssh',[...guest,"bash -c '"+saveProgram(ref).replaceAll("'","'\\''")+"'"],{input:'',
+    stdio:['pipe','pipe','ignore'],encoding:'utf8',timeout:75000,maxBuffer:128});
+   if(r.status!==0||r.stdout!=='SAVED\n'){
+    console.error('Carrier save unconfirmed',Number.isInteger(r.status)?r.status:'transport');
+    throw Error('CARRIER_SAVE_UNCONFIRMED');
+   }
+   check(current());
+   return {result:'REQUESTED',modules:ref.modules,savedChanged:true,
+    provisioningVerified:false,rollbackVerified:false,productionApproved:false,deploymentEnabled:false};
+  });
+  check(current());
+  record(key+'-result',result);
+  return {...result,result:'OBSERVED',status:'REQUESTED'};
  }
  const carrier=step==='carrier-provision'||step==='carrier-restore';
  const combined=step==='combined-provision'||step==='combined-survey';

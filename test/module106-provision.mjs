@@ -74,7 +74,8 @@ function program(ref,combined){
   .replace('stty cols 2048; tmsh -q','stty cols 2048; timeout --foreground -k 1 30 tmsh -q');
  const length='(( $# == '+forward.length+' ))';
  const commit=submitProgram().replace('commit_priority() (','commit_copy() (').replace('(( $# == 1 ))',length);
- const lock=read('lib/live-guard.sh').replace('guard_submission(){','check_baseline(){');
+ const lock=read('lib/live-guard.sh').replace('guard_submission(){','check_baseline(){')
+  .replace("|grep -q 'Failover active'","| grep 'Failover active' >/dev/null");
  check(interactive.includes('timeout -k 2 35')&&interactive.includes('timeout --foreground')&&
   commit.includes('commit_copy() (')&&commit.includes(length)&&lock.includes('check_baseline(){')&&
   commit.includes("guard_submission && send_line 'submit cli transaction'"));
@@ -88,7 +89,7 @@ baseline(){
  check_baseline || return 1
  stored=$(sha256sum /config/bigip.conf /config/bigip_base.conf | digest) && [[ "$stored" = "$saved" ]] || return 1
  tmsh -q list cm device one-line | awk 'END{exit NR!=1 || $1!="cm" || $2!="device" || NF<4}' || return 1
- tmsh -q show sys mcp-state | grep -qw full-config-load-succeed || return 1
+ tmsh -q show sys mcp-state | grep -w full-config-load-succeed >/dev/null || return 1
  active=$(tmsh -q list sys provision level | LC_ALL=C awk '
   $1=="sys" && $2=="provision" && NF==4 && $3~/^[a-z][a-z0-9-]*$/ && $4=="{" {
    if(module || seen[$3]++)bad=1
@@ -118,7 +119,8 @@ discard(){
  local report
  report=$(interactive_check "$@") && [[ "$report" = CLEAN ]] && baseline
 }
-[[ "$mode" = PTY && "$first" = "17.5.1.6 0.0.25 nominal Standalone $running "* ]] && baseline || exit 81
+[[ "$mode" = PTY ]] || exit 80
+[[ "$first" = "17.5.1.6 0.0.25 nominal Standalone $running "* ]] && baseline || exit 81
 discard "\${forward[@]}" || exit 82
 discard "\${inverse[@]}" || exit 83
 discard "\${forward[@]}" "\${inverse[@]}" || exit 84
