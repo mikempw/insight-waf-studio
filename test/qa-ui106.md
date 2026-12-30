@@ -8,7 +8,7 @@ Add `--ve107` for the development branch. Chrome checks all nine fixed selection
 
 When the two file operations have paired receipts, add `--paired-files` together with `--ve107`. The driver then checks the three additional labels, the actual declaration bytes and inverse at review, and the applicable provisioning guidance. An internal operation ID must never be presented as TMSH.
 
-For the full 1.07 walkthrough pass `--ve107 --check-linked-record --paired-files --carrier-files --fps-files`. Check for 15 fixed selections, 12 distinct proposals and all 62 wizard tasks. The FPS check requires the exact declaration and the FPS and LTM provisioning guidance.
+For the full 1.07 walkthrough pass `--ve107 --check-linked-record --paired-files --carrier-files --fps-files --attachment`. Check for 16 fixed selections, 13 distinct proposals and all 62 wizard tasks. The FPS check requires the exact declaration and the FPS and LTM provisioning guidance.
 
 Supply a free port between 18000 and 60000 for each run. Use the path to the extracted **Insight Studio** folder on Windows or **Studio-Operator-1.06** on Linux. From Windows, the Linux and Docker options use the default WSL distribution. On a Linux host they use local binaries. Use `--node /absolute/path/to/node` for Linux if Node 24 is outside PATH. The Docker image must already be local. Use a tag beginning with `insight-controller:` or `insight-studio-controller:`.
 

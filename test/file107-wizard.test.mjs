@@ -3,11 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
 import {file107Entries,pairedFileFamilies} from '../public/file-scope107.mjs';
-import {ve107Form} from '../public/ve-scope107.mjs';
+import {ve107Form,pairedAttachment107} from '../public/ve-scope107.mjs';
 
-async function fixture(families){
+async function fixture(families,attachment=false){
  const path=new URL('../public/',import.meta.url);
- const query='?file-test='+families.join(',');
+ const query='?file-test='+families.join(',')+'&attachment='+attachment;
  const source='export * from '+JSON.stringify(new URL('file-scope107.mjs',path).href)+
   ';export const pairedFileFamilies=Object.freeze('+JSON.stringify(families)+');';
  const loader=registerHooks({resolve(name,ctx,next){
@@ -16,6 +16,12 @@ async function fixture(families){
    if(['./ve-scope107.mjs','./plan-actions.mjs'].includes(name))return next(name+query,ctx);
   }
   return next(name,ctx);
+ },load(url,ctx,next){
+  const result=next(url,ctx);
+  if(!url.endsWith('/ve-scope107.mjs'+query))return result;
+  const source=String(result.source).replace(/export const pairedAttachment107=(?:true|false);/,
+   'export const pairedAttachment107='+attachment+';');
+  return {...result,source};
  }});
  try{
   const load=name=>import(new URL(name+'.mjs'+query,path));
@@ -24,6 +30,7 @@ async function fixture(families){
 }
 const families107=['rule','template','lsn','napt','fps'];
 const enabled=await fixture(families107);
+const attached=await fixture(families107,true);
 const rows=file107Entries.flatMap(entry=>entry.choices.map(choice=>({entry,choice})));
 
 test('only paired families offer fixed selections, with the nine command selections unchanged',async()=>{
@@ -112,6 +119,100 @@ function dom(t){
 }
 const target='192.0.2.21',receipt='1'.repeat(64);
 const visit=node=>[node,...(node.children||[]).flatMap(visit)];
+
+test('attachment requires its own paired selection, the empty listener and one exact return-only iRule',async t=>{
+ const el=dom(t);
+ const form=attached.ve107Form('irules','Rule attachment');
+ assert.equal(!!ve107Form('irules','Rule attachment'),pairedAttachment107);
+ assert.equal(enabled.ve107Form('irules','Rule attachment'),null);
+ assert.equal(enabled.ve107Command(form.change),null);
+ assert.equal(enabled.ve107Proposal(form.rows),null);
+ assert.ok(enabled.prepare(form.rows).holds.length);
+ assert.equal(form.family,'attach');
+ assert.equal(form.separate,false);
+ assert.equal(form.change,'modify ltm virtual /Common/qa_vip rules { /Common/qa_rule }');
+ assert.equal(form.undo,'modify ltm virtual /Common/qa_vip rules none');
+ assert.match(form.scope,/return-only HTTP_REQUEST.*no rules.*qa_origin/);
+ assert.ok(Object.isFrozen(form)&&Object.isFrozen(form.commands)&&Object.isFrozen(form.rows[0]));
+ const [choice]=form.rows;
+ for(const profile of ['asm','apm']){
+  const levels=new Map([['ltm','nominal'],[profile,'nominal'],['afm','none']]);
+  const {changes,holds}=attached.prepare(form.rows,levels);
+  assert.deepEqual(holds,[]);
+  assert.equal(changes[0].command,form.change);
+  assert.equal(changes[0].rollbackPreview,form.undo);
+  assert.deepEqual(changes[0].adapter.reviewDependencies,[profile,'ltm']);
+  for(const [id,level] of [['ltm','none'],[profile,'minimum'],['afm','nominal'],[profile==='asm'?'apm':'asm','nominal']]){
+   const bad=new Map(levels).set(id,level);
+   assert.equal(attached.ve107Levels(bad,form),false);
+   const blocked=attached.prepare(form.rows,bad);
+   assert.ok(blocked.holds.length);
+   assert.equal(blocked.changes[0].command,null);
+  }
+ }
+ const {ve107,...draft}=choice;
+ for(const rows of [[draft],[{...choice,object:'/Common/other'}],[{...choice,value:'/Common/other'}],
+  [{...choice,command:form.change}],[{...choice,[Symbol()]:form.undo}],[choice,choice],[choice,...attached.ve107Form('ltm','iRule').rows]]){
+  assert.equal(attached.ve107Proposal(rows),null);
+  assert.ok(attached.prepare(rows).holds.length);
+ }
+ for(const [w,selection] of [[enabled,form],[attached,null],[attached,{...form}]]){
+  const parent=el('main');
+  w.planActions(parent,()=>assert.fail('unselected change contacted the controller'),form.change,()=>true,target,selection);
+  assert.deepEqual(visit(parent).filter(n=>n.tag==='button').map(n=>n.textContent),['Check deployment status']);
+ }
+});
+
+test('row 9 wizard displays attachment and detachment, rejects stale review and sends only the intended change',async t=>{
+ const el=dom(t),nodes=new Map(),calls=[];
+ const $=id=>{if(!nodes.has(id))nodes.set(id,el('div'));return nodes.get(id)};
+ const all=()=>[...visit($('flowContent')),...visit($('flowButtons'))];
+ const find=title=>all().find(n=>n.tag==='button'&&n.textContent===title);
+ const click=async title=>{
+  assert.ok(find(title),title);
+  await find(title).onclick();
+  assert.equal($('flowError').textContent,'',title);
+ };
+ const set=(title,value)=>{
+  const label=all().find(n=>n.tag==='label'&&n.textContent===title);
+  label.children[0].value=value;label.children[0].oninput();
+ };
+ const {change,undo}=attached.ve107Form('irules','Rule attachment');
+ const preview=()=>{
+  const values=all().filter(n=>n.tag==='pre').map(n=>n.textContent);
+  assert.ok(values.includes(change)&&values.includes(undo));
+  assert.ok(all().some(n=>n.textContent?.includes('only ASM and LTM or only APM and LTM')));
+ };
+ const api=async(path,args)=>{
+  calls.push([path,args]);
+  return {status:({'deployment/review':'REVIEWED','deployment/deploy':'RETAINED','deployment/rollback':'RESTORED'})[path],
+   change,undo,management:target,risks:[],receipt};
+ };
+ attached.changeWizard({$,el,work:{state:()=>({})},api,livePlans:()=>true,verifier:{}});
+ $('allModules').onclick();
+ const grid=all().find(x=>x.className==='moduleGrid');
+ grid.children.find(x=>x.children[0].textContent.startsWith('IRULES · ')).onclick();
+ set('Task','Rule attachment');
+ preview();
+ await click('Add fixed configuration');
+ preview();
+ await click('Continue to dry run');
+ set('Strategy (planning only)','Single device');
+ await click('Choose targets');
+ set('Planned device names or groups',target);
+ await click('Repository');await click('Review plan');
+ preview();
+ assert.ok(!find('Verify offline')&&!find('Check on trusted VE'));
+ const stale=find('Check on enrolled BIG-IP');
+ await click('Back');await click('Review plan');
+ await stale.onclick();
+ assert.deepEqual(calls,[]);
+ await click('Check on enrolled BIG-IP');
+ assert.ok(all().some(n=>n.textContent?.includes('combined rollback')));
+ await click('Approve and deploy to '+target);
+ await click('Roll back on '+target);
+ assert.deepEqual(calls,[['deployment/review',{change}],['deployment/deploy',{receipt}],['deployment/rollback',{receipt}]]);
+});
 
 test('all six synthetic wizard routes display the file and inverse and submit only the lookup ID for review',async t=>{
  const el=dom(t);

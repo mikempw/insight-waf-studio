@@ -4,12 +4,18 @@ import {extendedOperation} from './extended-operations.mjs';
 import {file107Entries,file107Proposal,pairedFileFamilies} from './file-scope107.mjs';
 
 export const ve107Profile=Object.freeze(['apm','asm','ltm']);
+// Enabling this selection also requires paired evidence in the controller.
+export const pairedAttachment107=true;
+export const attachment107=Object.freeze({
+ change:'modify ltm virtual /Common/qa_vip rules { /Common/qa_rule }',
+ undo:'modify ltm virtual /Common/qa_vip rules none'
+});
 export const ve107Requirement='Requires a standalone BIG-IP on TMOS 17.5.1.6 build 0.0.25 with only APM, ASM and LTM at nominal level.';
 export const file107Module=family=>family==='lsn'||family==='napt'?'cgnat':family==='fps'?'fps':null;
 const fileRequirement='Requires a standalone BIG-IP on TMOS 17.5.1.6 build 0.0.25 with only ASM and LTM or only APM and LTM at nominal level. All other modules must be unprovisioned.';
 export function ve107Levels(levels,form){
  const module=file107Module(form?.family);
- if(form?.merge)return levels instanceof Map&&(!levels.size||(module?[module]:['asm','apm']).some(id=>
+ if(form?.merge||form?.family==='attach')return levels instanceof Map&&(!levels.size||(module?[module]:['asm','apm']).some(id=>
   levels.get('ltm')==='nominal'&&levels.get(id)==='nominal'&&
   [...levels].every(([name,level])=>name==='ltm'||name===id||level==='none')));
  return levels instanceof Map&&(!levels.size||ve107Profile.every(id=>levels.get(id)==='nominal')&&
@@ -58,6 +64,13 @@ define('bot',[row('security','Bot defense','/Common/qa_bot','disabled')],
  'delete security bot-defense profile /Common/qa_bot',
  'Creates a detached profile with strict API mitigation disabled. The comparison below stays separate. This action does not change a listener or apply comparison settings.');
 
+if(pairedAttachment107)forms.push(Object.freeze({
+ family:'attach',...attachment107,commands:Object.freeze([attachment107.change]),
+ rows:Object.freeze([row('irules','Rule attachment','/Common/qa_vip','/Common/qa_rule')]),
+ requirement:fileRequirement,separate:false,
+ scope:'Attach the existing return-only HTTP_REQUEST iRule /Common/qa_rule to /Common/qa_vip. The listener must have no rules. It must use HTTP and TCP on 198.18.77.3 port 80, source 198.18.77.0/29, pool /Common/qa_origin, automap and VLAN /Common/qa_client. Rollback detaches the rule and keeps both objects.'
+}));
+
 // Two task labels refer to the same rule. Neither the dispatch token nor
 // configuration file bytes are commands for the TMSH batch compiler.
 for(const entry of file107Entries){
@@ -86,8 +99,8 @@ export function ve107Proposal(rows){
  for(const [i,expected] of form.rows.entries()){
   const input=rows[i];
   if(!input||Object.getPrototypeOf(input)!==Object.prototype||
-    Object.keys(input).length!==Object.keys(expected).length||
-    !Object.keys(expected).every(k=>Object.hasOwn(input,k)&&input[k]===expected[k]))return null;
+    Reflect.ownKeys(input).length!==Object.keys(expected).length||
+    !Object.keys(expected).every(k=>Object.getOwnPropertyDescriptor(input,k)?.value===expected[k]))return null;
   if(form.family!=='bot'){
    const op=extendedOperation(expected.module,expected.task);
    if(!op||op.compile(expected)!==form.commands[i])return null;

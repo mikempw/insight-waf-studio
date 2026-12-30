@@ -11,6 +11,7 @@ import {hash} from '../lib/live-verify.mjs';
 import {planQualification} from '../lib/plan-qualification.mjs';
 import {requireExtendedQualification} from '../lib/extended-qualification.mjs';
 import {requirePlan as check,compileProposal} from '../lib/verified-plan.mjs';
+import {attachmentEndpoint} from '../lib/attachment107-qualification.mjs';
 import {callPlan} from '../lib/plan-mcp.mjs';
 
 export function servicePolicy(text){
@@ -82,6 +83,8 @@ async function perform(action,args,user,valid){
      // Detached objects and settings must preserve the enrolled service.
      // Do not impose this new precondition on an existing rollback.
      check(policy.before===policy.after,'EXTENDED_SERVICE_POLICY');
+     if(rows[0].family==='paired107'&&rows[0].id==='attach')
+      check(attachmentEndpoint(service,policy),'EXTENDED_SERVICE_POLICY');
      requireExtendedQualification(rows);
     }
    }

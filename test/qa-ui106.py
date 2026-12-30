@@ -366,6 +366,9 @@ def walkthrough(args, token, additional, modules):
                 if args.fps_files:
                     files.add(("fps", "Protection profile"))
                 fixed.update(files)
+            attachment = ("irules", "Rule attachment")
+            if args.attachment:
+                fixed.add(attachment)
             proposals = {}
             for module, label, task, _ in tasks:
                 if (module, task) not in fixed:
@@ -385,11 +388,15 @@ def walkthrough(args, token, additional, modules):
                     assert change.startswith(kind + " {") and undo == "delete " + kind
                     if module == "fps":
                         assert example.locator("pre").first.text_content() == kind + " { description qa }\n"
+                elif (module, task) == attachment:
+                    assert change == "modify ltm virtual /Common/qa_vip rules { /Common/qa_rule }"
+                    assert undo == "modify ltm virtual /Common/qa_vip rules none"
+                    expect(example).to_contain_text("listener must have no rules")
                 else:
                     assert change.startswith("create ") and undo.startswith("delete ")
                 proposals[(module, task)] = (change, undo)
                 click(example, "Add fixed configuration")
-                shown = [change, undo] if (module, task) in files else [change]
+                shown = [change, undo] if (module, task) in files or (module, task) == attachment else [change]
                 expect(flow.locator("#flowContent > pre")).to_have_text(shown)
                 click(flow, "Continue to dry run")
                 flow.locator("#flowContent select").first.select_option(label="Single device")
@@ -409,6 +416,10 @@ def walkthrough(args, token, additional, modules):
                     else:
                         expect(flow).to_contain_text("only ASM and LTM or only APM and LTM")
                     expect(flow).not_to_contain_text("studio-file107-")
+                elif (module, task) == attachment:
+                    expect(flow).to_contain_text("only ASM and LTM or only APM and LTM")
+                    expect(flow).to_contain_text("Rollback after attachment")
+                    expect(flow).to_contain_text("pool /Common/qa_origin")
                 else:
                     expect(flow).to_contain_text("only APM, ASM and LTM at nominal level")
                 expect(flow.get_by_role("button", name="Check on enrolled BIG-IP", exact=True)).to_be_enabled()
@@ -417,7 +428,7 @@ def walkthrough(args, token, additional, modules):
                 page.once("dialog", lambda dialog: dialog.accept())
                 click(flow, "Clear plan")
                 page.click("#allModules")
-            expected = 7 + (2 if files else 0) + (2 if args.carrier_files else 0) + int(args.fps_files)
+            expected = 7 + (2 if files else 0) + (2 if args.carrier_files else 0) + int(args.fps_files) + int(args.attachment)
             assert set(proposals) == fixed and len(set(proposals.values())) == expected
             assert proposals[("afm", "DoS profile")] == proposals[("security", "DoS protection")]
             assert proposals[("apm", "Access policy")] == proposals[("apm", "Access profile")]
@@ -467,6 +478,7 @@ def main():
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--check-linked-record", action="store_true", help="Require the 1.07 APM worked example and draft separation")
     parser.add_argument("--fps-files", action="store_true", help="Require the fixed detached FPS profile selection")
+    parser.add_argument("--attachment", action="store_true", help="Require the fixed return-only iRule attachment")
     parser.add_argument("--carrier-files", action="store_true", help="Require both fixed CGNAT pool selections")
     parser.add_argument("--paired-files", action="store_true", help="Also require the paired file selections with --ve107")
     parser.add_argument("--ve107", action="store_true", help="Check all nine fixed VE selections through enrolled review availability")
@@ -474,6 +486,8 @@ def main():
     parser.add_argument("--wsl-docker-root", action="store_true", help="Use the WSL root Docker client, keeping the container unprivileged")
     parser.add_argument("--screenshots", help="Optional synthetic screenshots directory")
     args = parser.parse_args()
+    if args.attachment and not args.ve107:
+        parser.error("--attachment requires --ve107")
     if args.fps_files and not args.paired_files:
         parser.error("--fps-files requires --paired-files")
     if args.carrier_files and not args.paired_files:

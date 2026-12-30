@@ -13,7 +13,7 @@ paired_environment(){
   NF {exit 1}
   END{
    if(inside||!active["ltm"])exit 1
-   if(kind=="rule"||kind=="template"){
+   if(kind=="rule"||kind=="template"||kind=="attach"){
     if(n!=2||active["apm"]+active["asm"]!=1)exit 1
     print active["apm"]?"apm,ltm":"asm,ltm"
    }else if(kind=="lsn"||kind=="napt"){
@@ -49,13 +49,15 @@ file107_peers() (
  local ltm saved107 templates107 network
  [[ $# = 1 ]] || exit 1
  case "$paired_kind" in
-  rule|lsn|napt|fps) templates107=none ;;
+  rule|lsn|napt|fps|attach) templates107=none ;;
   template)
    templates107=${template_scoped_base:-}
    [[ $templates107 =~ ^[a-f0-9]{64}$ ]] || exit 1 ;;
   *) exit 1 ;;
  esac
- ltm=$(scoped_ltm | digest) || exit 1
+ if [[ $paired_kind = attach ]];then ltm=$(attach_ltm) || exit 1
+ else ltm=$(scoped_ltm | digest) || exit 1
+ fi
  saved107=$(sha256sum /config/bigip.conf /config/bigip_base.conf | digest) || exit 1
  ltm=$(printf "%s %s %s" "$ltm" "$saved107" "$templates107" | digest) || exit 1
  network=$(tmsh -q -c 'cd /; list net vlan recursive; list net route-domain recursive; list net self recursive' 2>/dev/null | digest) || exit 1
@@ -66,6 +68,10 @@ paired_other() (
  [[ $# == 1 && $baseline == '17.5.1.6 0.0.25 nominal Standalone '* ]] && paired_environment >/dev/null || exit 1
  read -r running extras <<< "${baseline#*Standalone }"
  [[ $running =~ ^[a-f0-9]{64}$ ]] || exit 1
+ if [[ $paired_kind = attach ]];then
+  [[ "$running" = "$attach_running" ]] && attach_other "$1" "$extras"
+  exit $?
+ fi
  scoped=$running
  case "$1" in
   original)
@@ -105,7 +111,7 @@ paired_inventory(){
  [[ $phase = original || $phase = changed ]] || return 1
  if [[ $phase = changed ]];then status=PRESENT;fi
  local profile=apm,asm,ltm
- if [[ $paired_kind = rule || $paired_kind = template ]];then
+ if [[ $paired_kind = rule || $paired_kind = template || $paired_kind = attach ]];then
   profile=$(paired_environment) || return 1
   [[ $profile = apm,ltm || $profile = asm,ltm ]] || return 1
  elif [[ $paired_kind = lsn || $paired_kind = napt ]];then
@@ -121,6 +127,9 @@ paired_inventory(){
 paired_preflight(){
  local result expected_code=01020036:3
  case "$paired_kind" in
+  attach)
+   guard_submission && batch "${forward[0]}" "${reverse[0]}" && guard_submission && check_scoped_phase original
+   return $? ;;
   dos|linked) expected_code=01070295:3 ;;
   cache|resolver)
    result=$(interactive_check "${forward[0]}" "${forward[0]}") &&

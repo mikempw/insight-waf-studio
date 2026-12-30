@@ -4,7 +4,7 @@ This is a development record for the [original 41 VE forms](VE-BACKLOG-106.md). 
 
 ## What passed
 
-**15 of 41 forms now have paired results for twelve distinct fixed changes.** The table below covers the first seven configurations. The [detached file tests](#detached-file-tests) cover the iRule and template. The [CGNAT trials](#cgnat-provisioning-and-recovery) cover the two pool declarations. The [FPS profile](#fps-profile) ran separately. The [status table](VE-STATUS-107.md) lists each remaining gap.
+**16 of 41 forms now have paired results for thirteen distinct fixed changes.** The table below covers the first seven configurations. The [detached file tests](#detached-file-tests) cover the iRule and template. The [CGNAT trials](#cgnat-provisioning-and-recovery) cover the two pool declarations. The [FPS profile](#fps-profile) ran separately. The [status table](VE-STATUS-107.md) lists each remaining gap.
 
 The same worker build (`9822dc0`) produced [six paired protection receipts](evidence/protection-107-live.json) and the controller produced [four DNS receipts](evidence/cache-107-live.json). The later [six controller receipts](evidence/detached-107-live.json) add the empty application service, DoS profile and linked access pair. In total **22 committed transactions across seven specific examples** restored their baselines. See the [41-row tracker](VE-STATUS-107.md) for remaining work. No larger configuration, combined change or production adapter inherits their results.
 
@@ -18,7 +18,13 @@ The same worker build (`9822dc0`) produced [six paired protection receipts](evid
 | 17, 18 | One APM policy and profile transaction | Controller restored | Controller restored | Listener, sessions, external storage and packaged delivery |
 | 21 | Detached APM URL filter with the measured description | Linux, Windows, Docker restored | Linux, Windows, Docker restored | SWG provisioning, assignment and filtering |
 
-The [41-row regression](test/ve107-matrix.test.mjs) checks the generator, local comparisons and refusal behavior. The wizard offers a separate fixed choice on fifteen rows including five distinct file proposals. Of the remaining 26, **two preview configuration files, three preview TMSH commands and 21 compare inputs locally**. None of these 26 has paired evidence of committed deployment and rollback. The [original matrix](VE-BACKLOG-106.md) preserves the earlier classifications.
+The [41-row regression](test/ve107-matrix.test.mjs) checks the generator, local comparisons and refusal behavior. The wizard offers a separate fixed choice on sixteen rows including five distinct file proposals. Of the remaining 25, **two preview configuration files, two preview TMSH commands and 21 compare inputs locally**. None of these 25 has paired evidence of committed deployment and rollback. The [original matrix](VE-BACKLOG-106.md) preserves the earlier classifications.
+
+## Existing iRule attachment
+
+[Two attended Linux controller trials](evidence/attachment-107-live.json) used the original module profiles on disposable copies. Studio verified the same HTTP service before, during and after attaching an existing return-only rule. All 96 requests reached the expected backend. Studio checked that the detached rule remained intact, removed the temporary service and compared fresh running and saved inventory with the pretrial values. See [the exact prerequisites and rollback checks](ATTACHMENT-107.md). This covers the lab MCP workflow. Browser simulations exercise the packaged controller separately.
+
+The first F5BIGIP1 attempt stopped at inventory guard 92. The listener listed a disabled server SNI setting. The original parser rejected this field. After checking three live views, we allowed only the disabled value, restarted the disposable copy without saving, verified the baseline and repeated the full trial.
 
 ## Detached file tests
 
@@ -34,11 +40,11 @@ At `7fa3954`, Chrome walked through 62 wizard tasks on disposable Windows, Linux
 
 ## Deploy a fixed configuration on an enrolled VE
 
-Use standalone TMOS 17.5.1.6 build 0.0.25. For the detached protection profile, use only FPS and LTM nominal. For either CGNAT pool, use exactly CGNAT and LTM at nominal level. For the detached iRule or application template, use only ASM and LTM or only APM and LTM at nominal level. For the seven command proposals in the table, use exactly APM, ASM and LTM at nominal level. The controller needs Temporal, a matching enrollment and a healthy HTTP service to check.
+Use standalone TMOS 17.5.1.6 build 0.0.25. For the detached protection profile, use only FPS and LTM nominal. For either CGNAT pool, use exactly CGNAT and LTM at nominal level. For the fixed attachment, detached iRule or application template, use only ASM and LTM or only APM and LTM at nominal level. For the seven command proposals in the table, use exactly APM, ASM and LTM at nominal level. The controller needs Temporal, a matching enrollment and a healthy HTTP service to check.
 
-1. Start an empty **Configure a BIG-IP** plan. Select a task from the table or one of the fixed file examples and open **Fixed configuration tested on both VEs**.
+1. Start an empty **Configure a BIG-IP** plan. Select a task from the table, Rule attachment or a fixed file example and open **Fixed configuration tested on both VEs**.
 2. Check the object names and the recovery commands. Choose **Add fixed configuration**. Your editable draft stays separate. Either DoS label selects the same change. Either APM label adds both objects in dependency order.
-3. Continue to the enrolled target. Choose **Check on enrolled BIG-IP**. Review the live result, the expected change and the rollback. The fixed option cannot overwrite existing objects.
+3. Continue to the enrolled target. Choose **Check on enrolled BIG-IP**. Review the live result, the expected change and the rollback. Creation requires an absent object. The attachment requires the exact existing rule and a listener with no rules.
 4. Confirm the management address and choose **Approve and deploy** only for the displayed plan. Wait for **Running configuration changed**. For a test, choose **Roll back** on the same device and wait for **Configuration and service restored**.
 5. If either operation is unconfirmed, preserve the journal and compare the device inventory and service with the baseline. Do not retry the write.
 
@@ -178,7 +184,7 @@ The two runs yielded 160 observations across both VEs. Each VE saw 46 distinct c
 | --- | --- |
 | 2 | Both the TCP export to port 514 and the disabled defaults passed as separate declarations. This cannot show whether returning to defaults removes a first-use stanza or stops delivery. |
 | 5 | The description-only and version-bounded commands failed at submission. The module requirement stopped at staging. The description-only declaration returned `01070734:3`. Adding a definition with a return-only implementation passed, including a second variant with a presentation field. Neither exercised application generation. |
-| 7–9 | The quoted HTTP_REQUEST command failed at submission with absolute and local names. The detached rule declaration passed. The two new-listener declarations each returned `01070341:3` without the rule and passed when preceded by it. Editing an existing listener remains untested. |
+| 7–9 | The quoted HTTP_REQUEST command failed at submission with absolute and local names. The detached rule declaration passed. The two new-listener declarations each returned `01070341:3` without the rule and passed when preceded by it. A separate paired run edited the existing listener in row 9. |
 | 19 | The LDAP commands stopped at staging on ASM + LTM. APM + LTM returned `01071175:3` without an administrator DN and `01071176:3` after adding it. Both VEs returned `01071176:3` for a declaration with the DN alone. Adding a temporary on-device bind value and disabling pool use passed. No directory login was attempted. |
 | 20 | All five per-request type spellings stopped at staging. ASM + LTM reported an unexpected token and APM + LTM reported invalid syntax. |
 | 29 | The minimal DNS listener and the wizard listener with and without its VLAN were inconclusive. The earlier discarded transaction remains separate evidence. |
@@ -194,7 +200,7 @@ Rows 7, 8, 30, 32, 34, 35 and 39 now offer **Download declaration for offline re
 - Both appliance exports for fixture 44 showed blocking mode despite a request for transparent mode. The editor blocks the exact merge and flags related edits. In the [two-stage offline check](test/waf107-split.test.mjs), detached creation passes. Attachment still has incomplete policy coverage even with a matching manual undo.
 - The provisioning review orders SWG and URLDB changes to prevent a conflicting intermediate state and checks the entitlement needed to restore the old allocation. Platform reviews also reject address conflicts, inappropriate sync or traffic groups and untested sign-in fallback. A role and partition change now restores as one assignment.
 
-These are local checks. None supplies the missing paired deployment receipts for the other 26 tasks.
+These are local checks. None supplies the missing paired deployment receipts for the other 25 tasks.
 
 ## Rechecking the offline model
 

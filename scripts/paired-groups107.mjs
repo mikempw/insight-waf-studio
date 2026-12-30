@@ -6,7 +6,7 @@ import {compileProposal,inverseLines} from '../lib/verified-plan.mjs';
 import {requireExtendedQualification} from '../lib/extended-qualification.mjs';
 import {pairedState} from '../lib/paired107.mjs';
 import {catalog,prepare} from '../public/change-wizard.mjs';
-import {ve107Command,ve107Form,ve107Profile,ve107Proposal} from '../public/ve-scope107.mjs';
+import {pairedAttachment107,ve107Command,ve107Form,ve107Profile,ve107Proposal} from '../public/ve-scope107.mjs';
 import {file107Dispatch,file107Proposal,pairedFileFamilies} from '../public/file-scope107.mjs';
 
 const selections=[
@@ -47,7 +47,7 @@ function group(family,choices){
 }
 
 export function pairedGroups107(){
- const offered=catalog.flatMap(([module,,...tasks])=>tasks.filter(task=>ve107Form(module,task)&&!ve107Form(module,task).merge).map(task=>[module,task]));
+ const offered=catalog.flatMap(([module,,...tasks])=>tasks.filter(task=>ve107Form(module,task)&&!ve107Form(module,task).merge&&ve107Form(module,task).family!=='attach').map(task=>[module,task]));
  const groups=[];
  if(same(ve107Profile,active)&&offered.length===9){
   for(const [family,...choices] of selections){
@@ -127,4 +127,45 @@ export function pairedFiles107(){
  const status=!complete?'HOLD':enabled.length?'VERIFIED':'DISABLED';
  return {status,verified:status==='VERIFIED',enabled,profiles:[...profiles,...(enabled.some(carrier)?carrierProfiles:[]),...(enabled.includes('fps')?fpsProfiles:[])].map(p=>[...p]),level:'nominal',rowCount,groups,
   limitation:'Only the exact detached files listed here are covered on standalone VE copies. Each requires an enrolled target check. Traffic, arbitrary merge files and packaged delivery are outside this evidence.'};
+}
+
+// A listener edit is neither a file creation nor one of the original
+// seven fixed groups. It must qualify separately on both service profiles.
+export function pairedAttachmentGroup107(){
+ const enabled=pairedAttachment107;
+ const offered=catalog.flatMap(([module,,...tasks])=>tasks.filter(task=>ve107Form(module,task)?.family==='attach').map(task=>[module,task]));
+ const groups=[];
+ if(enabled===true&&same(offered,[['irules','Rule attachment']])){
+  try{
+   const first=ve107Form(...offered[0]);
+   const {change,undo,scope}=first;
+   const rows=compileProposal(change);
+   check(rows.length===1&&rows[0].family==='paired107'&&rows[0].id==='attach'&&!rows[0].create&&
+    same(identity(rows[0]),offered[0])&&same(inverseLines(rows,undo),[undo]));
+   check(first.separate===false&&first.merge===undefined&&first.rows.length===1&&same(first.commands,[change])&&
+    ve107Command(change)===first&&ve107Proposal(first.rows)===first);
+   for(const profile of profiles){
+    const {changes,holds,rollbackOrder}=prepare(first.rows,new Map(profile.map(name=>[name,'nominal'])));
+    const [row]=changes;
+    check(!holds.length&&changes.length===1&&same(identity(row),offered[0])&&row.adapter.mode==='fixed'&&
+     row.adapter.extension&&!row.adapter.apply&&row.command===change&&row.rollbackPreview===undo&&same(rollbackOrder,[row.key]));
+    for(const held of [false,true]){
+     const state='STUDIO107 attach '+profile.join(',')+' '+(held?'PRESENT':'ABSENT')+' COMPLETE\n';
+     check(pairedState(rows,state,held)===true);
+    }
+   }
+   for(const conflict of [active,['ltm'],['asm'],...carrierProfiles,...fpsProfiles]){
+    check(prepare(first.rows,new Map(conflict.map(name=>[name,'nominal']))).holds.length>0);
+    let rejected=false;
+    try{pairedState(rows,'STUDIO107 attach '+conflict.join(',')+' ABSENT COMPLETE\n',false)}
+    catch{rejected=true}
+    check(rejected);
+   }
+   check(requireExtendedQualification(rows)===true);
+   groups.push({family:'attach',tasks:[{module:'irules',task:'Rule attachment'}],change,undo,scope});
+  }catch{/* A missing receipt cannot authorize an attachment. */}
+ }
+ const verified=groups.length===1;
+ return {enabled,verified,status:verified?'VERIFIED':enabled===false&&!offered.length?'DISABLED':'HOLD',
+  profiles:profiles.map(p=>[...p]),level:'nominal',rowCount:groups.length,groups};
 }

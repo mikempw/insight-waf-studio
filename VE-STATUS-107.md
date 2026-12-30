@@ -1,8 +1,8 @@
 # Studio 1.07 VE status
 
-**Twelve specific examples completed a committed change and rollback on both VEs.** They relate to fifteen of the [41 original open forms](VE-BACKLOG-106.md) because rows 7 and 8 select the same declaration, rows 15 and 16 issue the same command and rows 17 and 18 run as a linked pair. The other 26 forms still lack a paired result for the requested change. None of these results grants general production deployment.
+**Thirteen specific examples completed a committed change and rollback on both VEs.** They relate to sixteen of the [41 original open forms](VE-BACKLOG-106.md) because rows 7 and 8 select the same declaration, rows 15 and 16 issue the same command and rows 17 and 18 run as a linked pair. The other 25 forms still lack a paired result for the requested change. None of these results grants general production deployment.
 
-In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-107.md#deploy-a-fixed-configuration-on-an-enrolled-ve) on the fifteen paired rows. Changes to names, values, bindings or combinations still require separate qualification.
+In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-107.md#deploy-a-fixed-configuration-on-an-enrolled-ve) on the sixteen paired rows. Changes to names, values, bindings or combinations still require separate qualification.
 
 ## What counts
 
@@ -17,7 +17,9 @@ In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-1
 
 - [Two attended FPS trials](evidence/fps-107-live.json) created and removed the detached protection profile. Studio checked the generated fields against all three inventory views and confirmed that the two installed profiles remained unchanged.
 
-Of the **26 open rows**, two preview `bigip.conf` declarations (30, 32), three preview commands (2, 9, 29) and 21 compare inputs locally. These previews remain outside deployment.
+- [Two attended iRule attachments](evidence/attachment-107-live.json) covered an existing HTTP service. Each VE returned the expected response 16 times before attachment, 16 times with the rule and 16 times after detachment. Studio checked that the rule still existed before removing the test service.
+
+Of the **25 open rows**, two preview `bigip.conf` declarations (30, 32), two preview commands (2, 29) and 21 compare inputs locally. These previews remain outside deployment.
 
 The [first correction checks](evidence/remedy-107-controls.json) covered 34 cases per VE. The [expanded run](evidence/remedy-107-exact.json) repeated those 34 and added 12 declarations. Both VEs accepted the same 15 of 24 declarations for merge validation. No command passed the forward check in either run. [See the paired outcomes](VE-QUALIFICATION-107.md#paired-correction-checks) for the rejected and inconclusive cases. Neither run committed a change or demonstrated rollback.
 
@@ -32,9 +34,9 @@ Numbers and names follow the original backlog. Gaps in numbering preserve its re
 | 4 | ltm-dns | Resolver | **Paired** resolver creation and separate removal with default route domain. | Test packaged delivery, forwarding, DNS answers and upstream loss. |
 | 5 | app | Template | **Paired** detached template with a return-only definition. The description-only declaration returned `01070734:3`. | Install a versioned template, compare generated objects and verify uninstall. |
 | 6 | app | Application service | **Paired** empty service and generated folder removed via the nested service name. | Test populated templates and packaged delivery. |
-| 7 | ltm | iRule | **Paired** return-only HTTP_REQUEST declaration. Both copies retained the exact body, then removed the rule. | Check attached traffic and packaged delivery. |
+| 7 | ltm | iRule | **Paired** return-only HTTP_REQUEST declaration. Both copies retained the exact body, then removed the rule. | See row 9 for attachment. Check packaged delivery. |
 | 8 | irules | Rule reference | **Paired** with row 7. The separate missing-rule listener control returned `01070341:3`. | Verify partition lookup, collision handling and removal of the intended rule only. |
-| 9 | irules | Rule attachment | Both listener examples passed merge validation when the rule preceded the new listener. | Attach an existing rule to an initially empty HTTP listener. Verify HTTP behavior, detach and confirm the original rule remains. |
+| 9 | irules | Rule attachment | **Paired** [existing rule on an initially empty HTTP listener](ATTACHMENT-107.md), verified detachment and 96 successful requests across both VEs. | Check other listeners, multiple rules, ordering and packaged delivery. |
 | 10 | asm | WAF policy | Both ASM trials checked policy identity and mode. | Publish a populated policy, verify active content and traffic, then restore the original revision. |
 | 11 | asm | Policy attachment | Fixture 44 requested disabled enforcement and read back enabled. The editor now blocks the exact merge. | Resolve the mode mismatch. Verify allowed and denied traffic before and after restoring the binding. |
 | 12 | asm | Signature settings | Builder comparisons used synthetic edits. | Check installed revisions, staging, enforcement and restoration of signature overrides. |

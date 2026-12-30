@@ -30,7 +30,7 @@ const check=ok=>{if(!ok)throw Error('Attended exercise unconfirmed')};
 const root=userInfo().homedir+'/.local/state/insight-studio';
 export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
-  'attachment107-grant.mjs','attachment107-inventory.mjs','attachment107-http.mjs','attachment107-lifecycle.mjs',
+  'attachment107-grant.mjs','attachment107-inventory.mjs','../lib/attachment107-inventory.mjs','attachment107-http.mjs','attachment107-lifecycle.mjs',
   'attachment107-lifecycle.sh','rc32-live.mjs','rc29-network.mjs','rc49-service.mjs','../lib/validation-probe107.mjs',
   'attended-waf-recovery.mjs','attended-waf-copy.mjs','attended-waf-explicit.mjs','attended-waf-export.sh','attended-waf.mjs','attended-waf.sh','rc46-lab.sh','rc34-asm.mjs','rc30-asm-services.mjs',
   'attended-matrix.mjs','ve-corpus.mjs','../offline/src/probe.sh','attended-wizard.mjs','attended-service-recovery.mjs','attended-self.mjs','attended-http.mjs','attended-idle.mjs','interface-recovery.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',

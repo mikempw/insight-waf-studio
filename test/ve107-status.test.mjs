@@ -12,6 +12,8 @@ import {requireProtectionQualification} from '../lib/protection-qualification107
 import {matchesCacheReceipts} from './cache107-receipt.mjs';
 import {matchesDetachedReceipts} from './detached107-receipt.mjs';
 import {matchesFileReceipts} from './file107-receipt.mjs';
+import {matchesAttachmentReceipts} from './attachment107-receipt.mjs';
+import attachment from '../evidence/attachment-107-live.json' with {type:'json'};
 import files from '../evidence/file-107-live.json' with {type:'json'};
 import {matchesFpsReceipts} from './fps107-receipt.mjs';
 import fps from '../evidence/fps-107-live.json' with {type:'json'};
@@ -42,8 +44,8 @@ test('the 41-row tracker identifies narrow examples without promoting or double-
  assert.equal(original.length,41);
  assert.deepEqual(tracker.map(r=>r.slice(0,3)),original.map(r=>r.slice(0,3)));
  const paired=tracker.filter(row=>row[3].startsWith('**Paired**'));
- assert.deepEqual(paired.map(r=>r[0]),['3','4','5','6','7','8','14','15','16','17','18','21','34','35','39']);
- assert.equal(tracker.length-paired.length,26);
+ assert.deepEqual(paired.map(r=>r[0]),['3','4','5','6','7','8','9','14','15','16','17','18','21','34','35','39']);
+ assert.equal(tracker.length-paired.length,25);
  assert.equal(matchesFileReceipts(files),true);
  assert.equal(files.trials.length,4);
  assert.equal(matchesCarrierReceipts(carriers),true);
@@ -51,7 +53,8 @@ test('the 41-row tracker identifies narrow examples without promoting or double-
  assert.equal(matchesFpsReceipts(fps),true);
  assert.equal(fps.trials.length,2);
  assert.ok(fps.trials.every(t=>t.result.family==='fps'&&t.result.modules==='fps,ltm'));
- const records=[...files.trials,...carriers.trials,...fps.trials];
+ assert.equal(matchesAttachmentReceipts(attachment),true);
+ const records=[...attachment.trials,...files.trials,...carriers.trials,...fps.trials];
  assert.equal(new Set(records.map(t=>t.grant)).size,records.length);
  for(const id of ['5','7','8','34','35','39']){
   const [,module,task]=tracker.find(r=>r[0]===id);

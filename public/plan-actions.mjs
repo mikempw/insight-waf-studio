@@ -1,6 +1,6 @@
 // An authenticated administrator can enroll one target. Deployment requests
 // never carry SSH credentials, device addresses or a client-provided inverse.
-import {ve107Command,ve107Proposal} from './ve-scope107.mjs';
+import {attachment107,ve107Command,ve107Proposal} from './ve-scope107.mjs';
 import {file107Dispatch} from './file-scope107.mjs';
 
 const fileToken=value=>typeof value==='string'&&value.trimStart().startsWith('studio-file107-');
@@ -188,6 +188,7 @@ export function planActions(parent,api,change,current=()=>true,target=null,selec
   }
   const fixed=ve107Command(change);
   if((status==='REVIEWED'&&fixed&&r.undo!==fixed.undo)||
+    (status==='RETAINED'&&r.change===attachment107.change&&r.undo!==attachment107.undo)||
     (status==='RETAINED'&&fileToken(r.change)&&(!file||r.undo!==file.undo))){
    add('h3','Recovery plan changed');
    add('p','The reviewed rollback differs from the tested recovery commands. Check deployment status before continuing.');
@@ -224,6 +225,11 @@ export function planActions(parent,api,change,current=()=>true,target=null,selec
  // Keep journal access available independently of new review eligibility.
  if(fileToken(change)&&(!selection?.merge||selection.id!==change||ve107Proposal(selection.rows)!==selection)){
   add('p','Choose an available fixed configuration in the wizard to request a new file review.');
+  change=null;
+ }
+ if(typeof change==='string'&&change.trim()===attachment107.change&&
+    (selection?.family!=='attach'||ve107Command(change)!==selection||ve107Proposal(selection.rows)!==selection)){
+  add('p','Use the fixed Rule attachment selection in the wizard to review this change.');
   change=null;
  }
  if(change){

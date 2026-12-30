@@ -129,16 +129,26 @@ check_scoped_phase(){
  local value
  value=$(other "$1") && [[ $value = "$untouched" ]]
 }
+attach_submit_guard(){
+ [[ $# == 1 ]] && guard_submission || return 1
+ if [[ $action = deploy && $phase = original && "$1" = "${forward[0]}" && "$expected" = "$original" ]];then
+  check_scoped_phase original
+ elif [[ $phase = changed && "$1" = "${reverse[0]}" && "$expected" = "$changed" ]];then
+  check_scoped_phase changed
+ else return 1;fi
+}
 expected=$first
 guard_submission || exit 81
 phase=original
 if [[ $action = rollback ]]; then phase=changed; fi
+if [[ ${paired_kind:-} = attach ]];then attach_start || exit 82;fi
 rest=$(other "$phase") || exit 82
 if [[ $phase = changed && $rest != "$untouched" ]]; then
  untouched_after || exit 82
  rest=$untouched
 fi
-echo "INFO $boot $rest"
+if [[ ${paired_kind:-} = attach ]];then echo "INFO $boot $rest $attach_stamp"
+else echo "INFO $boot $rest";fi
 inventory | base64 -w0 || exit 83
 echo
 [[ $action != inspect ]] || { guard_submission && echo CLOSED; exit; }
@@ -167,6 +177,16 @@ restore(){
  pending=no
  check_scoped_phase changed || return 1
  commit "${reverse[@]}" || return 1
+ if [[ ${paired_kind:-} = attach ]];then
+  # Reconstruct both original digests, preserving every sibling and saved
+  # file. The raw snapshot is allowed to advance only after these checks.
+  local candidate
+  candidate=$(snapshot) && [[ $candidate == "17.5.1.6 0.0.25 nominal Standalone "* ]] &&
+   check_scoped_phase original && same "$candidate" || return 1
+  expected=$candidate
+  guard_submission
+  return $?
+ fi
  if [[ $format = 2 && -n $monitor_keys$reverse_monitor_keys${interface_refs:-} ]]; then
   monitor_keys="$reverse_monitor_keys" wait_monitors "$original" || return 1
  else same "$original" || return 1
@@ -217,4 +237,8 @@ if [[ $action = deploy && $verb = APPLY ]];then
  fi
 fi
 [[ $verb = RESTORE && ( $action = rollback || $pending = yes ) ]] && restore || exit 94
+if [[ ${paired_kind:-} = attach ]];then
+ echo DETACHED
+ read_verb && [[ $verb = CONFIRM ]] && guard_submission && check_scoped_phase original && guard_submission || exit 95
+fi
 echo RESTORED

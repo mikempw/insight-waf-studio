@@ -402,7 +402,7 @@ export function prepare(edits,levels=new Map()){
   if(!form)return {changes:[],holds:['Choose one fixed configuration without edits or additional tasks. Keep the access policy and profile together, in that order.'],rollbackOrder:[]};
   const holds=ve107Levels(levels,form)?[]:['Check provisioning. '+(form.requirement??ve107Requirement)];
   const requiredModule=file107Module(form.family);
-  const reviewDependencies=requiredModule?[requiredModule,'ltm']:form.merge?ve107Profile.filter(id=>id==='ltm'||levels.get(id)==='nominal'):ve107Profile;
+  const reviewDependencies=requiredModule?[requiredModule,'ltm']:form.merge||form.family==='attach'?ve107Profile.filter(id=>id==='ltm'||levels.get(id)==='nominal'):ve107Profile;
   const changes=[];
   for(const [i,{module,task,object,value}] of form.rows.entries()){
    const adapter={...contract(module,task),extension:true,mode:'fixed',reviewDependencies,
@@ -410,7 +410,8 @@ export function prepare(edits,levels=new Map()){
    changes.push({module,task,object,value,key:module+' / '+task+' / '+object,
     adapter,dependsOn:i?[changes[0].key]:[],...(form.merge?
      {previewFormat:'bigip.conf',preview:form.merge,command:null,rollbackPreview:form.undo,requirement:form.requirement}:
-     {preview:form.commands[i],command:holds.length?null:form.commands[i]})});
+     {preview:form.commands[i],command:holds.length?null:form.commands[i],
+      ...(form.family==='attach'?{rollbackPreview:form.undo,requirement:form.requirement}:{})})});
   }
   return {changes,holds,rollbackOrder:changes.map(r=>r.key).reverse()};
  }
@@ -755,6 +756,7 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
      if(fixed){
        content.append(el('h3','Fixed configuration'),el('p',fixed.scope),el('pre',fixed.merge??fixed.change));
        if(fixed.merge)content.append(el('p','Recovery after creation'),el('pre',fixed.undo));
+       if(fixed.family==='attach')content.append(el('p','Rollback after attachment'),el('pre',fixed.undo));
        content.append(el('p',fixed.requirement??ve107Requirement),btn('Remove fixed configuration',()=>{edits=[];discardCheck();draw()}));
        if(current)note('Your earlier draft is saved in this tab. Remove the fixed configuration to resume it.');
        next('Continue to dry run',()=>go(2));
@@ -815,7 +817,7 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
       panel.append(el('summary','Fixed configuration tested on both VEs'),el('p',fixed.scope),el('p',fixed.requirement??ve107Requirement),
        el('p',fixed.merge?'Studio will merge only the configuration file shown here. Your editable draft stays separate.':
         'This option uses only the commands shown here. Your editable draft stays separate.'),
-       el('pre',fixed.merge??fixed.change),el('p','Recovery after creation'),el('pre',fixed.undo));
+       el('pre',fixed.merge??fixed.change),el('p',fixed.family==='attach'?'Rollback after attachment':'Recovery after creation'),el('pre',fixed.undo));
       if(fixed.separate)
        panel.append(el('p','MCPD rejected creation and removal together. The lab verified removal separately after creation.'));
       if(edits.length)panel.append(el('p','Start an empty plan to review this configuration on its own.'));
@@ -941,11 +943,14 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
      }
    }else if(step===2){
      const local=globalThis.document?.documentElement?.dataset?.edition==='offline';
-     const file=ve107Proposal(edits)?.merge;
+     const fixed=ve107Proposal(edits);
+     const file=fixed?.merge;
      field('Strategy (planning only)',strategy,v=>{strategy=v;model=v===strategies[2]?'Offline then isolated VE':'Offline only';draw()},local?strategies.filter(v=>v!==strategies[2]):strategies);
      if(!local&&strategy!==strategies[2])field('Verification mode',model,v=>model=v,['Offline only','Offline then isolated VE']);
      if(file)note(local?'You can preview the file and rollback here. Checking the file on a device requires an enrolled controller.':
       'Choose Single device and Offline only to preview this file, then request an MCPD check on the enrolled BIG-IP. The isolated VE transaction check cannot verify merge files.');
+     else if(fixed?.family==='attach')note(local?'Preview the attachment and its rollback here. A live review requires an enrolled controller.':
+      'Choose Single device and Offline only to preview the attachment. At review, check the existing listener and iRule on the enrolled BIG-IP.');
      else note(local?'All checks run locally. Target and rollout choices are saved as planning details only.':'Every executable change requires a verified rollback. The isolated VE checks supported LTM transactions only. For live review, select Single device on an enrolled controller.');
      next('Choose targets');
    }else if(step===3){
@@ -953,7 +958,8 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
      if(strategy==='HA group')note('Enter one HA group. Peers and active roles must be independently confirmed.');
      if(strategy==='Canary'||strategy==='Rolling fleet')note('List devices in order, separated by commas. The first device is checked before proceeding.');
      field('Planned device names or groups'+(strategies.indexOf(strategy)<3?' (optional)':''),targets,v=>targets=v,null,'lab-west, app-test');
-     if(ve107Proposal(edits)?.merge)note('Planning labels never select a live device. The enrolled controller checks the actual provisioning and object inventory before approval.');
+     const fixed=ve107Proposal(edits);
+     if(fixed?.merge||fixed?.family==='attach')note('Planning labels never select a live device. The enrolled controller checks the actual provisioning and object inventory before approval.');
      else note('Planning labels never select a live device. '+(model==='Offline only'?'No file or device is needed for the built-in rule check.':'Only the VE pinned at WSL startup can be validated. You must inspect and confirm it separately.'));
      next('Repository',()=>{assert(/^[\w., /:-]*$/.test(targets),'Use device labels only.');rollout(strategy,targets.split(',').map(t=>t.trim()).filter(Boolean));go(4)});
    }else if(step===4){
@@ -1079,6 +1085,7 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
          }else content.append(el('pre',fixed?.merge??batch));
        }
        if(fixed?.merge)content.append(el('p','Recovery after creation'),el('pre',fixed.undo));
+       if(fixed?.family==='attach')content.append(el('p','Rollback after attachment'),el('pre',fixed.undo));
        const details=el('details');details.append(el('summary','Plan JSON'),el('pre',JSON.stringify(plan,null,2)));content.append(details);
        details.append(btn('Export plan',()=>download('bigip-change-plan.json',JSON.stringify(plan,null,2))));
        if(extended){
