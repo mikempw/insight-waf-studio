@@ -1,6 +1,6 @@
 // Selection metadata only. IDs are internal lookup tokens, never TMSH.
 // The controller must independently bind the file, target and inverse.
-export const pairedFileFamilies=Object.freeze(['rule','template']);
+export const pairedFileFamilies=Object.freeze(['rule','template','lsn','napt']);
 
 function fixed(family,kind,object,value,labels,body,scope){
  const key=kind+' '+object;

@@ -13,7 +13,9 @@ import {matchesCacheReceipts} from './cache107-receipt.mjs';
 import {matchesDetachedReceipts} from './detached107-receipt.mjs';
 import {matchesFileReceipts} from './file107-receipt.mjs';
 import files from '../evidence/file-107-live.json' with {type:'json'};
-import {file107Form} from '../public/file-scope107.mjs';
+import {matchesCarrierReceipts} from './carrier107-receipt.mjs';
+import carriers from '../evidence/carrier-107-live.json' with {type:'json'};
+import {file107Form,pairedFileFamilies} from '../public/file-scope107.mjs';
 import cache from '../evidence/cache-107-live.json' with {type:'json'};
 import detached from '../evidence/detached-107-live.json' with {type:'json'};
 import protection from '../evidence/protection-107-live.json' with {type:'json'};
@@ -38,14 +40,19 @@ test('the 41-row tracker identifies narrow examples without promoting or double-
  assert.equal(original.length,41);
  assert.deepEqual(tracker.map(r=>r.slice(0,3)),original.map(r=>r.slice(0,3)));
  const paired=tracker.filter(row=>row[3].startsWith('**Paired**'));
- assert.deepEqual(paired.map(r=>r[0]),['3','4','5','6','7','8','14','15','16','17','18','21']);
- assert.equal(tracker.length-paired.length,29);
+ assert.deepEqual(paired.map(r=>r[0]),['3','4','5','6','7','8','14','15','16','17','18','21','34','35']);
+ assert.equal(tracker.length-paired.length,27);
  assert.equal(matchesFileReceipts(files),true);
  assert.equal(files.trials.length,4);
- for(const id of ['5','7','8']){
+ assert.equal(matchesCarrierReceipts(carriers),true);
+ assert.equal(carriers.trials.length,4);
+ const records=[...files.trials,...carriers.trials];
+ assert.equal(new Set(records.map(t=>t.grant)).size,records.length);
+ for(const id of ['5','7','8','34','35']){
   const [,module,task]=tracker.find(r=>r[0]===id);
   const fixed=file107Form(module,task);
-  const runs=files.trials.filter(t=>t.result.family===fixed.family);
+  assert.ok(pairedFileFamilies.includes(fixed.family));
+  const runs=records.filter(t=>t.result.family===fixed.family);
   assert.deepEqual(runs.map(t=>t.slot).sort(),[1,2]);
   for(const row of runs){
    assert.equal(row.result.proposal,digest(fixed.merge));

@@ -1,8 +1,8 @@
 # Studio 1.07 VE status
 
-**Nine specific examples completed a committed change and rollback on both VEs.** They relate to twelve of the [41 original open forms](VE-BACKLOG-106.md) because rows 7 and 8 select the same declaration, rows 15 and 16 issue the same command and rows 17 and 18 run as a linked pair. The other 29 forms still lack a paired result for the requested change. None of these results grants general production deployment.
+**Eleven specific examples completed a committed change and rollback on both VEs.** They relate to fourteen of the [41 original open forms](VE-BACKLOG-106.md) because rows 7 and 8 select the same declaration, rows 15 and 16 issue the same command and rows 17 and 18 run as a linked pair. The other 27 forms still lack a paired result for the requested change. None of these results grants general production deployment.
 
-In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-107.md#deploy-a-fixed-configuration-on-an-enrolled-ve) on the twelve paired rows. Changes to names, values, bindings or combinations still require separate qualification.
+In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-107.md#deploy-a-fixed-configuration-on-an-enrolled-ve) on the fourteen paired rows. Changes to names, values, bindings or combinations still require separate qualification.
 
 ## What counts
 
@@ -13,7 +13,9 @@ In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-1
 
 - [Four attended file merges and rollbacks](evidence/file-107-live.json) cover the two detached declarations on copies of the original profiles. Each ran with ASM and LTM on F5BIGIP1 and APM and LTM on F5BIGIP2. They used Studio’s lab MCP tool. The browser tests for those selections ran separately without live deployment.
 
-Of the **29 open rows**, five preview `bigip.conf` declarations (30, 32, 34, 35, 39), three preview commands (2, 9, 29) and 21 compare inputs locally. These previews remain outside deployment.
+- [Four additional CGNAT trials](evidence/carrier-107-live.json) committed and removed the members-only and NAPT pools separately on both VE copies. The wizard does not provision CGNAT automatically.
+
+Of the **27 open rows**, three preview `bigip.conf` declarations (30, 32, 39), three preview commands (2, 9, 29) and 21 compare inputs locally. These previews remain outside deployment.
 
 The [first correction checks](evidence/remedy-107-controls.json) covered 34 cases per VE. The [expanded run](evidence/remedy-107-exact.json) repeated those 34 and added 12 declarations. Both VEs accepted the same 15 of 24 declarations for merge validation. No command passed the forward check in either run. [See the paired outcomes](VE-QUALIFICATION-107.md#paired-correction-checks) for the rejected and inconclusive cases. Neither run committed a change or demonstrated rollback.
 
@@ -48,15 +50,15 @@ Numbers and names follow the original backlog. Gaps in numbering preserve its re
 | 31 | lc | Inbound load balancing | No measured multi-link selection. | Test selection, withdrawal and recovery. Restore the original routing. |
 | 32 | pem | Enforcement policy | Both VEs accepted the gate rule declaration. The commands failed staging and the six-module copy reported an unlicensed PEM feature. | Confirm entitlement and startup, then verify rule order, session behavior and removal. |
 | 33 | pem | Subscriber profile | The policy example did not exercise subscriber state. | Verify licensed identity lookup, unmatched sessions, expiry and association cleanup. |
-| 34 | cgnat | LSN pool | Both VEs accepted the members-only declaration. The command failed staging. | Test with CGNAT active. Check overlap, defaults and removal after sessions drain. |
-| 35 | cgnat | Translation settings | Both VEs accepted the NAPT declaration with `4000-5000`. The colon form was inconclusive. Both commands failed staging. | Verify port limits, both mapping directions, expiry and cleanup. |
+| 34 | cgnat | LSN pool | **Paired** detached members-only pool with effective NAPT mode and disabled egress interfaces. | Test mapping, overlap and removal after sessions drain. |
+| 35 | cgnat | Translation settings | **Paired** detached NAPT pool with ports `4000-5000` and client limit 100. | Verify port limits, both mapping directions, expiry and cleanup. |
 | 36 | sslo | Topology | Earlier checks covered provisioning and package visibility. | Verify interception boundaries, generated objects and complete topology recovery. |
 | 37 | sslo | Service chain | Only component prerequisites were modeled. | Verify service order, failure handling and restoration of the original path. |
 | 38 | sslo | Security policy | Declaration checks were validation only. | Test trust references, inspection and bypass decisions. Remove bindings and compare generated state. |
 | 39 | fps | Protection profile | Both VEs accepted the two description-only profile declarations. The commands failed staging. | Confirm FPS allocation, detached rollback, listener behavior and exclusions. |
 | 40 | fps | Alert settings | No measured delivery to an alert receiver. | Verify redacted delivery, quiet clean traffic and restoration of the receiver. |
 | 42 | avr | Reporting settings | An inherited profile was tested separately. | Measure sampling, retention and delivered counts. Restore the prior settings. |
-| 43 | sys | Provisioning | Discarded checks exposed SWG capacity limits on F5BIGIP2. A copy exposed a PEM license issue. | Verify resources, startup, service health and restoration for each requested switch. |
+| 43 | sys | Provisioning | Both VEs started CGNAT and LTM on copies. Returning CGNAT to none left an extra provisioning stanza on F5BIGIP1. SWG capacity and PEM licensing remain open. | Verify resources, startup, service health and restoration for each requested switch. |
 | 44 | sys | Management settings | Temporary isolation exercised management access. | Test a static address and route change with console recovery and reconnection. |
 | 45 | auth | User role | Inventory reads only. | Change a disposable identity, verify allowed and denied operations, then revoke access. |
 | 46 | auth | Authentication provider | Provider discovery only. | Check fallback login, provider failure, role mapping and restoration of the old provider. |
