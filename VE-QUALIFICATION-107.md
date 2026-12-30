@@ -16,13 +16,21 @@ The same worker build (`9822dc0`) produced [six paired protection receipts](evid
 | 17, 18 | One APM policy and profile transaction | Controller restored | Controller restored | Listener, sessions, external storage and packaged delivery |
 | 21 | Detached APM URL filter with the measured description | Linux, Windows, Docker restored | Linux, Windows, Docker restored | SWG provisioning, assignment and filtering |
 
-The [41-row regression](test/ve107-matrix.test.mjs) checks the generator, local comparisons and refusal behavior. The wizard offers a separate fixed choice on nine rows. Of the remaining 32, **seven preview configuration files, three preview TMSH commands and 22 compare inputs locally**. None of these 32 has paired evidence of committed deployment and rollback. The [original matrix](VE-BACKLOG-106.md) preserves the earlier classifications.
+The [41-row regression](test/ve107-matrix.test.mjs) checks the generator, local comparisons and refusal behavior. The wizard offers a separate fixed choice on twelve rows including the two file proposals below. Of the remaining 29, **five preview configuration files, three preview TMSH commands and 21 compare inputs locally**. None of these 29 has paired evidence of committed deployment and rollback. The [original matrix](VE-BACKLOG-106.md) preserves the earlier classifications.
+
+## Detached file tests
+
+The [four controller receipts](evidence/file-107-live.json) add two fixed configurations on separate copies of both VEs. Rows 7 and 8 select the same return-only `HTTP_REQUEST` rule. Row 5 selects one detached application template with a return-only definition. Each test began with an absent target, checked the missing-delete response and ran a file verification. The attended MCP tool committed the exact declaration, checked the new object, validated its inverse on that state, removed it and verified recovery.
+
+The first template attempt on F5BIGIP1 stopped after the merge. The recursive root listing omitted application templates, so its digest did not change. A targeted read showed the template and its generated defaults. Studio discarded that disk copy, restored the original and repeated the test on a fresh copy. The corrected check fingerprints the complete template namespace as well as the root configuration. During retention the target must match the measured defaults, and removing only that stanza must reproduce the original namespace digest. Only the successful repeat counts.
+
+The tests excluded listener attachment, customer Tcl, application generation, service traffic and persistent saves. The wizard uses the same fixed inputs. Its local walkthrough is separate from the attended appliance tests.
 
 ## Deploy a fixed configuration on an enrolled VE
 
-Use a standalone TMOS 17.5.1.6 build 0.0.25 target with exactly APM, ASM and LTM at nominal level. The controller needs Temporal, a matching enrollment and a healthy HTTP service to check.
+Use standalone TMOS 17.5.1.6 build 0.0.25. For the detached iRule or application template, use only ASM and LTM or only APM and LTM at nominal level. For the seven command proposals in the table, use exactly APM, ASM and LTM at nominal level. The controller needs Temporal, a matching enrollment and a healthy HTTP service to check.
 
-1. Start an empty **Configure a BIG-IP** plan. Select a task listed in the table above and open **Fixed configuration tested on both VEs**.
+1. Start an empty **Configure a BIG-IP** plan. Select a task from the table or the detached file tests above and open **Fixed configuration tested on both VEs**.
 2. Check the object names and the recovery commands. Choose **Add fixed configuration**. Your editable draft stays separate. Either DoS label selects the same change. Either APM label adds both objects in dependency order.
 3. Continue to the enrolled target. Choose **Check on enrolled BIG-IP**. Review the live result, the expected change and the rollback. The fixed option cannot overwrite existing objects.
 4. Confirm the management address and choose **Approve and deploy** only for the displayed plan. Wait for **Running configuration changed**. For a test, choose **Roll back** on the same device and wait for **Configuration and service restored**.
@@ -142,7 +150,7 @@ Rows 7, 8, 30, 32, 34, 35 and 39 now offer **Download declaration for offline re
 - Both appliance exports for fixture 44 showed blocking mode despite a request for transparent mode. The editor blocks the exact merge and flags related edits. In the [two-stage offline check](test/waf107-split.test.mjs), detached creation passes. Attachment still has incomplete policy coverage even with a matching manual undo.
 - The provisioning review orders SWG and URLDB changes to prevent a conflicting intermediate state and checks the entitlement needed to restore the old allocation. Platform reviews also reject address conflicts, inappropriate sync or traffic groups and untested sign-in fallback. A role and partition change now restores as one assignment.
 
-These are local checks. None supplies the missing paired deployment receipts for the other 32 tasks.
+These are local checks. None supplies the missing paired deployment receipts for the other 29 tasks.
 
 ## Rechecking the offline model
 

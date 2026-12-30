@@ -1,17 +1,19 @@
 # Studio 1.07 VE status
 
-**Seven specific examples completed a committed change and rollback on both VEs.** They relate to nine of the [41 original open forms](VE-BACKLOG-106.md) because rows 15 and 16 issue the same command and rows 17 and 18 run as a linked pair. The other 32 forms still lack a paired result for the requested change. None of these results grants general production deployment.
+**Nine specific examples completed a committed change and rollback on both VEs.** They relate to twelve of the [41 original open forms](VE-BACKLOG-106.md) because rows 7 and 8 select the same declaration, rows 15 and 16 issue the same command and rows 17 and 18 run as a linked pair. The other 29 forms still lack a paired result for the requested change. None of these results grants general production deployment.
 
-In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-107.md#deploy-a-fixed-configuration-on-an-enrolled-ve) on the nine paired rows. Changes to names, values, bindings or combinations still require separate qualification.
+In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-107.md#deploy-a-fixed-configuration-on-an-enrolled-ve) on the twelve paired rows. Changes to names, values, bindings or combinations still require separate qualification.
 
 ## What counts
 
 - [14 browser deployments and rollbacks](evidence/ui-107-live.json) passed on one build, once per example per VE. These repeat the same seven proposals as the earlier trials. They cover Chrome and the Linux controller in an attended lab.
 - At `9822dc0`, the [two DNS examples](evidence/cache-107-live.json) ran once per VE through the controller. The [two protection examples](evidence/protection-107-live.json) ran once per VE on Windows, Linux and Docker. That gives **16 verified changes and rollbacks** across four examples. The HTTP checks measured a separate service.
 - The [six additional controller transactions](evidence/detached-107-live.json) covered the detached DoS profile (`1b044d7`, `756c4aa`), empty application service (`8bcedb5`, `f882040`) and linked APM pair (`f882040`). This gives **22 committed transactions with verified rollback** before the browser rerun. The [receipt checks](test/detached107-receipt.mjs) count a two-command APM transaction once.
-- These runs used isolated copies with APM, ASM and LTM on TMOS 17.5.1.6 build 0.0.25. **Paired** below means the exact example was restored on both copies. A discarded check made no lasting change. A staging failure gave no MCPD verdict. The [qualification notes](VE-QUALIFICATION-107.md) cover interrupted runs and profile limits.
+- Those seven proposals used isolated copies with APM, ASM and LTM on TMOS 17.5.1.6 build 0.0.25. **Paired** below means the exact example was restored on both copies. A discarded check made no lasting change. A staging failure gave no MCPD verdict. The [qualification notes](VE-QUALIFICATION-107.md) cover interrupted runs and profile limits.
 
-Of the **32 open rows**, seven preview `bigip.conf` declarations (7, 8, 30, 32, 34, 35, 39), three preview commands (2, 9, 29) and 22 compare inputs locally. These previews remain outside deployment.
+- [Four attended file merges and rollbacks](evidence/file-107-live.json) cover the two detached declarations on copies of the original profiles. Each ran with ASM and LTM on F5BIGIP1 and APM and LTM on F5BIGIP2. They used Studio’s lab MCP tool. The browser tests for those selections ran separately without live deployment.
+
+Of the **29 open rows**, five preview `bigip.conf` declarations (30, 32, 34, 35, 39), three preview commands (2, 9, 29) and 21 compare inputs locally. These previews remain outside deployment.
 
 The [first correction checks](evidence/remedy-107-controls.json) covered 34 cases per VE. The [expanded run](evidence/remedy-107-exact.json) repeated those 34 and added 12 declarations. Both VEs accepted the same 15 of 24 declarations for merge validation. No command passed the forward check in either run. [See the paired outcomes](VE-QUALIFICATION-107.md#paired-correction-checks) for the rejected and inconclusive cases. Neither run committed a change or demonstrated rollback.
 
@@ -24,10 +26,10 @@ Numbers and names follow the original backlog. Gaps in numbering preserve its re
 | 2 | analytics | Telemetry export | Both VEs accepted the TCP export and disabled defaults as separate declarations. Earlier discarded command checks also passed. | Restore an initially absent stanza exactly. Verify delivery starts and stops. |
 | 3 | ltm-dns | Cache | **Paired** transparent cache creation and separate removal. | Test packaged delivery, profile attachment, hits and expiry. |
 | 4 | ltm-dns | Resolver | **Paired** resolver creation and separate removal with default route domain. | Test packaged delivery, forwarding, DNS answers and upstream loss. |
-| 5 | app | Template | Both VEs rejected a description-only declaration with `01070734:3`. Adding a definition with a return-only implementation passed merge validation with and without a presentation. | Install a versioned template, compare generated objects and verify uninstall. |
+| 5 | app | Template | **Paired** detached template with a return-only definition. The description-only declaration returned `01070734:3`. | Install a versioned template, compare generated objects and verify uninstall. |
 | 6 | app | Application service | **Paired** empty service and generated folder removed via the nested service name. | Test populated templates and packaged delivery. |
-| 7 | ltm | iRule | Both VEs accepted the return-only HTTP_REQUEST declaration. Quoted commands failed validation with both absolute and local names. | Commit the exact rule, read back its body and verify deletion. |
-| 8 | irules | Rule reference | Shares row 7's declaration. Both VEs rejected a missing rule with `01070341:3` and accepted the listener when the rule was included. | Verify partition lookup, collision handling and removal of the intended rule only. |
+| 7 | ltm | iRule | **Paired** return-only HTTP_REQUEST declaration. Both copies retained the exact body, then removed the rule. | Check attached traffic and packaged delivery. |
+| 8 | irules | Rule reference | **Paired** with row 7. The separate missing-rule listener control returned `01070341:3`. | Verify partition lookup, collision handling and removal of the intended rule only. |
 | 9 | irules | Rule attachment | Both listener examples passed merge validation when the rule preceded the new listener. | Attach an existing rule to an initially empty HTTP listener. Verify HTTP behavior, detach and confirm the original rule remains. |
 | 10 | asm | WAF policy | Both ASM trials checked policy identity and mode. | Publish a populated policy, verify active content and traffic, then restore the original revision. |
 | 11 | asm | Policy attachment | Fixture 44 requested disabled enforcement and read back enabled. The editor now blocks the exact merge. | Resolve the mode mismatch. Verify allowed and denied traffic before and after restoring the binding. |
