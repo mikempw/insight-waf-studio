@@ -6,6 +6,8 @@ For 1.07 development builds, add `--check-linked-record` to require the APM work
 
 Add `--ve107` for the development branch. Chrome checks all nine fixed selections through review eligibility. It also compares seven downloaded configuration files byte for byte with the previews, checks that an invalid name disables download, and verifies that the Link Controller example shows its data center dependency. The WAF walkthrough runs the separate policy and service replay in the browser and requires the incomplete attachment to stay blocked. The driver deletes the temporary downloads.
 
+When the two file operations have paired receipts, add `--paired-files` together with `--ve107`. The driver then checks the three additional labels, the actual declaration bytes and inverse at review, and the applicable provisioning guidance. An internal operation ID must never be presented as TMSH.
+
 Supply a free port between 18000 and 60000 for each run. Use the path to the extracted **Insight Studio** folder on Windows or **Studio-Operator-1.06** on Linux. From Windows, the Linux and Docker options use the default WSL distribution. On a Linux host they use local binaries. Use `--node /absolute/path/to/node` for Linux if Node 24 is outside PATH. The Docker image must already be local. Use a tag beginning with `insight-controller:` or `insight-studio-controller:`.
 
 ```sh

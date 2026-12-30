@@ -456,6 +456,8 @@ def main():
     parser.add_argument("--wsl-docker-root", action="store_true", help="Use the WSL root Docker client, keeping the container unprivileged")
     parser.add_argument("--screenshots", help="Optional synthetic screenshots directory")
     args = parser.parse_args()
+    if args.paired_files and not args.ve107:
+        parser.error("--paired-files requires --ve107")
     if not 18000 <= args.port <= 60000 or not __debug__:
         parser.error("Use a dedicated port between 18000 and 60000 and enable Python assertions")
     proc, lines, read_token, additional, modules = controller(args)

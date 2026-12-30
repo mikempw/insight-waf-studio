@@ -166,8 +166,8 @@ export function renderTemplateExample(content,el){
   el('h4','Before testing'),
   el('p','The definition returns immediately. Check that /Common/qa_template is absent and no service references it. Save the original inventory.'),
   el('h4','Recovery to verify'),
-  el('p','Remove only the newly created template if its definition and description still match and no service uses it. Stop on drift. Compare the full inventory with the original after removal.'),
-  el('p','Installation and rollback remain unverified. This read-only example stays outside the change plan and the settings comparison.'));
+  el('p','Remove only the newly created template if its definition and description still match and no service uses it. Stop on drift. Compare the full inventory with the original after removal. Check the application template list separately. The recursive root listing can omit templates.'),
+  el('p','On your target, installation and rollback remain unverified. This read-only example stays outside the change plan and the settings comparison.'));
  content.append(example);
 }
 

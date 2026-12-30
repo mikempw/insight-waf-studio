@@ -142,7 +142,7 @@ export function renderExercise({content,el,op,read}){
    const declaration=previewDeclaration(draft);
    output.append(el('h3',title+(report.status==='MATCH'?'Local fields matched':'Review needed')),
     el('p',declaration?'Configuration file preview':'Typed command preview'),el('pre',declaration??report.commands.join('\n')));
-   if(report.inverse.length)output.append(el('p',declaration?'Possible removal for a new object only. No live rollback was tested.':'Proposed inverse in reverse order'),el('pre',report.inverse.join('\n')));
+   if(report.inverse.length)output.append(el('p',declaration?'Possible removal for a new object only. This comparison did not run a live rollback.':'Proposed inverse in reverse order'),el('pre',report.inverse.join('\n')));
    for(const message of report.findings)output.append(el('p',message));
    if(example&&op.module==='lc'&&op.task==='Link'){
     const pair=el('details');
