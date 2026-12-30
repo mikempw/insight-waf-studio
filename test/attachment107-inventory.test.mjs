@@ -37,6 +37,7 @@ const vip=[ 'ltm virtual Common/qa_vip {',
  '        Common/tcp { }',
  '    }',
  '    source 198.18.77.0/29',
+ '    serverssl-use-sni disabled',
  '    source-address-translation {',
  '        type automap',
  '    }',
@@ -143,7 +144,7 @@ test('only one unambiguous top-level iRule, listener and pool are eligible, even
  original(before.replaceAll('Common/','/Common/'),true);
  original(before.replace(':http',':80'),true);
  original(before.replace('    when HTTP_REQUEST { return }','when HTTP_REQUEST {\n    return\n}'),true);
- for(const bad of [post,before+vip,before+rule,before+pool,before.replace(pool,''),before.replace(vip,''),before.replace(rule,''),
+ for(const bad of [post,before.replace("serverssl-use-sni disabled","serverssl-use-sni enabled"),before+vip,before+rule,before+pool,before.replace(pool,''),before.replace(vip,''),before.replace(rule,''),
   before.replace('HTTP_REQUEST','HTTP_RESPONSE'),before.replace('return','return; return'),
   before.replace('tcp { }','fastL4 { }'),before.replace('Common/http { }','Common/clientssl { }'),
   before.replace('Common/qa_rule','Other/qa_rule'),before.replace('qa_vip','QA_vip'),

@@ -87,6 +87,7 @@ def vip_body():
   elif key==b"rules":
    need(phase=="retained" and len(value)==3 and value[0]==b"{" and value[1] in names(b"qa_rule") and value[2]==b"}")
    need(field in (b"    rules {\n        "+value[1]+b"\n    }\n",b"    rules { "+value[1]+b" }\n"))
+  elif key==b"serverssl-use-sni": need(value==[b"disabled"])
   elif key==b"source": need(value==[b"198.18.77.0/29"])
   elif key==b"source-address-translation": need(value==[b"{",b"type",b"automap",b"}"])
   elif key==b"vlans": need(len(value)==3 and value[0]==b"{" and value[1] in names(b"qa_client") and value[2]==b"}")
