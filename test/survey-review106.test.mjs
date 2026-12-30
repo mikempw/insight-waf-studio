@@ -98,8 +98,12 @@ test('staging failure is not an MCPD verdict and nearby controls cannot cover di
   assert.match(outcome(...row),/staging.*MCPD verdict/);
   assert.doesNotMatch(outcome(...row),/MCPD rejected/);
  }
- for(const row of [['irules','Rule attachment'],['afm','Rule list'],['afm','Firewall policy'],['gtm','DNS listener'],
+ for(const row of [['irules','Rule attachment'],['afm','Rule list'],['afm','Firewall policy'],
    ['gtm','Wide IP']])assert.match(outcome(...row),/did not test|no paired survey result/);
+ const dns=outcome('gtm','DNS listener');
+ assert.match(dns,/Both GTM and LTM copies accepted the listener command with its VLAN during validation/);
+ assert.match(dns,/01070335:3.*01020036:3.*01020066:3/);
+ assert.match(dns,/combined creation and removal did not pass/);
  assert.deepEqual(visibility.profiles.map(p=>p.namespaces['gtm pool a']),['HIDDEN','HIDDEN']);
 });
 
