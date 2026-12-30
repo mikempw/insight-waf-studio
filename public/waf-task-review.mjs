@@ -168,8 +168,8 @@ export function verifyWafRelease(task,input){
  requireMatch(equal(applied,expected),'Applied settings differ from the requested change. Stop and inspect the exported mode, policy and effective settings.');
  if(attach){
   requireMatch(change.before===null,'An existing WAF binding needs its own policy and recovery check. Only a new association is modeled.');
-  requireMatch(applied.enforcementMode==='blocking',
-   'Fixture 44 requested disabled enforcement but both VEs read back enabled. Hold transparent service merges and check the actual listener.');
+  requireMatch(original.enforcementMode==='blocking'&&applied.enforcementMode==='blocking',
+   'Fixture 44 requested transparent mode but both VEs read back blocking. Hold the service merge. Replay the detached policy and check its mode separately before testing the binding.');
  }
  if(task===signature)requireMatch(applied.rule.enabled&&applied.rule.performStaging===false&&applied.rule.block&&applied.rule.alarm,
   'The applied override must be enabled, out of staging, alarming and blocking for this protection check.');
@@ -240,13 +240,42 @@ async function replay(worker,fixture){
   status:requested===observed?'REVIEW':'BLOCK',...limits};
 }
 
+// Reuse only the already checked fixed rows. Compare a service-only merge
+// against the detached declaration. There is no appliance result for this
+// sequence and a matching manual inverse does not close the coverage gaps.
+async function splitAttachment(worker,merged,detached){
+ const lines=merged.change.split('\n');
+ const [policyLine]=lines.splice(1,1);
+ const change=lines.join('\n'),objects=cleanup.filter(key=>key!==policyObject);
+ const inverse=objects.map(key=>'delete '+key).join('\n');
+ check('create '+policyLine.replace(' { ',' ').slice(0,-2)===detached.change,
+  'The detached policy differs from the requested declaration.');
+ const result=await runLocal(worker,{mode:9,base:base+policyLine+'\n',change,target:version+'\n'+inverse});
+ const manual=result.manual_rollback;
+ const gaps=[['baseline',policyObject,['PARTIAL_MODEL']],['candidate','ltm policy /Common/qa_enforce',['LTM_POLICY_SCOPE']]];
+ check(result.mode==='merge'&&result.strict===true&&result.native_verified===false&&result.target_version===version&&
+  result.status==='REVIEW'&&result.change_report?.decision==='BLOCK'&&
+  equal(result.change_report.sha256,{
+   baseline:'ee9d1a72dd565143b8694d8deea66f4e6208b310fc1dde6745b3618722177a32',network:null,
+   proposal:'df1874021cbb43e5a8f01b81f9a524ef06ba12c6a58c9f97ec0bed92a6737b21',
+   rollback:'e69a7c2014dfd9c76e8b57191ce070c9a385cf6410514ae8ba9a9b0ad0328de7'
+  })&&equal(result.rollback_gate,{required:true,source:'supplied',status:'BLOCKED',verified:false})&&
+  result.generated_rollback?.status==='NOT_RUN'&&result.coverage?.truncated===false&&
+  equal(result.coverage.gaps.map(g=>[g.source,g.object,g.codes]),gaps)&&
+  manual?.status==='REVIEW'&&manual.matches_baseline===true&&equal(manual.residual_objects,[])&&
+  equal(manual.steps,objects.map((object,i)=>({action:'delete',line:i+1,object,status:'STAGED',step:i+1}))),
+  'The split policy replay could not be confirmed.');
+ return {status:'BLOCK',fixture:44,change,manualBaselineMatched:true,gaps,...limits};
+}
+
 export async function replayWafLifecycle(){
  check(!arguments.length,'Only the fixed WAF examples can be replayed.');
  const worker=new Worker('/offline-worker.js');
  try{
   const records=[];
   for(const fixture of [32,44,'create',32])records.push(await replay(worker,fixture));
-  return {version,build,modules,records,source:'Recorded first VE and disposable second VE copy',...limits};
+  const split=await splitAttachment(worker,records[1],records[2]);
+  return {version,build,modules,records,split,source:'Recorded first VE and disposable second VE copy',...limits};
  }finally{worker.terminate()}
 }
 
@@ -331,6 +360,13 @@ function releasePanel({task,el,content}){
       el('h4','Fixed proposal'),el('pre',row.change),el('h4','Recorded inverse'),el('pre',row.inverse));
      result.append(detail);
     }
+    const candidate=el('details');
+    candidate.append(el('summary','Transparent mode · separate policy and service · blocked'),
+     el('p','1. The detached policy alone retained transparent mode on both VEs. Confirm disabled blocking mode in TMSH and transparent enforcement in the export before testing a listener.'),
+     el('p','2. The offline replay removed the duplicate policy declaration from the service merge. The model lacks full coverage of the existing policy and listener rule. Neither VE tested this sequence.'),
+     el('h4','Service-only test input'),el('pre',history.split.change),
+     el('p','3. The modeled inverse removed six service objects and preserved the policy. Live recovery remains unverified. Check policy mode again after attachment, test traffic and restore the listener before removing a newly created policy.'));
+    result.append(candidate);
    }catch{result.replaceChildren(el('p','Local replay failed. Keep this change on hold.'))}
    finally{replayButton.disabled=false}
   };

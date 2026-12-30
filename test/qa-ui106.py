@@ -268,6 +268,12 @@ def walkthrough(args, token, additional, modules):
                         "delete apm profile access /Common/qa_ap\ndelete apm policy access-policy /Common/qa_access")
                     click(flow, "Check draft against listings")
                     expect(summary).to_have_count(0)
+                if args.ve107 and module == "lc" and task == "Link":
+                    summary = flow.get_by_text("Why the link needs a data center", exact=True)
+                    summary.click()
+                    pair = summary.locator("..").locator("pre").text_content()
+                    assert pair == ("gtm datacenter /Common/qa_dc { description qa }\n"
+                                    "gtm link /Common/qa_link { datacenter /Common/qa_dc router-addresses { 192.0.2.36 } }\n")
                 preview = flow.locator(".commandPreview")
                 if (module, task) == schedule:
                     status = flow.get_by_label("Automatic downloads (true or false)", exact=True)
@@ -292,6 +298,13 @@ def walkthrough(args, token, additional, modules):
                     assert content == preview.text_content().encode("utf-8")
                     assert content.endswith(b"}\n") and not content.startswith((b"create ", b"modify "))
                     exported.delete()
+                    name = flow.locator("#flowContent input").first
+                    original_name = name.input_value()
+                    name.fill("}")
+                    expect(save).to_be_disabled()
+                    name.fill(original_name)
+                    expect(save).to_be_enabled()
+                    assert content == preview.text_content().encode("utf-8")
                 elif not declaration or not save.count():
                     expect(preview).to_have_text(re.compile(r"^(?:create|modify) "))
                 selected = preview.inner_text()
@@ -328,6 +341,14 @@ def walkthrough(args, token, additional, modules):
                 expect(flow.get_by_role("button", name="Add to change plan", exact=True)).to_have_count(0)
                 shot("statistics")
             else:
+                if args.ve107 and (module, task) == ("asm", "Policy attachment"):
+                    flow.get_by_text("Check WAF release and recovery locally", exact=True).click()
+                    click(flow, "Replay recorded WAF examples offline")
+                    split = flow.get_by_text("Transparent mode · separate policy and service · blocked", exact=True)
+                    expect(split).to_be_visible(timeout=15000)
+                    split.click()
+                    expect(split.locator("..")).to_contain_text("Neither VE tested this sequence.")
+                    expect(split.locator("..").locator("pre")).not_to_contain_text("asm policy /Common/")
                 flow.get_by_text("Compare settings and review recovery", exact=True).click()
                 click(flow, "Compare settings")
                 expect(flow).to_contain_text("MCPD acceptance and rollback remain unverified.")

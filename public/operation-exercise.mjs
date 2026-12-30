@@ -144,6 +144,14 @@ export function renderExercise({content,el,op,read}){
     el('p',declaration?'Configuration file preview':'Typed command preview'),el('pre',declaration??report.commands.join('\n')));
    if(report.inverse.length)output.append(el('p',declaration?'Possible removal for a new object only. No live rollback was tested.':'Proposed inverse in reverse order'),el('pre',report.inverse.join('\n')));
    for(const message of report.findings)output.append(el('p',message));
+   if(example&&op.module==='lc'&&op.task==='Link'){
+    const pair=el('details');
+    pair.append(el('summary','Why the link needs a data center'),
+     el('p','Both lab VEs returned 01070178:3 when the referenced data center was missing. They accepted these two declarations together during validation. Nothing was installed.'),
+     el('pre','gtm datacenter '+op.value+' { description qa }\n'+declaration),
+     el('p','The download assumes the data center already exists. It includes only the link. Leave an existing data center in place during recovery.'));
+    output.append(pair);
+   }
    if(example&&op.module==='apm'&&['Access policy','Access profile'].includes(op.task))
     output.append(accessExample(el));
    if(report.controls.unchangedRefused&&report.controls.duplicateRefused)
