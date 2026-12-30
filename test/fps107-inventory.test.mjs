@@ -1,0 +1,154 @@
+// The paired fps-form checks cover verification only. All inventory,
+// ownership and removal checks below use synthetic TMSH fixtures.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {existsSync,readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {fps107,fpsUndo,fpsInventory} from '../lib/fps107-inventory.mjs';
+import {remedyCases,remedyScope} from './remedy107.mjs';
+import {previewDeclaration} from '../public/operation-exercise.mjs';
+import {extendedOperation} from '../public/extended-operations.mjs';
+
+const hash=s=>createHash('sha256').update(s).digest('hex');
+const declarations=new Map(remedyCases().declarations);
+const record=JSON.parse(readFileSync(new URL('../evidence/remedy-107-exact.json',import.meta.url)));
+
+test('row 39 selects only the paired wizard file and its matching inverse',()=>{
+ const {key,merge,undo}=fps107;
+ const op=extendedOperation('fps','Protection profile');
+ assert.ok(Object.isFrozen(fps107));
+ assert.equal(record.scope,remedyScope());
+ assert.deepEqual(record.results.map(r=>r.modules),['asm,ltm','apm,ltm']);
+ assert.equal(key,'security anti-fraud profile /Common/qa_fraud');
+ assert.equal(merge,declarations.get('fps-form'));
+ assert.equal(merge,previewDeclaration(op));
+ assert.equal(undo,'delete '+key);
+ for(const result of record.results){
+  assert.equal(result.validationOnly,true);
+  assert.equal(result.status,'DISCARDED');
+  assert.equal(result.productionApproved,false);
+  assert.deepEqual(result.checks.filter(x=>x.id==='fps-form'),[{id:'fps-form',merge:'ACCEPTED'}]);
+ }
+ assert.equal(fpsUndo(merge,undo),true);
+ for(const other of [op.compile(op),declarations.get('fps-merge'),merge.trimEnd(),merge+merge,
+  merge.replace('description qa','description other'),merge.replace('/Common/','/Other/'),null])
+  assert.equal(fpsUndo(other,undo),false);
+ for(const other of [undo+' ',undo+'\n',undo.replace('qa_fraud','qa_fps'),'delete security anti-fraud profile all',null])
+  assert.equal(fpsUndo(merge,other),false);
+ assert.equal(fpsUndo(merge,undo,undefined),false);
+ assert.throws(()=>fpsInventory('fps'),/FPS_107_SCOPE/);
+ assert.doesNotMatch(fpsInventory(),/\b(create|modify|delete|submit|save|load|commit)\b/);
+});
+
+const win=process.platform==='win32';
+const bash=win?join(process.env.ProgramFiles||'','Git','bin','bash.exe'):'/bin/bash';
+const skip=!existsSync(bash)&&'Requires Bash';
+const prefix='sys global-settings {\n    hostname local.invalid\n}\n';
+const suffix='ltm rule Common/other {\nwhen HTTP_REQUEST { return }\n}\n'+
+ 'security log profile "Common/Log all requests" { }\n';
+const base=prefix+suffix;
+const levels='sys provision ltm {\n    level nominal\n}\nsys provision fps {\n    level nominal\n}\nsys provision pem {\n    level none\n}\n';
+const body='    description qa\n';
+const local='security anti-fraud profile qa_fraud {\n'+body+'}\n';
+const root=local.replace('qa_fraud','Common/qa_fraud');
+const post=prefix+root+suffix;
+const literal=s=>"$'"+Buffer.from(s).toString('hex').replace(/../g,x=>'\\x'+x)+"'";
+
+function run(rows){
+ const form=fps107;
+ const input=[
+  fpsInventory().replace('/usr/bin/python -E -S -B -c',(win?'python':'python3')+' -E -S -B -c'),
+  'tmsh(){',
+  ' [[ $# = 3 && $1 = -q && $2 = -c ]] || return 80',
+  ' local field',
+  ' case "$3" in',
+  "  'cd /; list recursive') field=everything ;;",
+  "  'cd /; list security anti-fraud profile recursive') field=namespace ;;",
+  "  'cd /Common; list security anti-fraud profile qa_fraud') field=listing ;;",
+  "  'list sys provision level') field=levels ;;",
+  '  *) return 81 ;;',
+  ' esac',
+  ' printf "%s" "${!field}"',
+  ' [[ "$field" != "$fault" ]]',
+  '}'
+ ];
+ for(const [i,[fn,pass,patch={}]] of rows.entries()){
+  const empty=fn==='empty_objects';
+  const vars={everything:empty?base:post,namespace:empty?'':root,listing:local,
+   running:hash(base),object:form.key,levels,fault:'',...patch};
+  input.push(Object.entries(vars).map(([name,val])=>name+'='+literal(val)).join(' '),
+   (pass?'':'! ')+fn+' || exit '+(i+1));
+ }
+ const result=spawnSync(bash,['--noprofile','--norc'],{input:input.join('\n')+'\n',encoding:'utf8',
+  env:{...process.env,MSYS2_ARG_CONV_EXCL:'*'},timeout:60000,windowsHide:true});
+ assert.ifError(result.error);
+ assert.equal(result.stdout+result.stderr,'');
+ assert.equal(result.status,0,'FPS fixture #'+result.status);
+}
+
+// Run the parser cases in one Python process. The separate
+// Bash tests below still exercise the actual query and pipeline guards.
+function projections(rows){
+ const code=fpsInventory().split("/usr/bin/python -E -S -B -c '")[1].split("'")[0];
+ const runner=String.raw`
+import io,json,sys
+suite=json.load(sys.stdin)
+code=compile(suite["code"],"projection","exec")
+for index,(view,data,digest,expected) in enumerate(suite["rows"]):
+ sys.stdin=io.BytesIO(data.encode())
+ sys.stdout=io.StringIO()
+ sys.argv=["projection",view,digest]
+ try:
+  exec(code,{})
+  status=0
+ except SystemExit as error:
+  status=error.code
+ assert status==(1 if expected is False else 0),(view,index,status)
+ assert sys.stdout.getvalue()==(expected or ""),(view,index)
+`;
+ const result=spawnSync(win?'python':'python3',['-E','-S','-B','-c',runner],{
+  input:JSON.stringify({code,rows:rows.map(([view,data,expected=false,baseline=base])=>[view,data,hash(baseline),expected])}),
+  encoding:'utf8',timeout:15000,windowsHide:true});
+ assert.ifError(result.error);
+ assert.equal(result.status,0,result.stderr);
+}
+
+test('both sides of the trial require an absent target, empty namespace and exact FPS and LTM allocation',{skip},()=>{
+ const rows=[['before',base,''],['levels',levels,''],['empty','',''],['empty','\n'],['empty',root],
+  ['empty','Warning\n'],['before',post],['before',base.replace('local','changed')],['before','',false,'']];
+ for(const bad of [levels.replace('fps','asm'),levels.replace('ltm','asm'),levels.replace('none','nominal'),
+  levels.replaceAll('nominal','minimum'),levels+levels,levels.slice(0,-2),levels+'Warning\n'])
+  rows.push(['levels',bad]);
+ for(const sibling of [root,root.replace('Common/qa_fraud','Other/qa_fraud'),root.replace('qa_fraud','qa_fps'),
+  'ltm virtual Common/test {\n    profiles { Common/QA_FRAUD { } }\n}\n',
+  'ltm rule Common/use {\nwhen CLIENT_ACCEPTED { log local0. "qa_fraud" }\n}\n',
+  prefix,'Warning\n','security anti-fraud profile Common/partial {\n'])
+  rows.push(['before',base+sibling,false,base+sibling]);
+ projections(rows);
+ run([['empty_objects',true],...[{fault:'levels'},{fault:'namespace'},{fault:'everything'},
+  {namespace:root},{running:'x'},{object:fps107.key.replace('qa_fraud','qa_fps')}].map(patch=>['empty_objects',false,patch])]);
+});
+
+test('retention and removal require one description-only profile and unchanged recursive sibling bytes',{skip},()=>{
+ const rows=[['local',local,hash(body)],['namespace',root,hash(body)],['owned',post,hash(body)],
+  ['owned',post.replace('Common/qa_fraud','/Common/qa_fraud'),hash(body)],
+  ['namespace',root+root],['namespace',local],['owned',post+root],
+  ['owned',post.replace('hostname ','hostname  ')],['owned',base],
+  ['owned',post.replace('Common/qa_fraud','Other/qa_fraud')]];
+ for(const bad of [root,local.slice(0,-1),local+local,local+'Warning\n',local.replace('qa_fraud','qa_fps'),
+  local.replace(body,body+body),local.replace(body,body+'    app-service Common/other\n'),
+  local.replace('description qa','description "qa"'),local.replace('description qa','description new'),
+  local.replace('description qa','description qa; quit'),local.replace(body,''),
+  local.replace(body,'    description qa\0\n')])
+  rows.push(['local',bad]);
+ for(const [left,right] of [['ltm rule Common/private {\n    set x "\n','"\n}\n'],
+  ['ltm pool Common/test {\n','}\n']])
+  rows.push(['owned',left+root+right,false,left+right]);
+ projections(rows);
+ run([['retained_object',true],['owned',true],
+  ['owned',false,{listing:local.replace('    description','  description')}],
+  ['owned',false,{namespace:root.replace('    description','  description')}],
+  ...['levels','namespace','listing','everything'].map(fault=>['owned',false,{fault}])]);
+});

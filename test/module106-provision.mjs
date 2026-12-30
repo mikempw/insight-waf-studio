@@ -25,18 +25,21 @@ const command=(name,level)=>'modify sys provision '+name+' level '+level;
 // Reversal restores the original slot-specific allocation in reverse order.
 export const carrierProfile='cgnat,ltm';
 const carrier=mode=>mode==='carrier-provision'||mode==='carrier-restore';
+export const fraudProfile='fps,ltm';
+const fraud=mode=>mode==='fraud-provision'||mode==='fraud-restore';
 function scope(ref,combined=false){
  check(ref?.disposableCopy===true&&
   ['F5BIGIP1','F5BIGIP2'].includes(ref.name)&&
-  ref.modules===(combined==='carrier-restore'?carrierProfile:ref.name==='F5BIGIP1'?'asm,ltm':'apm,ltm')&&
+  ref.modules===(combined==='carrier-restore'?carrierProfile:combined==='fraud-restore'?fraudProfile:ref.name==='F5BIGIP1'?'asm,ltm':'apm,ltm')&&
   [ref.target,ref.running,ref.saved,ref.boot,ref.config,ref.point].every(hex));
  const current=ref.modules.split(',');
  const levels=families.map(m=>m+' '+(current.includes(m)?'nominal':'none')).join('\n');
- if(carrier(combined)){
+ if(carrier(combined)||fraud(combined)){
+  const next=fraud(combined)?'fps':'cgnat';
   const previous=ref.name==='F5BIGIP1'?'asm':'apm';
-  const add=[command(previous,'none'),command('cgnat','nominal')];
-  const undo=[command('cgnat','none'),command(previous,'nominal')];
-  return combined==='carrier-restore'?{levels,forward:undo,inverse:add}:{levels,forward:add,inverse:undo};
+  const add=[command(previous,'none'),command(next,'nominal')];
+  const undo=[command(next,'none'),command(previous,'nominal')];
+  return combined.endsWith('-restore')?{levels,forward:undo,inverse:add}:{levels,forward:add,inverse:undo};
  }
  if(combined){
   const [,forward,inverse]=provisioningVectors(ref.modules).find(([id])=>id==='access');
@@ -65,6 +68,17 @@ export function carrierFixture(ref,step){
 }
 export async function provisionCarrier(guest,confirm,reference,step){
  check(arguments.length===4&&carrier(step)&&typeof confirm==='function'&&process.platform==='linux');
+ return apply(guest,confirm,reference,step);
+}
+export function fraudProgram(ref,step){
+ check(arguments.length===2&&fraud(step));
+ return program(ref,step);
+}
+export function fraudFixture(ref,step){
+ return hash(fraudProgram(ref,step));
+}
+export async function provisionFraud(guest,confirm,reference,step){
+ check(arguments.length===4&&fraud(step)&&typeof confirm==='function'&&process.platform==='linux');
  return apply(guest,confirm,reference,step);
 }
 function program(ref,combined){
@@ -181,7 +195,7 @@ async function apply(guest,confirm,reference,combined){
   if(code!==0)console.error('Module copy exit',code,submitted?'after dispatch':'before dispatch');
  }
  return {result:'REQUESTED',version:'17.5.1.6',build:'0.0.25',prior:ref.modules,
-  requested:carrier(combined)?(combined==='carrier-provision'?carrierProfile:
+  requested:carrier(combined)||fraud(combined)?(combined==='carrier-provision'?carrierProfile:combined==='fraud-provision'?fraudProfile:
    ref.name==='F5BIGIP1'?'asm,ltm':'apm,ltm'):combined?trialProfile:requested,
   forward:hash(forward.join('\n')),inverse:hash(inverse.join('\n')),validatedAndDiscarded:3,
   provisioningVerified:false,rollbackVerified:false,productionApproved:false,deploymentEnabled:false};

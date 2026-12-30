@@ -13,7 +13,7 @@ import {deploymentJournal} from '../lib/rc88-deployment-journal.mjs';
 import {connect,isolated,isolatedCopy,isolatedModule,observe} from './rc94-isolated.mjs';
 import {qaScope,exercise106} from './qa106.mjs';
 import {combinedGroups,combinedWave,combinedWorkerTarget,combinedBatches} from './combined107-exercise.mjs';
-import {moduleWave,moduleTarget,moduleWorkerTarget,combinedTarget,fileTarget107,carrierTarget} from './module106-grant.mjs';
+import {moduleWave,moduleTarget,moduleWorkerTarget,combinedTarget,fileTarget107,carrierTarget,fraudTarget} from './module106-grant.mjs';
 import {cutScope} from './cut106.mjs';
 import {negativeScope} from './negative106.mjs';
 import {driftScope} from './drift106.mjs';
@@ -33,7 +33,7 @@ export function trialCode(){
   'attended-waf-recovery.mjs','attended-waf-copy.mjs','attended-waf-explicit.mjs','attended-waf-export.sh','attended-waf.mjs','attended-waf.sh','rc46-lab.sh','rc34-asm.mjs','rc30-asm-services.mjs',
   'attended-matrix.mjs','ve-corpus.mjs','../offline/src/probe.sh','attended-wizard.mjs','attended-service-recovery.mjs','attended-self.mjs','attended-http.mjs','attended-idle.mjs','interface-recovery.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
   '../lib/cache107-inventory.mjs','../lib/detached107-inventory.mjs','../lib/linked107-inventory.mjs','../lib/validation-probe107.mjs','../lib/paired107.mjs','../lib/paired107.sh','../lib/qualification107.mjs','../lib/protection-qualification107.mjs','../evidence/cache-107-live.json','../evidence/detached-107-live.json','../evidence/protection-107-live.json','../public/ve-scope107.mjs','../public/plan-actions.mjs',
-  '../lib/rule107-inventory.mjs','../lib/cgnat107-inventory.mjs','../lib/template107.mjs','file107-merge.sh',
+  '../lib/rule107-inventory.mjs','../lib/cgnat107-inventory.mjs','../lib/fps107-inventory.mjs','fraud107-save.mjs','../lib/template107.mjs','file107-merge.sh',
   'profile107.mjs','carrier107-save.mjs','linked107-inventory.mjs','detached107-inventory.mjs','detached107-lifecycle.mjs','detached107-lifecycle.sh',
   'bot107-diagnostic.mjs','bot107-diagnostic.py','cache107-lifecycle.mjs','cache107-lifecycle.sh','cache107.mjs','access107.mjs','module106-provision.mjs','module106-survey.mjs','module106-grant.mjs','module106-exercise.mjs','combined107-exercise.mjs',
   '../lib/gtm-model106.mjs','../lib/gtm-inventory106.sh','../lib/afm-model106.mjs','../lib/afm-inventory106.sh',
@@ -137,13 +137,13 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record(key+'-result',result);
   return {...result,result:'OBSERVED'};
  }
- if(['cache-lifecycle','resolver-lifecycle','app-lifecycle','dos-lifecycle','linked-lifecycle','rule-lifecycle','template-lifecycle','lsn-lifecycle','napt-lifecycle'].includes(step)){
+ if(['cache-lifecycle','resolver-lifecycle','app-lifecycle','dos-lifecycle','linked-lifecycle','rule-lifecycle','template-lifecycle','lsn-lifecycle','napt-lifecycle','fps-lifecycle'].includes(step)){
   const family=step.slice(0,-'-lifecycle'.length);
   const dns=family==='cache'||family==='resolver';
   const runner=dns?await import('./cache107-lifecycle.mjs'):await import('./detached107-lifecycle.mjs');
   const lifecycle=dns?runner.cacheLifecycle:runner.detachedLifecycle;
   const fixture=(dns?runner.cacheLifecycleScope:runner.detachedLifecycleScope)(family);
-  const ref=(family==='lsn'||family==='napt'?carrierTarget:
+  const ref=(family==='lsn'||family==='napt'?carrierTarget:family==='fps'?fraudTarget:
    family==='rule'||family==='template'?fileTarget107:combinedTarget)(grant,side,step,fixture);
   check(scope==='workflow94'&&current()&&grant.expires>Date.now()+660000);
   const key=step+side;
@@ -165,20 +165,22 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record(key+'-result',result);
   return result;
  }
- if(step==='carrier-save'){
-  const {priorCarrierRequest,saveProgram}=await import('./carrier107-save.mjs');
+ if(step==='carrier-save'||step==='fraud-save'){
+  const fps=step==='fraud-save';
+  const {priorFraudRequest,priorCarrierRequest,saveProgram}=fps?await import('./fraud107-save.mjs'):await import('./carrier107-save.mjs');
+  const priorRequest=fps?priorFraudRequest:priorCarrierRequest;
   check(scope==='workflow94'&&current()&&grant.expires>Date.now()+660000);
-  const ref=priorCarrierRequest(grant,side,root),key=step+side;
+  const ref=priorRequest(grant,side,root),key=step+side;
   record(key+'-intent',{step,side,fixture:grant.wizardFixture});
   const result=await isolatedModule(links[index],index,ref,'provision',async(guest,client,confirm)=>{
    await confirm();
-   check(current()&&same(ref,priorCarrierRequest(grant,side,root)));
+   check(current()&&same(ref,priorRequest(grant,side,root)));
    record(key+'-dispatch',{step,side,fixture:grant.wizardFixture});
    const r=spawnSync('/usr/bin/ssh',[...guest,"bash -c '"+saveProgram(ref).replaceAll("'","'\\''")+"'"],{input:'',
     stdio:['pipe','pipe','ignore'],encoding:'utf8',timeout:75000,maxBuffer:128});
    if(r.status!==0||r.stdout!=='SAVED\n'){
-    console.error('Carrier save unconfirmed',Number.isInteger(r.status)?r.status:'transport');
-    throw Error('CARRIER_SAVE_UNCONFIRMED');
+    console.error(fps?'FPS save unconfirmed':'Carrier save unconfirmed',Number.isInteger(r.status)?r.status:'transport');
+    throw Error(fps?'FPS_SAVE_UNCONFIRMED':'CARRIER_SAVE_UNCONFIRMED');
    }
    check(current());
    return {result:'REQUESTED',modules:ref.modules,savedChanged:true,
@@ -188,6 +190,7 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record(key+'-result',result);
   return {...result,result:'OBSERVED',status:'REQUESTED'};
  }
+ const fraud=step==='fraud-provision'||step==='fraud-restore';
  const carrier=step==='carrier-provision'||step==='carrier-restore';
  const combined=step==='combined-provision'||step==='combined-survey';
  if(Object.hasOwn(grant,'moduleTrial')||step==='module-survey'||step==='module-provision'||combined){
@@ -196,13 +199,15 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   const surveyScope=combined?probes.combinedSurveyScope:probes.surveyScope;
   const survey=combined?probes.combinedSurvey:probes.survey;
   const provision=combined?actions.provisionCombined:actions.provision;
-  const ref=carrier?carrierTarget(grant,side,step,actions.carrierFixture(grant.moduleTrial,step)):
+  const ref=fraud?fraudTarget(grant,side,step,actions.fraudFixture(grant.moduleTrial,step)):
+   carrier?carrierTarget(grant,side,step,actions.carrierFixture(grant.moduleTrial,step)):
    (combined?combinedTarget:moduleTarget)(grant,side,step,surveyScope());
   check(scope==='workflow94'&&current()&&grant.expires>Date.now()+660000);
-  const apply=carrier||step==='module-provision'||step==='combined-provision';
+  const apply=fraud||carrier||step==='module-provision'||step==='combined-provision';
   record(step+side+'-intent',{step,side,fixture:grant.wizardFixture});
   const result=await isolatedModule(links[index],index,ref,apply?'provision':'guard',async(guest,client,confirm)=>{
    const reserved=async()=>{check(current());await confirm();check(current());return true};
+   if(fraud)return actions.provisionFraud(guest,reserved,ref,step);
    return carrier?actions.provisionCarrier(guest,reserved,ref,step):apply?provision(guest,reserved,ref):survey(guest,reserved,ref);
   });
   check(current()&&result.productionApproved===false);

@@ -14,7 +14,7 @@ const check=x=>{if(!x)throw Error('Recovery rehearsal unconfirmed')};
 const root=userInfo().homedir+'/.local/state/insight-studio';
 const helper=readFileSync(new URL('rc94-isolate.py',import.meta.url),'utf8').replaceAll('\r\n','\n');
 const enrolledLinks=new WeakMap();
-const labProfiles=['asm,ltm','apm,ltm','afm,asm,avr,gtm,ltm','apm,asm,ltm','cgnat,ltm'];
+const labProfiles=['asm,ltm','apm,ltm','afm,asm,avr,gtm,ltm','apm,asm,ltm','cgnat,ltm','fps,ltm'];
 let moduleBusy=false;
 const quote=s=>"'"+s.replaceAll("'","'\\''")+"'";
 export function connect(host,sockets,anchor,index){
