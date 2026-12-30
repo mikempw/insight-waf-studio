@@ -109,7 +109,11 @@ On a new boot, the running and saved inventories matched the stored CGNAT baseli
 
 F5BIGIP2 reached the active CGNAT profile without a restart. Its APM and LTM levels returned after the separate inverse. That copy also acquired the empty CGNAT stanza in its running configuration. The saved files matched and an independent comparison also detected the previously observed protected SSL difference. The [two provisioning reports](evidence/carrier-107-provision.json) therefore both record `RESTORE_DRIFT`. These reports cover provisioning, separate from the four successful pool creation and deletion tests. Elapsed times indicate when observations finished, including an additional reset of the first copy. They do not estimate appliance start time.
 
+After both runs the supervisor verified the original disks, full configuration loads, original module levels and restored management links. Both temporary disks and their snapshots were removed. The original saved files matched on both VEs. The final 28-entry check differed only in two boot IDs and F5BIGIP2’s running digest. The 21-part comparison on that original VE differed in the root digest and protected SSL key inventory only. That difference remains unexplained. No field was omitted when qualifying pool rollback.
+
 On `a442eb8`, Chrome traversed all 62 tasks on disposable Windows, Linux and Docker controllers. It selected 14 fixed forms and checked 11 distinct proposals, including both CGNAT files. The Docker QA image used the existing controller base with the current allowlisted server, browser, library and evidence files. The first QA image omitted the updated server asset list and failed at sign-in. Rebuilding with the current server fixed the walkthrough. No browser run in this round deployed changes to a VE.
+
+Run `node test/provisioning107.mjs` to inspect the module-level evidence. For regression testing use `node --test test/*107*.test.mjs` on Node 24. The Windows run passed all 397 of these tests. The wider Linux run also included the 1.06, plan, RC.94, task review, extended, operations, paired and MCP test groups and passed 891 tests. The Chrome walkthrough requires `--ve107 --check-linked-record --paired-files --carrier-files` to exercise the complete set of 14 selections.
 
 ## Interrupted protection exercise on the second VE
 
