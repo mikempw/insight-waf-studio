@@ -16,7 +16,7 @@ const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 export function saveProgram(ref){
  const {boot,running,saved,modules}=ref;
  check(arguments.length===1&&ref.disposableCopy===true&&[boot,running,saved].every(hex)&&
-  ['asm,ltm','apm,ltm','gtm,lc,ltm'].includes(modules));
+  ['asm,ltm','apm,ltm','gtm,ltm'].includes(modules));
  return `set -euo pipefail
 exec </dev/null
 unset LC_ALL
@@ -64,14 +64,14 @@ export function saveTarget(grant,side,raw,closed,receipt){
  check(arguments.length===5&&Buffer.isBuffer(raw)&&Buffer.isBuffer(closed)&&raw.equals(closed)&&
   raw.equals(Buffer.from(JSON.stringify(prior)))&&grant.routingIssued===prior.issued&&grant.routingRequest===sha(raw));
  const {moduleTrial:ref}=grant;
- const undo=ref.modules!=='gtm,lc,ltm';
+ const undo=ref.modules!=='gtm,ltm';
  const step=undo?'routing-restore':'routing-provision';
  validateTrialGrant('workflow94',prior,grant.binding,receipt.at);
  const from=routingTarget(prior,side,step,routingFixture(prior.moduleTrial,step));
  check(same(grant.references,prior.references)&&grant.issued>receipt.at&&grant.issued-receipt.at<2700000&&
   !['moduleWorker','platformTrial','cleanup'].some(k=>Object.hasOwn(grant,k))&&
   grant.wizardFixture===saveScope(side,ref,grant.routingRequest));
- check(ref.modules===(undo?prior.references[Number(side)-1].modules:'gtm,lc,ltm')&&
+ check(ref.modules===(undo?prior.references[Number(side)-1].modules:'gtm,ltm')&&
   ref.running!==from.running&&same(ref,{...from,running:ref.running,modules:ref.modules}));
  const {forward,inverse}=routingCommands(side,step);
  check(Number.isSafeInteger(receipt.at)&&same(receipt.value,{
@@ -86,7 +86,7 @@ export function priorRoutingRequest(grant,side,root){
  check(hex(id)&&['1','2'].includes(side)&&Number.isSafeInteger(issued)&&issued>0);
  const file='/etc/insight-studio/workflow94.'+issued+'.closed';
  const bytes=readFileSync(file);
- const step=grant.moduleTrial.modules==='gtm,lc,ltm'?'routing-provision':'routing-restore';
+ const step=grant.moduleTrial.modules==='gtm,ltm'?'routing-provision':'routing-restore';
  check(JSON.parse(bytes).issued===issued&&sha(bytes)===id);
  return saveTarget(grant,side,bytes,readFileSync(file),
   JSON.parse(readFileSync(root+'/trial-'+id+'-'+step+side+'-result.json')));

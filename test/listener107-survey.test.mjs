@@ -23,7 +23,7 @@ const vectors=listenerVectors(),script=listenerProgram(trial(0));
 const messages=vectors.flatMap(({id})=>[id+'-create',id+'-paired']);
 
 test('both GTM copies require the dedicated fixture, projection, original references and immutable target',()=>{
- assert.equal(listenerFixture(),'2879f137dba6acfaa7fc8e67835412f46a4c38bb78bf8f00566f1e26641b5457');
+ assert.equal(listenerFixture(),'89d083911124d89ad63e76fcca3dabea609e2569b1e6586536301abf91244a19');
  for(const [i,original] of references.entries()){
   const ref=trial(i),side=String(i+1);
   const grant={scope:'workflow94',deploymentEnabled:false,disposableCopies:false,references,
@@ -33,7 +33,7 @@ test('both GTM copies require the dedicated fixture, projection, original refere
   assert.throws(()=>routingTarget(grant,side,'module-survey',listenerFixture()));
   assert.throws(()=>routingTarget(grant,side,step,hash('different')));
   for(const patch of [{disposableCopy:false},{modules:original.modules},{boot:original.boot},{target:references[1-i].target},
-   {point:original.point},{config:original.config},{modules:'gtm,ltm'},{modules:'afm,asm,avr,gtm,ltm'}])
+   {point:original.point},{config:original.config},{modules:'gtm,lc,ltm'},{modules:'afm,asm,avr,gtm,ltm'}])
    assert.throws(()=>routingTarget({...grant,moduleTrial:{...ref,...patch}},side,step,listenerFixture()));
   assert.throws(()=>listenerProgram(original));
   assert.throws(()=>listenerProgram({...ref,modules:'afm,asm,avr,gtm,ltm'}));
@@ -77,7 +77,9 @@ tmsh(){
   'cd /; list recursive') echo "sys provision ltm { }"
     if [[ $fault = collision ]];then echo 'gtm listener Common/qa_dns_udp {';fi
     if [[ $fault = fallback ]];then echo 'description 198.18.77.3';fi ;;
-  *'gtm listener recursive') if [[ $fault = existing ]];then echo 'listener';fi ;;
+  *'gtm listener recursive'|*'gtm pool a recursive'|*'gtm wideip a recursive') return 1 ;;
+  'cd /Common; list gtm pool a'|'cd /Common; list gtm wideip a') return 0 ;;
+  'cd /Common; list gtm listener') if [[ $fault = existing ]];then echo 'listener';fi ;;
   *' recursive') return 0 ;;
   *) return 1 ;;
  esac
@@ -240,13 +242,13 @@ test('the exact 15-module projection rejects missing, duplicate or extra levels'
  const python=process.platform==='win32'?'python':'python3';
  const projector=linkInventory().split("/usr/bin/python -E -S -B -c '")[1].split("'")[0];
  const listing='afm apm asm avr cgnat dos fps gtm ilx lc ltm pem sslo swg urldb'.split(' ').map(module=>
-  'sys provision '+module+' { level '+(['gtm','lc','ltm'].includes(module)?'nominal':'none')+' }\n').join('');
+  'sys provision '+module+' { level '+(['gtm','ltm'].includes(module)?'nominal':'none')+' }\n').join('');
  const parse=input=>spawnSync(python,['-E','-S','-B','-c',projector,'levels','empty',trial(1).running],
   {input,encoding:'utf8',timeout:15000,windowsHide:true});
  const valid=parse(listing);
  if(valid.error?.code==='ENOENT')return assert.fail('Requires Python 3');
  assert.equal(valid.status,0,valid.stderr);
- for(const invalid of [listing.replace('lc { level nominal','lc { level none'),listing.replace('afm { level none','afm { level nominal'),
+ for(const invalid of [listing.replace('lc { level none','lc { level nominal'),listing.replace('afm { level none','afm { level nominal'),
   listing.replace(/^.*\n/,''),listing+'sys provision swg { level none }\n',listing+'sys provision test { level none }\n'])
   assert.equal(parse(invalid).status,1);
 });

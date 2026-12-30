@@ -12,7 +12,7 @@ const object='gtm link /Common/qa_link';
 const create=dc+' { description qa }\n'+object+' { datacenter /Common/qa_dc router-addresses { 192.0.2.36 } }\n';
 const remove='delete '+object+'\ndelete '+dc;
 export const link107=Object.freeze({create,remove,object});
-export const routingProfile='gtm,lc,ltm';
+export const routingProfile='gtm,ltm';
 function record(file,pin){
  const bytes=readFileSync(new URL('../evidence/'+file,import.meta.url),'utf8').replaceAll('\r\n','\n');
  check(hash(bytes)===pin);
@@ -26,12 +26,16 @@ export function routingCommands(side,step){
  check(arguments.length===2&&['1','2'].includes(side)&&['routing-provision','routing-restore'].includes(step));
  const capacity=record('capacity-107.json','fa5b07a06dcdc4e0679a6a0d77be53647b8eb947d9a812320e606f7d9564d5f4');
  const exact=record('remedy-107-exact.json','c368a3a1d9a43370d116aa1c95eeac629c9112d5666b8e240699a3b9ebafd31f');
- check(capacity.scope===capacityScope()&&candidates.routing===routingProfile&&
+ check(capacity.scope===capacityScope()&&candidates.routing==='gtm,lc,ltm'&&routingProfile==='gtm,ltm'&&
   hash(create)==='8559ad6f363ac5618fff3148945483a8dc7489b99c7795261851217bfe0222ca');
  for(const r of capacity.results)check(same(r.checks.filter(c=>c.id==='routing'),[{id:'routing',forward:'CLEAN',combined:'CLEAN'}]));
  for(const r of exact.results)check(same(r.checks.filter(c=>c.id==='link-alone'||c.id==='link-pair'),
   [{id:'link-alone',merge:'REJECTED 01070178:3'},{id:'link-pair',merge:'ACCEPTED'}]));
- const [,forward,inverse]=provisioningVectors(originals[+side-1]).find(([id])=>id==='routing');
+ const [,all,undo]=provisioningVectors(originals[+side-1]).find(([id])=>id==='routing');
+ // The larger request reached ModuleNotLicensed. Test GTM without LC.
+ // Discard checks on the actual copy must validate this exact new pair.
+ check(all.length===3&&undo.length===3&&all[2]==='modify sys provision lc level nominal'&&undo[0]==='modify sys provision lc level none');
+ const forward=all.slice(0,2),inverse=undo.slice(1);
  return step==='routing-provision'?{forward,inverse}:{forward:inverse,inverse:forward};
 }
 
@@ -52,7 +56,7 @@ if view=="levels":
  for i in range(0,len(words),7):
   row=words[i:i+7]
   need(len(row)==7 and row[:2]==[b"sys",b"provision"] and row[3:5]==[b"{",b"level"] and row[6]==b"}")
-  need(row[2] in names and row[5]==(b"nominal" if row[2] in (b"ltm",b"gtm",b"lc") else b"none"))
+  need(row[2] in names and row[5]==(b"nominal" if row[2] in (b"ltm",b"gtm") else b"none"))
   names.remove(row[2])
  need(not names)
  sys.exit(0)

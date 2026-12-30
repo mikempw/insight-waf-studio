@@ -20,7 +20,7 @@ function sample(side='1',started=10000){
  }));
  const pair=references.map((r,i)=>[r.target,hash('scope'+i)]).reverse();
  const binding={pair,inventory:hash('inventory'),journalDigest:hash('journal')};
- const moduleTrial={...references[slot-1],modules:'gtm,lc,ltm',saved:hash('copy saved'+side),disposableCopy:true,config:hash('copy config'+side),
+ const moduleTrial={...references[slot-1],modules:'gtm,ltm',saved:hash('copy saved'+side),disposableCopy:true,config:hash('copy config'+side),
   boot:hash('copy boot'+side),point:hash('copy point'+side),running:hash('copy running'+side)};
  const grant={scope:'workflow94',schema:1,issued:started-100,expires:started+1200000,disposableCopies:false,
   service:'qa_origin/priority/5-15-5',deploymentEnabled:false,code,binding,references,moduleTrial,

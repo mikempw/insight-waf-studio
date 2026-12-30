@@ -1,5 +1,5 @@
 // Row 29. Observe discarded GTM transactions only on an enrolled,
-// supervisor-isolated GTM/LC/LTM copy. No merge, listener activation,
+// supervisor-isolated GTM/LTM copy. No merge, listener activation,
 // DNS query, retained state, provisioning change or automatic retry.
 import {once} from 'node:events';
 import {createInterface} from 'node:readline';
@@ -66,16 +66,20 @@ unchanged(){
 [[ "$mode" = PTY && "$first" = "17.5.1.6 0.0.25 nominal Standalone $running "* ]] || exit 90
 tmsh -q show sys mcp-state | grep -w full-config-load-succeed >/dev/null || exit 91
 listener_inputs(){
- local objects profile kind
+ local objects profile kind query
  empty_objects || return 1
  for profile in dns udp tcp;do
   tmsh -q -c "cd /Common; list ltm profile $profile $profile" 2>&1 |
    awk -v p="$profile" 'NR==1&&$1=="ltm"&&$2=="profile"&&$3==p&&$4==p&&$5=="{"{found=1} END{exit !found}' || return 1
  done
  for kind in 'net vlan' 'net self' 'ltm virtual' 'ltm virtual-address' 'gtm listener' 'gtm pool a' 'gtm wideip a';do
-  objects=$(tmsh -q -c "cd /; list $kind recursive" 2>&1) && [[ -z "$objects" ]] || return 1
+  # On GTM the extra token is parsed as an object name.
+  query="cd /; list $kind recursive"
+  if [[ $kind == gtm* ]];then query="cd /Common; list $kind";fi
+  objects=$(tmsh -q -c "$query" 2>&1) && [[ -z "$objects" ]] || return 1
  done
  tmsh -q -c 'cd /; list recursive' | LC_ALL=C awk '
+  /^gtm (listener|wideip a|pool a) / {used=1}
   {s=tolower($0)}
   s~/qa_(dns|front|client|missing)|studio_(client|dns_udp)|qa[.]example[.]invalid|192[.]0[.]2[.]53|198[.]51[.]100[.]25|198[.]18[.]77[.][136]/ {used=1}
   END{exit (!NR||used)}'
@@ -96,7 +100,7 @@ probe(){
 export function listenerProgram(ref){
  check(arguments.length===1&&['F5BIGIP1','F5BIGIP2'].includes(ref.name)&&
   [ref.boot,ref.point,ref.running,ref.saved,ref.target,ref.config].every(digest)&&
-  ref.modules===routingProfile&&routingProfile==='gtm,lc,ltm'&&ref.disposableCopy===true);
+  ref.modules===routingProfile&&routingProfile==='gtm,ltm'&&ref.disposableCopy===true);
  routingCommands(ref.name.slice(-1),'routing-provision');
  const lock=readFileSync(new URL('../lib/live-guard.sh',import.meta.url),'utf8').replaceAll('\r\n','\n')
   .replace(/commit_current\(\)\{[\s\S]*?\n\}\n/,'')

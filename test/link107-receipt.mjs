@@ -25,7 +25,7 @@ function expected({missingDelete,missingDatacenter}){
  check(typeof missingDelete==='string'&&/^REJECTED 01[0-9a-fA-F]{6}:3$/.test(missingDelete));
  const scope=detachedLifecycleScope('link');
  return {result:'OBSERVED',status:'RESTORED',family:'link',scope,version:'17.5.1.6',build:'0.0.25',
-  modules:'gtm,lc,ltm',disposableCopy:true,proposal,inverse,
+  modules:'gtm,ltm',disposableCopy:true,proposal,inverse,
   events:['READY CREATE','READBACK','INVERSE_VALIDATED','READY DELETE','RESTORED'],
   missingDelete,missingDatacenter,combined:'MERGE_ONLY',postStateInverse:'CLEAN',cleanup:true,trafficVerified:false,
   productionApproved:false,deploymentEnabled:false};

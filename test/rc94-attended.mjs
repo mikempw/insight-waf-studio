@@ -204,7 +204,7 @@ export async function exercise(scope,host,sockets,anchor,step,side){
    };
    return lifecycle(guest,reserved,ref,family);
   });
-  if(family==='link')check(count===4&&result.modules==='gtm,lc,ltm'&&
+  if(family==='link')check(count===4&&result.modules==='gtm,ltm'&&
    /^REJECTED 01[0-9a-fA-F]{6}:3$/.test(result.missingDatacenter));
   check(current()&&result.result==='OBSERVED'&&result.status==='RESTORED'&&result.family===family&&
    result.scope===fixture&&result.cleanup===true&&result.disposableCopy===true&&result.postStateInverse==='CLEAN'&&

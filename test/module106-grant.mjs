@@ -81,7 +81,7 @@ export function routingScope(side,step,ref,fixture){
 }
 export function routingTarget(grant,side,step,fixture){
  check(arguments.length===4&&!Object.hasOwn(grant,'moduleWorker'));
- return target(grant,side,step,routingScope(side,step,grant.moduleTrial,fixture),'gtm,lc,ltm');
+ return target(grant,side,step,routingScope(side,step,grant.moduleTrial,fixture),'gtm,ltm');
 }
 function target(grant,side,step,fixture,after=qualifiedProfile){
  const index=+side-1;

@@ -31,17 +31,17 @@ const grant=(ref,step,fixture)=>({scope:'workflow94',schema:1,binding,code:hash(
  references:refs,moduleTrial:ref,wizardFixture:routingScope(ref.name.slice(-1),step,ref,fixture)});
 const batch=commands=>"('"+commands.join("' '")+"')";
 for(const [i,side] of ['1','2'].entries()){
- test('slot '+side+' uses the exact discarded routing vector in both directions, on an isolated copy only',()=>{
+ test('slot '+side+' uses the GTM-only routing change in both directions, on an isolated copy only',()=>{
   const {forward,inverse}=routingCommands(side,'routing-provision');
   const prior=refs[i].modules.split(',')[0];
-  assert.deepEqual(forward,['modify sys provision '+prior+' level none','modify sys provision gtm level nominal','modify sys provision lc level nominal']);
-  assert.deepEqual(inverse,['modify sys provision lc level none','modify sys provision gtm level none','modify sys provision '+prior+' level nominal']);
+  assert.deepEqual(forward,['modify sys provision '+prior+' level none','modify sys provision gtm level nominal']);
+  assert.deepEqual(inverse,['modify sys provision gtm level none','modify sys provision '+prior+' level nominal']);
   for(const [step,ref,changes,undo] of [['routing-provision',copy(i),forward,inverse],['routing-restore',routing(i),inverse,forward]]){
    const code=routingProgram(ref,step);
    const fixture=routingFixture(ref,step);
    assert.equal(hash(code),fixture);
    assert.ok(code.includes('forward='+batch(changes)+'\ninverse='+batch(undo)));
-   assert.match(code,/commit_copy\(\) \(\n  \(\( \$# == 3 \)\)/);
+   assert.match(code,/commit_copy\(\) \(\n  \(\( \$# == 2 \)\)/);
    assert.doesNotMatch(code,/load sys config|save sys config|reboot/);
    const permission=grant(ref,step,fixture);
    assert.deepEqual(routingTarget(permission,side,step,fixture),ref);
@@ -68,7 +68,7 @@ for(const [i,side] of ['1','2'].entries()){
   assert.deepEqual(routingTarget(permission,side,'link-lifecycle',fixture),ref);
   assert.throws(()=>routingTarget(permission,side,'routing-restore',fixture));
   assert.throws(()=>detachedLifecycleProgram(copy(i),'link'));
-  for(const modules of ['lc,ltm','gtm,ltm','asm,lc,ltm','apm,dos,fps,lc,ltm'])
+  for(const modules of ['lc,ltm','gtm,lc,ltm','asm,lc,ltm','apm,dos,fps,lc,ltm'])
    assert.throws(()=>detachedLifecycleProgram({...ref,modules},'link'));
   const script=detachedLifecycleProgram(ref,'link');
   const parsed=spawnSync(bash,['--noprofile','--norc','-n'],{input:script,encoding:'utf8',windowsHide:true});
