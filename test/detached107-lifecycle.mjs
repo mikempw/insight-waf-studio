@@ -23,12 +23,18 @@ const read=path=>readFileSync(new URL(path,import.meta.url),'utf8').replaceAll('
 const guestBody=read('detached107-lifecycle.sh');
 const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 const fileBody=read('file107-merge.sh');
-const isFile=family=>family==='rule'||family==='template';
+import {cgnat107,cgnatInventory} from '../lib/cgnat107-inventory.mjs';
+const carrier=family=>family==='lsn'||family==='napt';
+const isFile=family=>family==='rule'||family==='template'||carrier(family);
 const used=new Set();
 let busy=false;
 // Detached namespace observations only. This profile has ASM but no
 // dedicated dos provisioning. No templates or service bindings are tested.
 function fixture(family){
+ if(carrier(family)){
+  const {key:object,merge:create,undo:remove}=cgnat107(family);
+  return {object,create,remove,combined:'MERGE_ONLY',inventory:cgnatInventory(family)};
+ }
  if(isFile(family)){
   const rule=family==='rule';
   const object=rule?rule107.key:'sys application template /Common/qa_template';
@@ -75,13 +81,14 @@ function part(program,first,last){
 }
 export function detachedLifecycleProgram(ref,family){
  check(arguments.length===2&&ref?.disposableCopy===true&&
-  ref.modules===(isFile(family)?(ref.name==='F5BIGIP1'?'asm,ltm':'apm,ltm'):trialProfile)&&
+  ref.modules===(carrier(family)?'cgnat,ltm':isFile(family)?(ref.name==='F5BIGIP1'?'asm,ltm':'apm,ltm'):trialProfile)&&
   ['F5BIGIP1','F5BIGIP2'].includes(ref.name)&&same(Object.keys(ref).sort(),
    ['boot','config','disposableCopy','modules','name','point','running','saved','target'])&&
   [ref.boot,ref.config,ref.point,ref.running,ref.saved,ref.target].every(hex));
  const {create,remove,object,combined,inventory}=fixture(family);
  const {boot,running,saved,modules}=ref;
- const levels=part(isFile(family)?originalProgram({boot,running,saved,modules}):combinedSurveyProgram(ref),'\nlevels(){','\nunchanged(){');
+ const levels=carrier(family)?'\nlevels(){ cgnat_projection levels; }\n':
+  part(isFile(family)?originalProgram({boot,running,saved,modules}):combinedSurveyProgram(ref),'\nlevels(){','\nunchanged(){');
  // Drain failover output. An early grep -q match can close a pipe while
  // tmsh is still writing and turn a successful guard into SIGPIPE.
  const lock=read('../lib/live-guard.sh').replace(/commit_current\(\)\{[\s\S]*?\n\}\n/,'')

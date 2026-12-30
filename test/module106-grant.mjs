@@ -59,7 +59,7 @@ export function fileTarget107(grant,side,step,fixture){
  return ref;
 }
 export function carrierScope(side,step,ref,fixture){
- check(['1','2'].includes(side)&&['carrier-provision','carrier-restore'].includes(step)&&digest(fixture));
+ check(['1','2'].includes(side)&&['carrier-provision','carrier-restore','lsn-lifecycle','napt-lifecycle'].includes(step)&&digest(fixture));
  return hash(JSON.stringify(['107/carrier',side,step,ref,fixture]));
 }
 export function carrierTarget(grant,side,step,fixture){
