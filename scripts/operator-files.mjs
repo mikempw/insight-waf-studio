@@ -10,10 +10,10 @@ import {pairedGroups107,pairedFiles107,pairedAttachmentGroup107} from './paired-
 if(!paired106())throw Error('Check the paired 1.06 trial records before packaging');
 for(const change of [...extendedSamples,...additionalSamples,...moduleSamples])requireExtendedQualification([extendedRow(change)]);
 if(!pairedGroups107().verified)throw Error('Check the seven fixed VE proposals, wizard selections and paired evidence before packaging');
-const attachmentCheck=pairedAttachmentGroup107();
-if(attachmentCheck.status==='HOLD')throw Error('Check the fixed attachment selection and paired rollback evidence before packaging');
 const fileCheck=pairedFiles107();
 if(fileCheck.status==='HOLD')throw Error('Check the fixed file selections, VE profiles and paired rollback evidence before packaging');
+const attachmentCheck=pairedAttachmentGroup107();
+if(attachmentCheck.status==='HOLD')throw Error('Check the fixed attachment selection and paired rollback evidence before packaging');
 const files=`
  VE-QUALIFICATION-107.md VE-STATUS-107.md ATTACHMENT-107.md lib/attachment107-inventory.mjs lib/attachment107-qualification.mjs lib/fps107-inventory.mjs lib/cgnat107-inventory.mjs lib/rule107-inventory.mjs lib/fixed-rule106.mjs lib/template107.mjs lib/file107-guest.mjs lib/file107-qualification.mjs lib/cache107-inventory.mjs lib/detached107-inventory.mjs lib/linked107-inventory.mjs lib/validation-probe107.mjs lib/paired107.mjs lib/paired107.sh lib/qualification107.mjs lib/protection-qualification107.mjs evidence/ui-107-live.json evidence/cache-107-live.json evidence/detached-107-live.json evidence/protection-107-live.json
  TASK-LIMITS-106.md VE-BACKLOG-106.md evidence/idle-106-http.json evidence/module-106-live.json evidence/module-106-http.json evidence/module-106-restore.json evidence/module-106-survey.json evidence/recovery-106-names.json evidence/stage-106-controls.json evidence/stage-107-controls.json evidence/remedy-107-controls.json evidence/remedy-107-exact.json evidence/additional-106-live.json evidence/extended-106-live.json evidence/extended-106-initial.json evidence/extended-106-corrections.json
