@@ -6,6 +6,8 @@ import {originalScope,originalVectors} from './module106-survey.mjs';
 import original from '../evidence/original-107.json' with {type:'json'};
 import paired from '../evidence/extended-106-corrections.json' with {type:'json'};
 import prior from './rc29-apm-controls.json' with {type:'json'};
+import {accessRemedies} from './remedy107-access.mjs';
+import remedies from '../evidence/remedy-107-controls.json' with {type:'json'};
 import topics from './rc30-topics.json' with {type:'json'};
 
 const [aaa,request,gateway,bot]=reviews;
@@ -62,9 +64,35 @@ test('APM comparisons distinguish the missing LDAP DN from the unresolved SWG co
  assert.match(gateway.review(gateway.example).warnings[1],/generic configuration error.*cause is unknown.*SWG provisioned.*redacted diagnostic/);
 });
 
+test('the original 1.07 survey separates LDAP merge validation from staging and skips every access inverse',()=>{
+ // The later expanded survey has a different scope.
+ assert.equal(remedies.scope,'4046b59731ef23901d3bb00608c7b78bd3b183e846027ef34ab9fc7f41b1197d');
+ assert.equal(remedies.managementRestored&&remedies.baselineMatched,true);
+ assert.deepEqual(remedies.results.map(r=>r.modules),['asm,ltm','apm,ltm']);
+ const ids=accessRemedies().map(([id])=>id);
+ assert.deepEqual(ids,['ldap-address','ldap-dn','request-control','request-flow-access','request-flow-policy','request-flow','request-access']);
+ for(const r of remedies.results){
+  assert.deepEqual([r.version,r.build,r.status,r.validationOnly,r.cleanup,r.productionApproved],
+   ['17.5.1.6','0.0.25','DISCARDED',true,true,false]);
+  const outcomes=r.modules==='apm,ltm'?
+   ['REJECTED 01071175:3','REJECTED 01071176:3',...Array(5).fill('STAGE_SYNTAX_INVALID')]:
+   Array(7).fill('STAGE_SYNTAX_UNEXPECTED');
+  assert.deepEqual(r.checks.filter(c=>/^(ldap|request)-/.test(c.id)),[
+   ...ids.map((id,i)=>({id,forward:outcomes[i],combined:'SKIPPED'})),
+   {id:'ldap-merge',merge:'REJECTED 01071176:3'},{id:'ldap-bind-merge',merge:'ACCEPTED'}
+  ]);
+ }
+ for(const task of [aaa,request]){
+  const result=task.review(task.example);
+  assert.equal(result.status,'REVIEW');
+  assert.equal(result.rollbackVerified||result.productionApproved||result.deploymentEnabled,false);
+  assert.doesNotMatch(result.warnings.join(' '),/admin-dn|cn=reader|@EPHEMERAL@|admin-encrypted-password/);
+ }
+});
+
 test('Compare settings displays the recorded APM findings separately from the proposed change',()=>{
- for(const [entry,expected] of [[aaa,/01071175:3.*administrator distinguished name/],
-  [gateway,/01070734:3.*cause is unknown/],[request,/perflow and per-flow.*No MCPD verdict/]]){
+ for(const [entry,expected] of [[aaa,/01071175:3.*administrator distinguished name.*01071176:3.*Both VEs rejected the DN-only merge.*temporary bind value for merge validation only.*No login, committed change or rollback/],
+  [gateway,/01070734:3.*cause is unknown/],[request,/perflow and per-flow.*No MCPD verdict.*four additional spellings.*invalid syntax.*unexpected syntax/]]){
   const labels=[];
   let compare;
   function el(tag,label){

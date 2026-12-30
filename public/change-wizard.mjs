@@ -1,4 +1,4 @@
-import {renderExercise} from './operation-exercise.mjs';
+import {renderExercise,previewDeclaration,usesDeclaration} from './operation-exercise.mjs';
 import {comparisonFor,taskComparison} from './task-comparison.mjs';
 import {planActions} from './plan-actions.mjs';
 import {surveyReview,moduleRequirement,moduleGuidance} from './survey-review106.mjs';
@@ -422,8 +422,8 @@ export function prepare(edits,levels=new Map()){
    const key=module+' / '+task+' / '+object;
    let command=null,preview=null;
    if(op){
-     try{preview=compileStep(input)}catch(e){holds.push(task+' · '+e.message)}
-     if(adapter.mode==='candidate')holds.push(task+' · Preview only. '+extensionHold(op));
+     try{preview=previewDeclaration(input)??compileStep(input)}catch(e){holds.push(task+' · '+e.message)}
+     if(adapter.mode==='candidate'||usesDeclaration(input))holds.push(task+' · Preview only. '+extensionHold(op));
      else if(module==='urldb'&&task==='Database settings'&&value==='true')
        holds.push('Automatic updates can only be re-enabled by restoring a previously enabled schedule. Choose false to review a new change.');
      else if(preview)command=preview;
@@ -459,7 +459,7 @@ export function prepare(edits,levels=new Map()){
       (levels.has('asm')&&levels.has('apm')&&levels.get('asm')===levels.get('apm')))
      holds.push('Check provisioning. This task requires nominal LTM plus either ASM or APM alone.');
    }
-   const row={key,module,task,object,value,port,address,profile,inventoryLevel,command,...(op?{preview}:{}),adapter,dependsOn:requires?[requires]:[]};
+   const row={key,module,task,object,value,port,address,profile,inventoryLevel,command,...(op?{preview}:{}),...(preview&&usesDeclaration(input)?{previewFormat:'bigip.conf'}:{}),adapter,dependsOn:requires?[requires]:[]};
    byKey.set(key,row);return row;
  });
  const vlans=new Map(),ports=new Set(),profiles=new Map();
@@ -851,14 +851,24 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
        if(c.module==='urldb'&&c.task==='Database settings')note('Choose false to pause automatic URL database updates. The controller checks that updates are enabled first and restores that setting on rollback.');
        if(c.module==='auth'&&c.task==='Partition')note('Only a new empty partition with the default route domain is eligible. No user, role or access settings are changed.');
        if(c.module==='cm')note('Only empty groups are covered. Membership, synchronization and failover are excluded.');
+       const declaration=usesDeclaration(c);
+       const save=declaration?btn('Download declaration for offline review',()=>{
+         const text=previewDeclaration(c);
+         assert(text&&text===preview.textContent,'Reopen this task and check the fields.');
+         download('studio-review.conf',text,'text/plain');
+       }):null;
        const preview=el('pre');
        preview.className='commandPreview';preview.setAttribute('aria-live','polite');
        const refresh=()=>{
+         if(save)save.disabled=true;
          if(!c.object||!c.value||(op.addressLabel&&!c.address)){
-           preview.textContent='Complete the fields to preview the command.';
+           preview.textContent=declaration?'Complete the fields to preview the declaration.':'Complete the fields to preview the command.';
            return;
          }
-         try{preview.textContent=compileStep(c)||'No command is available for this task.'}
+         try{
+           preview.textContent=previewDeclaration(c)??compileStep(c)??'No command is available for this task.';
+           if(save)save.disabled=false;
+         }
          catch(e){preview.textContent=e.message}
        };
        const update=key=>v=>{c[key]=v;invalidate();refresh()};
@@ -871,7 +881,11 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
          c.object=op.object;c.value=op.value;
          if(op.addressLabel)c.address=op.address;
          draw();
-       }),el('h3','Command preview'),preview);
+       }),el('h3',declaration?'Configuration file preview':'Command preview'),preview);
+       if(save){
+         note('This file is for offline review. Your draft has no appliance verdict or verified rollback.');
+         content.append(save);
+       }
        const invalidate=renderExercise({content,el,op,read:()=>({
         module:c.module,task:c.task,object:c.object,value:c.value,address:c.address
        })});
@@ -1009,7 +1023,7 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
        content.append(status);
      }
      if(step===5){
-       heading.textContent=extended?'Review proposed commands':holds.length?'Resolve plan issues':offline?'Review and verify your change':'Review before trusted verification';
+       heading.textContent=extended?(changes.some(usesDeclaration)?'Review proposed configuration':'Review proposed commands'):holds.length?'Resolve plan issues':offline?'Review and verify your change':'Review before trusted verification';
        if(extended){
          if(fixed){
            note(ve107Requirement);note(fixed.scope);
@@ -1041,7 +1055,10 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
            row.append(el('strong',(i+1)+'. '+x.task+' '+x.object),el('span',summary[x.adapter.validation]));
          }else row.append(el('strong',(i+1)+'. '+x.key),el('span',(x.dependsOn.length?x.dependsOn.join(', ')+' → ':'')+x.value));
          content.append(row);
-         if(extended&&holds.length&&i<32&&(x.preview||x.command))content.append(el('pre',x.preview||x.command));
+         if(extended&&holds.length&&i<32&&(x.preview||x.command)){
+           if(usesDeclaration(x))note('Configuration file preview for offline review only.');
+           content.append(el('pre',x.preview||x.command));
+         }
          if(!simple&&x.adapter.reviewDependencies.length)note('Related configuration includes '+x.adapter.reviewDependencies.map(id=>catalog.find(c=>c[0]===id)?.[1]||id).join(', ')+'.');
        }
        if(!holds.length){

@@ -276,7 +276,24 @@ def walkthrough(args, token, additional, modules):
                         status.fill("true")
                     expect(preview).to_have_text("modify sys url-db download-schedule urldb status " +
                                                  ("true" if inverse else "false"))
-                expect(preview).to_have_text(re.compile(r"^(?:create|modify) "))
+                declaration = (module, task) in {
+                    ("ltm", "iRule"), ("irules", "Rule reference"), ("cgnat", "LSN pool"),
+                    ("lc", "Link"), ("fps", "Protection profile"), ("cgnat", "Translation settings"),
+                    ("pem", "Enforcement policy"),
+                }
+                save = flow.get_by_role("button", name="Download declaration for offline review", exact=True)
+                if declaration and args.ve107:
+                    expect(save).to_be_enabled()
+                    with page.expect_download() as event:
+                        save.click()
+                    exported = event.value
+                    assert exported.suggested_filename == "studio-review.conf"
+                    content = exported.path().read_bytes()
+                    assert content == preview.text_content().encode("utf-8")
+                    assert content.endswith(b"}\n") and not content.startswith((b"create ", b"modify "))
+                    exported.delete()
+                elif not declaration or not save.count():
+                    expect(preview).to_have_text(re.compile(r"^(?:create|modify) "))
                 selected = preview.inner_text()
                 click(flow, "Add to change plan")
                 click(flow, "Continue to dry run")

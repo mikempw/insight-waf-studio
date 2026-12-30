@@ -17,12 +17,12 @@ note('ltm-dns','Resolver',combined,
 note('app','Application service',combined,
  'On both VE copies, a separate delete at the generated path restored the empty service and folder to their original absent state. Check ownership and dependencies. Populated templates require a separate test.');
 
-const inline='TMSH on both VEs reported a syntax error during staging for three inline iRule spellings. The quoted body reached validation on both VEs. Both returned failure messages without a confirmed MCPD code. No definitive MCPD verdict was recorded.';
+const inline='TMSH on both VEs reported a syntax error during staging for three inline iRule spellings. The quoted body reached validation on both VEs. Both returned failure messages without a confirmed MCPD code. There was no MCPD verdict for these commands.';
 for(const [module,task] of [['ltm','iRule'],['irules','Rule reference']]){
  note(module,task,inline,
-  'Review the fixed rule as a declaration. Check rule syntax, event context and dependencies in a lab before testing removal.');
+  'Both VEs accepted the detached HTTP_REQUEST example as a configuration file. Check event context, dependencies and removal before use.');
 }
-note('irules','Rule attachment','The survey did not test attachment to an existing virtual server. The earlier merge example created a new listener with a rule.',
+note('irules','Rule attachment','The survey did not test attachment to an existing virtual server. Both VEs rejected a new listener without its referenced rule (01070341:3) and accepted the pair.',
  'Use an existing return-only HTTP_REQUEST rule and a TCP virtual server with the default TCP and HTTP profiles and no rules attached. Check that rollback clears the attachment, keeps the original rule and restores the original traffic behavior.');
 
 const paired='A separate APM test accepted the linked pair but MCPD rejected the combined reversal with 01070295:3.';
@@ -38,10 +38,10 @@ note('gtm','Data center',staged,
  'Confirm DNS provisioning and access to GTM data centers. Verify the site starts absent, remains empty and can be removed without changing another site.');
 note('gtm','Wide IP','Neither lab profile exposed GTM A pools. The survey did not test this Wide IP.',
  'Confirm DNS provisioning and the referenced A pool. Check pool order, answer selection, fallback and restored answers.');
-note('gtm','DNS listener','Neither survey profile included GTM. The listener has no paired survey result.',
+note('gtm','DNS listener','Neither survey profile included GTM. The listener has no paired survey result for deployment. Separate file checks with and without a VLAN were inconclusive on both VEs.',
  'Confirm the VLAN, address and DNS and UDP profiles. Test queries on the intended VLAN and verify both listener removal and restored answers.');
 note('lc','Link',staged,
- 'Confirm Link Controller provisioning and the referenced data center. Check router address ownership, route withdrawal and restoration.');
+ 'Both VEs rejected the file without its data center (01070178:3) and accepted the pair. This preview includes only the link. Confirm the data center exists, then check router ownership, withdrawal and restoration.');
 
 note('afm','Address list','The ASM VE validated the example and its combined inverse. The APM VE stopped during staging.',
  'Check AFM provisioning and list membership. Verify dependent rules and removal with a controlled traffic test.');
@@ -61,18 +61,18 @@ note('swg','URL filter','The APM VE validated the example and its combined inver
  'Both VE copies restored the detached APM URL filter. Confirm SWG provisioning and category bindings. Test allowed and denied URLs, audit events and restored behavior.');
 note('avr','Analytics profile',staged,
  'Confirm AVR provisioning and the parent analytics profile. Verify sampling and reporting, then check that removal restores the original service.');
-const syntax='Both original profiles reported an unexpected token during staging. There is no MCPD verdict. Check that the required module is active before retrying.';
+const syntax='Both original profiles reported an unexpected token during staging. There is no MCPD verdict for the command.';
 note('fps','Protection profile',syntax,
- 'Confirm FPS provisioning and profile visibility. Test a controlled alert, a clean request and recovery of the previous alert route.');
+ 'Both VEs accepted the detached profile example as a file. Confirm FPS provisioning and visibility. Test a controlled alert, a clean request and recovery of the previous alert route.');
 note('pem','Enforcement policy',syntax+' On a temporary copy, provisioning passed but TMSH reported ModuleNotLicensed and the log identified PEM. No policy was submitted.',
- 'Check the PEM entitlement before provisioning. Confirm subscriber policy dependencies. Check matched, unmatched and expired sessions before and after restoration.');
+ 'Both VEs accepted the file example with a gate rule. Check the PEM entitlement before provisioning. Confirm subscriber policy dependencies. Check matched, unmatched and expired sessions before and after restoration.');
 note('cgnat','Translation settings',syntax,
- 'Confirm CGNAT provisioning and the translation pool. Verify member ranges, port allocation, connection limits and release after removal.');
+ 'Both VEs accepted the file with 4000-5000. The colon form was inconclusive. Confirm CGNAT provisioning and the translation pool. Verify member ranges, port allocation, connection limits and release after removal.');
 note('cgnat','LSN pool',syntax,
- 'Confirm CGNAT provisioning and a nonoverlapping member range. Check address allocation, translation and release before relying on recovery.');
+ 'Both VEs accepted the member range example as a file. Confirm CGNAT provisioning and a nonoverlapping member range. Check address allocation, translation and release before relying on recovery.');
 
 note('analytics','Telemetry export','Both VEs validated the edit and combined inverse. An earlier first-use test left an empty analytics stanza after reversal.',
- 'Check that the original analytics stanza exists. Preserve all three export settings and verify receiver delivery, cessation and exact restoration.');
+ 'Both VEs also accepted the settings and defaults as separate file checks. Check that the original analytics stanza exists. Preserve all three export settings and verify receiver delivery, cessation and exact restoration.');
 
 const empty='Both VEs validated the empty object and its combined inverse in discarded transactions.';
 note('cm','Traffic group',empty,

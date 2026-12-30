@@ -82,7 +82,9 @@ function entry({module,task,fixture,evidence,followup,modules,inventory,signals,
 const aaa=entry({
  module:'apm',task:'AAA server',fixture:'access-ldap',modules:['apm','ltm'],object:'/Common/qa_directory',
  evidence:'The original LDAP command stopped during TMSH staging on both VEs. On APM + LTM, MCPD rejected both the address-only example and the direct server with pool use disabled (01071175:3).',
- followup:'The LDAP examples lacked an administrator distinguished name (DN). Verify the bind DN and protected credential on the device. Keep both out of this plan. The earlier declaration with a temporary bind value did not test a directory login.',
+ followup:'Those examples lacked an administrator distinguished name (DN). In the 1.07 retest, adding only the DN led to 01071176:3 on APM + LTM. Both transactions stopped at staging on ASM + LTM. '+
+  'Both VEs rejected the DN-only merge (01071176:3) and accepted the single-server declaration with a temporary bind value for merge validation only. No login, committed change or rollback was tested. '+
+  'Verify the bind DN and protected credential on the device. Keep both out of this plan.',
  inventory:{accessProfiles:['/Common/portal']},signals:{bindConfigured:true,trustVerified:true,backupLoginAvailable:true},
  before:{accessProfile:'/Common/portal',address:'192.0.2.22',port:636,transport:'ldaps'},
  after:{accessProfile:'/Common/portal',address:'192.0.2.23',port:636,transport:'ldaps'},
@@ -101,6 +103,7 @@ const aaa=entry({
 const request=entry({
  module:'apm',task:'Per-request policy',fixture:'per-request',modules:['apm','ltm'],object:'/Common/request_policy',
  evidence:'The original policy type stopped during TMSH staging on both VEs. The perflow and per-flow spellings also stopped during staging on APM + LTM. No MCPD verdict or request-level outcome was observed.',
+ followup:'The 1.07 retest of per-request and four additional spellings stopped at staging on both VEs. APM + LTM reported invalid syntax. ASM + LTM reported unexpected syntax. Confirm the policy type, agents and policy items on a matching APM target before testing the request path and rollback.',
  inventory:{accessProfiles:['/Common/portal'],subroutines:['/Common/basic_check','/Common/strict_check']},
  signals:{sessionPolicyPresent:true,denyBranchTested:true},
  before:{accessProfile:'/Common/portal',subroutine:'/Common/basic_check',fallback:'deny',timeout:'deny'},
