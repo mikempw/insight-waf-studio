@@ -1,0 +1,45 @@
+// Selection metadata only. IDs are internal lookup tokens, never TMSH.
+// The controller must independently bind the file, target and inverse.
+export const pairedFileFamilies=Object.freeze([]);
+
+function fixed(family,kind,object,value,labels,body,scope){
+ const key=kind+' '+object;
+ const choices=labels.map(([module,task])=>Object.freeze({file107:true,module,task,object,value}));
+ return Object.freeze({family,id:'studio-file107-'+family,key,merge:key+' '+body+'\n',
+  undo:'delete '+key,scope,choices:Object.freeze(choices)});
+}
+
+export const file107Entries=Object.freeze([
+ fixed('rule','ltm rule','/Common/qa_rule','HTTP_REQUEST',
+  [['ltm','iRule'],['irules','Rule reference']],
+  '{\n    when HTTP_REQUEST { return }\n}',
+  'Both labels select one detached return-only HTTP_REQUEST rule. No listener attachment, traffic change or custom Tcl is included.'),
+ fixed('template','sys application template','/Common/qa_template','qa',
+  [['app','Template']],
+  '{ description qa actions { definition { implementation { return } } } }',
+  'One detached template with a return-only definition. No presentation, application service, variable or generated object is included.')
+]);
+
+export function file107Form(module,task){
+ if(arguments.length!==2)return null;
+ return file107Entries.find(entry=>entry.choices.some(r=>r.module===module&&r.task===task))??null;
+}
+export function file107Dispatch(id){
+ if(arguments.length!==1)return null;
+ return file107Entries.find(entry=>entry.id===id)??null;
+}
+
+// Require an explicit single fixed selection. A preview or editable row
+// cannot provide a command, declaration, identity or replacement inverse.
+export function file107Proposal(rows){
+ if(arguments.length!==1||!Array.isArray(rows)||Object.getPrototypeOf(rows)!==Array.prototype||
+    rows.length!==1||Reflect.ownKeys(rows).length!==2)return null;
+ const input=Object.getOwnPropertyDescriptor(rows,'0')?.value;
+ if(!input||typeof input!=='object'||Object.getPrototypeOf(input)!==Object.prototype)return null;
+ const keys=Reflect.ownKeys(input);
+ return file107Entries.find(entry=>entry.choices.some(expected=>
+  keys.length===Object.keys(expected).length&&Object.entries(expected).every(([key,value])=>{
+   const field=Object.getOwnPropertyDescriptor(input,key);
+   return field?.enumerable===true&&field.value===value;
+  })))??null;
+}

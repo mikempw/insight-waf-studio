@@ -358,6 +358,10 @@ def walkthrough(args, token, additional, modules):
             fixed = {("ltm-dns", "Cache"), ("ltm-dns", "Resolver"), ("app", "Application service"),
                      ("afm", "DoS profile"), ("security", "DoS protection"), ("security", "Bot defense"),
                      ("swg", "URL filter"), ("apm", "Access policy"), ("apm", "Access profile")}
+            files = set()
+            if args.paired_files:
+                files = {("ltm", "iRule"), ("irules", "Rule reference"), ("app", "Template")}
+                fixed.update(files)
             proposals = {}
             for module, label, task, _ in tasks:
                 if (module, task) not in fixed:
@@ -369,10 +373,16 @@ def walkthrough(args, token, additional, modules):
                 example = summary.locator("..")
                 expect(example.locator("pre")).to_have_count(2)
                 change, undo = example.locator("pre").all_inner_texts()
-                assert change.startswith("create ") and undo.startswith("delete ")
+                if (module, task) in files:
+                    kind = ("sys application template /Common/qa_template" if module == "app"
+                            else "ltm rule /Common/qa_rule")
+                    assert change.startswith(kind + " {") and undo == "delete " + kind
+                else:
+                    assert change.startswith("create ") and undo.startswith("delete ")
                 proposals[(module, task)] = (change, undo)
                 click(example, "Add fixed configuration")
-                expect(flow.locator("#flowContent > pre")).to_have_text(change)
+                shown = [change, undo] if (module, task) in files else [change]
+                expect(flow.locator("#flowContent > pre")).to_have_text(shown)
                 click(flow, "Continue to dry run")
                 flow.locator("#flowContent select").first.select_option(label="Single device")
                 click(flow, "Choose targets")
@@ -380,19 +390,23 @@ def walkthrough(args, token, additional, modules):
                 click(flow, "Repository")
                 click(flow, "Review plan")
                 expect(flow.locator("#flowError")).to_be_empty()
-                expect(flow.locator("#flowContent > pre")).to_have_text(change)
-                expect(flow).to_contain_text("only APM, ASM and LTM at nominal level")
+                expect(flow.locator("#flowContent > pre")).to_have_text(shown)
+                if (module, task) in files:
+                    expect(flow).to_contain_text("only ASM and LTM or only APM and LTM")
+                    expect(flow).not_to_contain_text("studio-file107-")
+                else:
+                    expect(flow).to_contain_text("only APM, ASM and LTM at nominal level")
                 expect(flow.get_by_role("button", name="Check on enrolled BIG-IP", exact=True)).to_be_enabled()
                 expect(flow.get_by_role("button", name="Approve and deploy")).to_have_count(0)
                 expect(flow.get_by_role("button", name="Verify offline")).to_have_count(0)
                 page.once("dialog", lambda dialog: dialog.accept())
                 click(flow, "Clear plan")
                 page.click("#allModules")
-            assert set(proposals) == fixed and len(set(proposals.values())) == 7
+            assert set(proposals) == fixed and len(set(proposals.values())) == (9 if files else 7)
             assert proposals[("afm", "DoS profile")] == proposals[("security", "DoS protection")]
             assert proposals[("apm", "Access policy")] == proposals[("apm", "Access profile")]
             assert proposals[("apm", "Access policy")][0].count("\n") == 1
-            print("PASS nine explicit VE selections, seven distinct review proposals, no deployments", flush=True)
+            print(f"PASS {len(fixed)} explicit VE selections, {len(set(proposals.values()))} distinct review proposals, no deployments", flush=True)
         page.click("#flowClose")
         assert seen == live, seen.symmetric_difference(live)
         print(f"PASS 62 wizard tasks, 36 typed forms, {len(seen)} eligible standalone actions "
@@ -436,6 +450,7 @@ def main():
     parser.add_argument("package", help="Extracted package directory or local image tag")
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--check-linked-record", action="store_true", help="Require the 1.07 APM worked example and draft separation")
+    parser.add_argument("--paired-files", action="store_true", help="Also require the paired file selections with --ve107")
     parser.add_argument("--ve107", action="store_true", help="Check all nine fixed VE selections through enrolled review availability")
     parser.add_argument("--node", default="node", help="Node 24 path for Linux")
     parser.add_argument("--wsl-docker-root", action="store_true", help="Use the WSL root Docker client, keeping the container unprivileged")

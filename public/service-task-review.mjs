@@ -1,5 +1,5 @@
-// Metadata comparisons only. No password, source code, archive, template
-// body, variable value, device export or executable text belongs here.
+// User input is metadata only. Never accept a password, source code,
+// archive, template body, variable value, device export or executable text.
 import {taskEvidence} from './task-evidence.mjs';
 const check=(ok,message)=>{if(!ok)throw Error(message)};
 function fields(input,spec){
@@ -155,6 +155,21 @@ const plugin=reviewTask('ilx','Plugin',{
  compare(p,r,{workspace:'Workspace',extension:'Plugin extension'});
  ilx(p,r);
 });
+
+// Fixed file preview only. Never interpolate metadata or send it to a tool.
+export function renderTemplateExample(content,el){
+ const example=el('details');
+ example.className='planVerify';
+ example.append(el('summary','View the detached template file checked on both VEs'),
+  el('p','Both VEs accepted this exact bigip.conf file for merge validation on TMOS 17.5.1.6 build 0.0.25. One ran ASM and LTM. The other ran APM and LTM. Neither installed the template during those checks.'),
+  el('pre','sys application template /Common/qa_template { description qa actions { definition { implementation { return } } } }\n'),
+  el('h4','Before testing'),
+  el('p','The definition returns immediately. Check that /Common/qa_template is absent and no service references it. Save the original inventory.'),
+  el('h4','Recovery to verify'),
+  el('p','Remove only the newly created template if its definition and description still match and no service uses it. Stop on drift. Compare the full inventory with the original after removal.'),
+  el('p','Installation and rollback remain unverified. This read-only example stays outside the change plan and the settings comparison.'));
+ content.append(example);
+}
 
 const definition={revision:'v1',minimum:'17.5.0.0',maximum:'17.5.1.6',modules:['ltm'],variables:['pool'],objects:['/Common/app_pool']};
 const template=reviewTask('app','Template',{

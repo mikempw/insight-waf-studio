@@ -4,8 +4,10 @@
 import {isDeepStrictEqual as same} from 'node:util';
 import {compileProposal,inverseLines} from '../lib/verified-plan.mjs';
 import {requireExtendedQualification} from '../lib/extended-qualification.mjs';
+import {pairedState} from '../lib/paired107.mjs';
 import {catalog,prepare} from '../public/change-wizard.mjs';
 import {ve107Command,ve107Form,ve107Profile,ve107Proposal} from '../public/ve-scope107.mjs';
+import {file107Dispatch,file107Proposal,pairedFileFamilies} from '../public/file-scope107.mjs';
 
 const selections=[
  ['cache',['ltm-dns','Cache']],
@@ -45,7 +47,7 @@ function group(family,choices){
 }
 
 export function pairedGroups107(){
- const offered=catalog.flatMap(([module,,...tasks])=>tasks.filter(task=>ve107Form(module,task)).map(task=>[module,task]));
+ const offered=catalog.flatMap(([module,,...tasks])=>tasks.filter(task=>ve107Form(module,task)&&!ve107Form(module,task).merge).map(task=>[module,task]));
  const groups=[];
  if(same(ve107Profile,active)&&offered.length===9){
   for(const [family,...choices] of selections){
@@ -57,4 +59,64 @@ export function pairedGroups107(){
  const verified=rowCount===9&&groups.length===7&&new Set(groups.map(group=>group.change)).size===7;
  return {verified,active:[...active],level:'nominal',rowCount,groups,
   limitation:'Exact proposals on disposable VE copies only. Each requires an enrolled target check. These observations do not establish application behavior or coverage on every packaged platform.'};
+}
+
+// File selections have different provisioning and proof requirements.
+// Their single-line dispatch IDs must never appear as CLI commands.
+const fileSelections=[
+ ['rule',['ltm','iRule'],['irules','Rule reference']],
+ ['template',['app','Template']]
+];
+const profiles=[['asm','ltm'],['apm','ltm']];
+function fileGroup(family,choices){
+ const entry=file107Dispatch('studio-file107-'+family);
+ check(entry.family===family&&same(entry.choices.map(identity),choices));
+ const {id,merge,undo,scope}=entry;
+ check(ve107Command(id)===ve107Form(...choices[0]));
+ for(const choice of choices){
+  const form=ve107Form(...choice);
+  check(form.family===family&&form.id===id&&form.change===id&&form.merge===merge&&form.undo===undo&&
+   form.scope===scope&&same(form.commands,[])&&same(form.rows.map(identity),[choice])&&
+   file107Proposal(form.rows)===entry&&ve107Proposal(form.rows)===form);
+  const rows=compileProposal(form.id);
+  check(rows.length===1&&rows[0].family==='paired107'&&rows[0].id===family&&rows[0].command===id&&
+   same(identity(rows[0]),choices[0])&&rows[0].merge===merge&&rows[0].key===entry.key&&
+   same(inverseLines(rows,undo),[undo]));
+  for(const profile of profiles){
+   const provisioned=new Map(profile.map(name=>[name,'nominal']));
+   const {changes,holds,rollbackOrder}=prepare(form.rows,provisioned);
+   const [row]=changes;
+   check(!holds.length&&changes.length===1&&same(identity(row),choice)&&row.adapter.mode==='fixed'&&
+    row.adapter.extension&&!row.adapter.apply&&row.command===null&&row.previewFormat==='bigip.conf'&&
+    row.preview===merge&&row.rollbackPreview===undo&&same(rollbackOrder,[row.key]));
+   for(const held of [false,true]){
+    const state='STUDIO107 '+family+' '+profile.join(',')+' '+(held?'PRESENT':'ABSENT')+' COMPLETE\n';
+    check(pairedState(rows,state,held)===true);
+   }
+  }
+  for(const conflicting of [active,['ltm'],['afm','asm','ltm']]){
+   check(prepare(form.rows,new Map(conflicting.map(name=>[name,'nominal']))).holds.length>0);
+   let rejected=false;
+   try{pairedState(rows,'STUDIO107 '+family+' '+conflicting.join(',')+' ABSENT COMPLETE\n',false)}
+   catch{rejected=true}
+   check(rejected);
+  }
+  check(requireExtendedQualification(rows)===true);
+ }
+ return {family,tasks:choices.map(([module,task])=>({module,task})),merge,undo,scope};
+}
+
+export function pairedFiles107(){
+ const groups=[];
+ const enabled=[...pairedFileFamilies];
+ const offered=catalog.flatMap(([module,,...tasks])=>tasks.filter(task=>ve107Form(module,task)?.merge).map(task=>[module,task]));
+ for(const [family,...choices] of fileSelections){
+  if(!enabled.includes(family)||!choices.every(choice=>offered.some(entry=>same(entry,choice))))continue;
+  try{groups.push(fileGroup(family,choices))}catch{/* A missing receipt excludes every alias of this file. */}
+ }
+ const rowCount=groups.reduce((n,group)=>n+group.tasks.length,0);
+ const complete=groups.length===enabled.length&&offered.length===rowCount;
+ const status=!complete?'HOLD':enabled.length?'VERIFIED':'DISABLED';
+ return {status,verified:status==='VERIFIED',enabled,profiles:profiles.map(p=>[...p]),level:'nominal',rowCount,groups,
+  limitation:'Only the exact detached files listed here are covered on standalone VE copies. Each requires an enrolled target check. Traffic, arbitrary merge files and packaged delivery are outside this evidence.'};
 }

@@ -284,10 +284,20 @@ if(args.length===0){
   product.status='HOLD';
  }
  const {paired106}=await import('./qualification-106.mjs');
- const {pairedGroups107}=await import('./paired-groups107.mjs');
+ const {pairedGroups107,pairedFiles107}=await import('./paired-groups107.mjs');
  product.studioTransactions.fixed107=pairedGroups107();
  if(!product.studioTransactions.fixed107.verified){
   product.blockers.push('Restore the seven exact VE proposals, their wizard selections and paired rollback evidence.');
+  product.deploymentEnabled=false;
+  product.productionReady=false;
+  product.status='HOLD';
+ }
+ const files=pairedFiles107();
+ product.studioTransactions.files107=files;
+ if(files.verified){
+  product.studioTransactions.exclusions=product.studioTransactions.exclusions.map(item=>item==='Merges'?'Arbitrary merge files':item);
+ }else if(files.status==='HOLD'){
+  product.blockers.push('Restore the enabled fixed file selections, exact VE profiles and paired rollback evidence.');
   product.deploymentEnabled=false;
   product.productionReady=false;
   product.status='HOLD';

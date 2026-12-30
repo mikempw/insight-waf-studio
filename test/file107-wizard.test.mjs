@@ -1,0 +1,187 @@
+// Synthetic UI fixtures only. Never change the release gate or contact an appliance.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {registerHooks} from 'node:module';
+import {file107Entries,pairedFileFamilies} from '../public/file-scope107.mjs';
+import {ve107Form} from '../public/ve-scope107.mjs';
+
+async function fixture(families){
+ const path=new URL('../public/',import.meta.url);
+ const query='?file-test='+families.join(',');
+ const source='export * from '+JSON.stringify(new URL('file-scope107.mjs',path).href)+
+  ';export const pairedFileFamilies=Object.freeze('+JSON.stringify(families)+');';
+ const loader=registerHooks({resolve(name,ctx,next){
+  if(ctx.parentURL?.endsWith(query)){
+   if(name==='./file-scope107.mjs')return {shortCircuit:true,url:'data:text/javascript,'+encodeURIComponent(source)};
+   if(['./ve-scope107.mjs','./plan-actions.mjs'].includes(name))return next(name+query,ctx);
+  }
+  return next(name,ctx);
+ }});
+ try{
+  const load=name=>import(new URL(name+'.mjs'+query,path));
+  return {...await load('change-wizard'),...await load('plan-actions'),...await load('ve-scope107')};
+ }finally{loader.deregister()}
+}
+const enabled=await fixture(['rule','template']);
+const rows=file107Entries.flatMap(entry=>entry.choices.map(choice=>({entry,choice})));
+
+test('only paired families offer fixed selections, with the nine command selections unchanged',async()=>{
+ assert.ok(Object.isFrozen(pairedFileFamilies));
+ for(const {entry,choice} of rows)
+  assert.equal(!!ve107Form(choice.module,choice.task),pairedFileFamilies.includes(entry.family));
+ for(const families of [[],['rule'],['template'],['rule','template']]){
+  const w=await fixture(families);
+  const forms=w.catalog.flatMap(([module,,...tasks])=>tasks.map(task=>w.ve107Form(module,task))).filter(Boolean);
+  assert.equal(forms.filter(f=>!f.merge).length,9);
+  for(const {entry,choice} of rows){
+   const available=families.includes(entry.family);
+   const form=w.ve107Form(choice.module,choice.task);
+   assert.equal(!!form,available);
+   assert.equal(w.ve107Proposal([choice]),form);
+   assert.equal(!!w.ve107Command(entry.id),available);
+   assert.equal(!w.prepare([choice]).holds.length,available);
+   if(form){
+    assert.equal(form.id,entry.id);
+    assert.ok(Object.isFrozen(form)&&Object.isFrozen(form.rows));
+    assert.deepEqual(form.commands,[]);
+    assert.equal(w.ve107Command(entry.merge),null);
+   }
+  }
+ }
+});
+
+test('only exact single fixed selections with compatible inventory reach review, never as TMSH',()=>{
+ for(const {entry,choice} of rows){
+  const form=enabled.ve107Form(choice.module,choice.task);
+  const base=new Map([['ltm','nominal'],['asm','none'],['apm','none']]);
+  for(const profile of ['asm','apm']){
+   const levels=new Map(base).set(profile,'nominal');
+   const plan=enabled.prepare([choice],levels);
+   assert.deepEqual(plan.holds,[]);
+   assert.equal(plan.changes.length,1);
+   const [change]=plan.changes;
+   assert.equal(change.command,null);
+   assert.equal(change.previewFormat,'bigip.conf');
+   assert.equal(change.preview,entry.merge);
+   assert.equal(change.rollbackPreview,entry.undo);
+   assert.deepEqual(plan.rollbackOrder,[change.key]);
+   assert.deepEqual(change.adapter.reviewDependencies,[profile,'ltm']);
+   assert.ok(change.adapter.extension&&!change.adapter.apply);
+   assert.equal(JSON.stringify(plan).includes(entry.id),false);
+   assert.match(change.requirement,/standalone.*only ASM and LTM or only APM and LTM at nominal/);
+   for(const [name,value] of [['ltm','minimum'],[profile,'none'],[profile,'dedicated'],
+    ['afm','nominal'],[profile==='apm'?'asm':'apm','nominal']]){
+    const invalid=new Map(levels).set(name,value);
+    assert.equal(enabled.ve107Levels(invalid,form),false);
+    assert.ok(enabled.prepare([choice],invalid).holds.length);
+   }
+  }
+  const {file107,...draft}=choice;
+  for(const bad of [[draft],[{...choice,file107:false}],[{...choice,value:'different'}],[{...choice,command:entry.id}],
+   [{...choice,merge:entry.merge}],[choice,choice],[choice,rows[0].choice],[choice,...enabled.ve107Form('swg','URL filter').rows]]){
+   assert.equal(enabled.ve107Proposal(bad),null);
+   assert.ok(enabled.prepare(bad).holds.length);
+  }
+ }
+});
+
+function dom(t){
+ for(const key of ['Option','window','document']){
+  const old=globalThis[key];
+  t.after(()=>{if(old===undefined)delete globalThis[key];else globalThis[key]=old});
+ }
+ const el=(tag,textContent='')=>({tag,textContent,children:[],isConnected:true,
+  append(...items){this.children.push(...items)},replaceChildren(...items){this.children=items},
+  get childElementCount(){return this.children.length},
+  setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]},
+  focus(){},close(){this.open=false},showModal(){this.open=true}});
+ globalThis.document={createElement:el,documentElement:{dataset:{}}};
+ globalThis.window={addEventListener(){}};
+ globalThis.Option=class {};
+ return el;
+}
+const target='192.0.2.21',receipt='1'.repeat(64);
+const visit=node=>[node,...(node.children||[]).flatMap(visit)];
+
+test('all three wizard routes display the file and inverse and submit only the lookup ID for review',async t=>{
+ const el=dom(t);
+ for(const {entry,choice} of rows){
+  const nodes=new Map(),calls=[];
+  const $=id=>{if(!nodes.has(id))nodes.set(id,el('div'));return nodes.get(id)};
+  const all=()=>[...visit($('flowContent')),...visit($('flowButtons'))];
+  const find=title=>all().find(n=>n.tag==='button'&&n.textContent===title);
+  const click=async title=>{
+   assert.ok(find(title),title);
+   await find(title).onclick();
+   assert.equal($('flowError').textContent,'',title);
+  };
+  const set=(title,value)=>{
+   const label=all().find(n=>n.tag==='label'&&n.textContent===title);
+   assert.ok(label,title);
+   label.children[0].value=value;label.children[0].oninput();
+  };
+  const preview=()=>{
+   const text=all().filter(n=>n.tag==='pre').map(n=>n.textContent);
+   assert.ok(text.includes(entry.merge)&&text.includes(entry.undo));
+   assert.equal(text.join('').includes(entry.id),false);
+  };
+  const api=async(path,args)=>{
+   calls.push([path,args]);
+   return {status:({'deployment/review':'REVIEWED','deployment/deploy':'RETAINED','deployment/rollback':'RESTORED'})[path],
+    change:entry.id,undo:entry.undo,management:target,risks:[],receipt};
+  };
+  enabled.changeWizard({$,el,work:{state:()=>({})},api,livePlans:()=>true,verifier:{}});
+  $('allModules').onclick();
+  const grid=all().find(x=>x.className==='moduleGrid');
+  grid.children.find(x=>x.children[0].textContent.startsWith(choice.module.toUpperCase()+' · ')).onclick();
+  set('Task',choice.task);
+  preview();
+  await click('Add fixed configuration');
+  preview();
+  await click('Continue to dry run');
+  set('Strategy (planning only)','Single device');
+  await click('Choose targets');
+  set('Planned device names or groups',target);
+  await click('Repository');await click('Review plan');
+  preview();
+  assert.ok(!find('Verify offline')&&!find('Check on trusted VE'));
+  const stale=find('Check on enrolled BIG-IP');
+  await click('Back');await click('Review plan');
+  await stale.onclick();
+  assert.deepEqual(calls,[]);
+  await click('Check on enrolled BIG-IP');
+  preview();
+  assert.ok(all().some(n=>n.textContent?.includes('MCPD validated the merge file')));
+  await click('Approve and deploy to '+target);
+  preview();
+  await click('Roll back on '+target);
+  assert.deepEqual(calls,[['deployment/review',{change:entry.id}],['deployment/deploy',{receipt}],['deployment/rollback',{receipt}]]);
+ }
+});
+
+test('pasted tokens, mismatched reviewed inverses and unconfirmed writes cannot offer deployment',async t=>{
+ const el=dom(t);
+ for(const {entry,choice} of rows){
+  const form=enabled.ve107Form(choice.module,choice.task);
+  for(const status of ['PASTED','REVIEWED','RETAINED','DISPATCHING','RESTORING']){
+   const parent=el('main'),calls=[];
+   const review=status==='REVIEWED';
+   enabled.planActions(parent,async path=>{
+    calls.push(path);
+    return {status,change:entry.id,undo:entry.undo+' ',management:target,risks:[],receipt};
+   },review||status==='PASTED'?entry.id:null,()=>true,target,review?form:null);
+   const buttons=()=>visit(parent).filter(n=>n.tag==='button');
+   if(status==='PASTED'){
+    assert.deepEqual(buttons().map(n=>n.textContent),['Check deployment status']);
+    continue;
+   }
+   await buttons()[0].onclick();
+   assert.deepEqual(calls,[review?'deployment/review':'deployment/status']);
+   assert.equal(buttons().length,0);
+   const text=visit(parent).map(n=>n.textContent);
+   assert.ok(!text.includes(entry.id));
+   if(review||status==='RETAINED')assert.ok(text.includes('Recovery plan changed'));
+   else assert.ok(text.includes(entry.merge));
+  }
+ }
+});

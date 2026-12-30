@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {reviews} from '../public/service-task-review.mjs';
+import {taskComparison} from '../public/task-comparison.mjs';
+import {remedyCases} from './remedy107.mjs';
 import inspected from './rc30-topics.json' with {type:'json'};
 import linkRecord from './rc41-link.json' with {type:'json'};
 import controls from '../evidence/extended-106-corrections.json' with {type:'json'};
@@ -144,6 +146,40 @@ test('template commands and file validation keep distinct verdicts on both origi
  assert.match(guidance,/description-only template command failed without a confirmed MCPD code\. File validation rejected .*01070734:3/);
  assert.match(guidance,/definition action with an implementation.*with and without a presentation section/);
  assert.match(guidance,/did not install .*generated objects or verify rollback/);
+});
+
+test('the template file is a fixed read-only example outside the editable metadata and deployment controls',()=>{
+ const el=(tag,textContent='')=>({tag,textContent,children:[],setAttribute(){},
+  append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=nodes}});
+ const all=node=>[node,...node.children.flatMap(all)];
+ const render=spec=>{
+  const content=el('section'),drafts=new Map();
+  const unexpected=()=>assert.fail('file preview must stay local');
+  taskComparison({module:spec.module,task:spec.task,content,el,drafts,
+   work:{state:unexpected,commit:unexpected},download:unexpected,$:unexpected});
+  return {content,drafts};
+ };
+ const {content,drafts}=render(template);
+ const file=Object.fromEntries(remedyCases().declarations)['template-action'];
+ const example=content.children.find(n=>n.children[0]?.textContent.includes('detached template file'));
+ const nodes=all(example),guidance=nodes.map(n=>n.textContent).join(' ');
+ assert.deepEqual(nodes.filter(n=>n.tag==='pre').map(n=>n.textContent),[file]);
+ assert.ok(nodes.every(n=>['details','summary','pre','p','h4'].includes(n.tag)&&!n.onclick));
+ assert.match(guidance,/merge validation.*17\.5\.1\.6 build 0\.0\.25.*Neither installed/);
+ assert.match(guidance,/qa_template is absent.*no service references it/);
+ assert.match(guidance,/Remove only the newly created template.*Stop on drift.*full inventory.*rollback remain unverified/);
+ assert.equal(drafts.size,0);
+ const input=all(content).find(n=>n.tag==='textarea');
+ const buttons=all(content).filter(n=>n.tag==='button');
+ assert.deepEqual(buttons.map(n=>n.textContent),['Compare settings']);
+ input.value=JSON.stringify({...template.example,name:'/Common/different'});
+ input.oninput();
+ buttons[0].onclick();
+ assert.deepEqual([...drafts],[['compare/app/Template',input.value]]);
+ assert.equal(all(content).find(n=>n.tag==='pre').textContent,file);
+ assert.ok(!JSON.stringify([...drafts]).includes('implementation'));
+ for(const other of reviews.filter(r=>r!==template))
+  assert.equal(all(render(other).content).some(n=>n.textContent===file),false);
 });
 
 test('LC validates independent links, data centers and router assignments while keeping traffic unverified',()=>{

@@ -146,8 +146,10 @@ if [[ $action = rollback ]]; then
  [[ $first = "$changed" && $rest = "$untouched" ]] && batch "${reverse[@]}" || exit 84
 else
  [[ $first = "$original" && $rest = "$untouched" ]] || { echo DRIFT; exit 85; }
- batch "${forward[@]}" || { echo FORWARD; exit 85; }
- if [[ -n ${paired_kind:-} ]];then
+ if [[ ${paired_kind:-} = rule || ${paired_kind:-} = template ]];then
+  file107_preflight || { echo FORWARD; exit 85; }
+ elif ! batch "${forward[@]}";then echo FORWARD; exit 85
+ elif [[ -n ${paired_kind:-} ]];then
   paired_preflight || { echo INVERSE; exit 85; }
  else batch "${forward[@]}" "${reverse[@]}" || { echo INVERSE; exit 85; }
  fi
@@ -185,7 +187,10 @@ read_verb && guard_submission || exit 87
 if [[ $action = review && $verb = CLOSE ]];then echo CLOSED; exit 0; fi
 if [[ $action = deploy && $verb = APPLY ]];then
  check_scoped_phase original || exit 87
- commit "${forward[@]}" || exit 88
+ if [[ ${paired_kind:-} = rule || ${paired_kind:-} = template ]];then
+  file107_apply || exit 88
+ else commit "${forward[@]}" || exit 88
+ fi
  # A monitor can report "checking" during its first interval. Do not
  # retain that transient state. A settled failure still needs the exact
  # changed snapshot, guarded inverse and controller restoration receipt.

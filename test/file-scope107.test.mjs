@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {file107Entries,file107Form,file107Dispatch,file107Proposal} from '../public/file-scope107.mjs';
+import {rule107} from '../lib/rule107-inventory.mjs';
+import {fixedTemplate107,templatePlan107} from '../lib/template107.mjs';
+import {remedyCases} from './remedy107.mjs';
+import {pairedRows} from '../lib/paired107.mjs';
+
+const [rule,template]=file107Entries;
+const files=Object.fromEntries(remedyCases().declarations);
+
+test('two fixed file identities cover three exact selections and never accept commands for lookup',()=>{
+ assert.deepEqual(file107Entries.map(e=>e.id),['studio-file107-rule','studio-file107-template']);
+ assert.deepEqual(file107Entries.map(e=>e.family),['rule','template']);
+ assert.deepEqual(file107Entries.flatMap(e=>e.choices.map(r=>[r.module,r.task])),
+  [['ltm','iRule'],['irules','Rule reference'],['app','Template']]);
+ assert.equal(file107Form('ltm','iRule'),file107Form('irules','Rule reference'));
+ for(const entry of file107Entries){
+  assert.match(entry.id,/^[a-z][a-z0-9-]+$/);
+  assert.equal(file107Dispatch(entry.id),entry);
+  assert.equal(file107Dispatch(entry.id,entry.merge),null);
+  assert.equal(entry.command,undefined);
+  assert.equal(entry.change,undefined);
+  const [controller]=pairedRows([entry.id]);
+  assert.equal(controller.merge,entry.merge);
+  assert.equal(controller.command,entry.id);
+  assert.equal(pairedRows([entry.merge]),null);
+  for(const wrong of [entry.merge,entry.key,entry.undo,entry.id+' ',entry.id+'\n',entry.id+';quit',
+   entry.id.toUpperCase(),entry.family,null,{},[entry.id]])assert.equal(file107Dispatch(wrong),null);
+  for(const row of entry.choices){
+   assert.equal(file107Form(row.module,row.task),entry);
+   assert.equal(file107Proposal([row]),entry);
+   assert.equal(file107Proposal([structuredClone(row)]),entry);
+  }
+ }
+ for(const pair of [['ltm','Rule reference'],['irules','iRule'],['irules','Rule attachment'],
+  ['app','Application service'],['app','Template '],['app','Template','extra']])assert.equal(file107Form(...pair),null);
+});
+
+test('the files and inverses match the controller and exact validation-only inputs byte for byte',()=>{
+ assert.equal(rule.merge,files['rule-detached']);
+ assert.equal(rule.merge,rule107.merge);
+ assert.equal(rule.key,rule107.key);
+ assert.equal(rule.undo,rule107.undo);
+ assert.match(rule.scope,/detached.*No listener/);
+ assert.equal(template.merge,files['template-action']);
+ assert.equal(template.merge,fixedTemplate107);
+ const p=templatePlan107(template.merge,{version:'17.5.1.6',build:'0.0.25',
+  inventory:'sys provision ltm { level nominal }\nsys provision asm { level nominal }\n'});
+ assert.equal(template.key,'sys application template /Common/qa_template');
+ assert.equal(template.undo,p.undo);
+ assert.match(template.scope,/detached.*No presentation/);
+ assert.equal(file107Proposal(rule.choices),null);
+ assert.equal(file107Proposal([rule.choices[0],template.choices[0]]),null);
+});
+
+test('immutable entries reject edited, ambiguous or disguised file selections',()=>{
+ assert.ok(Object.isFrozen(file107Entries));
+ for(const entry of file107Entries){
+  assert.ok(Object.isFrozen(entry)&&Object.isFrozen(entry.choices));
+  for(const row of entry.choices){
+   assert.ok(Object.isFrozen(row));
+   assert.throws(()=>{row.object='/Common/other'},TypeError);
+   assert.throws(()=>{entry.merge='new'},TypeError);
+   const {file107,...editable}=row;
+   assert.equal(file107,true);
+   const hidden=Object.defineProperty({...row},'undo',{value:entry.undo});
+   const accessor=Object.defineProperty({...row},'object',{get(){assert.fail('getter executed')}});
+   for(const bad of [editable,{...row,file107:false},{...row,command:entry.id},{...row,id:entry.id},
+    {...row,merge:entry.merge},{...row,object:row.object+' '},{...row,value:row.value+'\n'},hidden,accessor,
+    Object.create(row),{...row,[Symbol()]:entry.undo}])assert.equal(file107Proposal([bad]),null);
+   assert.equal(file107Proposal([row],entry.id),null);
+   assert.equal(file107Proposal(Object.assign([row],{undo:entry.undo})),null);
+  }
+ }
+ for(const rows of [null,[],[null],{},new Array(1)])assert.equal(file107Proposal(rows),null);
+});

@@ -1,10 +1,15 @@
 // UI selection only. The controller independently validates command bytes,
 // recorded evidence, current provisioning, preimages and rollback.
 import {extendedOperation} from './extended-operations.mjs';
+import {file107Entries,file107Proposal,pairedFileFamilies} from './file-scope107.mjs';
 
 export const ve107Profile=Object.freeze(['apm','asm','ltm']);
 export const ve107Requirement='Requires a standalone BIG-IP on TMOS 17.5.1.6 build 0.0.25 with only APM, ASM and LTM at nominal level.';
-export function ve107Levels(levels){
+const fileRequirement='Requires a standalone BIG-IP on TMOS 17.5.1.6 build 0.0.25 with only ASM and LTM or only APM and LTM at nominal level. All other modules must be unprovisioned.';
+export function ve107Levels(levels,form){
+ if(form?.merge)return levels instanceof Map&&(!levels.size||['asm','apm'].some(id=>
+  levels.get('ltm')==='nominal'&&levels.get(id)==='nominal'&&
+  [...levels].every(([name,level])=>name==='ltm'||name===id||level==='none')));
  return levels instanceof Map&&(!levels.size||ve107Profile.every(id=>levels.get(id)==='nominal')&&
   [...levels].every(([id,level])=>ve107Profile.includes(id)||level==='none'));
 }
@@ -51,6 +56,14 @@ define('bot',[row('security','Bot defense','/Common/qa_bot','disabled')],
  'delete security bot-defense profile /Common/qa_bot',
  'Creates a detached profile with strict API mitigation disabled. The comparison below stays separate. This action does not change a listener or apply comparison settings.');
 
+// Two task labels refer to the same rule. Neither the dispatch token nor
+// configuration file bytes are commands for the TMSH batch compiler.
+for(const entry of file107Entries){
+ if(!pairedFileFamilies.includes(entry.family))continue;
+ for(const choice of entry.choices)forms.push(Object.freeze({...entry,change:entry.id,
+  requirement:fileRequirement,rows:Object.freeze([choice]),commands:Object.freeze([])}));
+}
+
 export function ve107Form(module,task){
  return forms.find(form=>form.rows.some(r=>r.module===module&&r.task===task))??null;
 }
@@ -60,8 +73,12 @@ export const ve107Command=change=>forms.find(form=>form.change===change)??null;
 // Require an explicit choice of the fixed proposal and canonical row order.
 export function ve107Proposal(rows){
  if(!Array.isArray(rows)||rows.length<1||rows.length>2)return null;
+ if(Object.hasOwn(rows[0]??{},'file107')){
+  const file=file107Proposal(rows);
+  return file?ve107Form(rows[0].module,rows[0].task):null;
+ }
  const form=ve107Form(rows[0]?.module,rows[0]?.task);
- if(!form||rows.length!==form.rows.length)return null;
+ if(!form||form.merge||rows.length!==form.rows.length)return null;
  for(const [i,expected] of form.rows.entries()){
   const input=rows[i];
   if(!input||Object.getPrototypeOf(input)!==Object.prototype||

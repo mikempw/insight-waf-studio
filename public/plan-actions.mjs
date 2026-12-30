@@ -1,6 +1,9 @@
 // An authenticated administrator can enroll one target. Deployment requests
 // never carry SSH credentials, device addresses or a client-provided inverse.
-import {ve107Command} from './ve-scope107.mjs';
+import {ve107Command,ve107Proposal} from './ve-scope107.mjs';
+import {file107Dispatch} from './file-scope107.mjs';
+
+const fileToken=value=>typeof value==='string'&&value.trimStart().startsWith('studio-file107-');
 
 const reasons={
  TEMPORAL_UNAVAILABLE:'Check the Temporal worker in Deployment status. No new write can start while it is unavailable.',
@@ -42,7 +45,7 @@ const reasons={
  EXPIRED:'The five-minute review expired. Check the target again.',
  BUSY:'Another operator request is running. Check deployment status shortly.'
 };
-export function planActions(parent,api,change,current=()=>true,target=null){
+export function planActions(parent,api,change,current=()=>true,target=null,selection=null){
  const panel=document.createElement('section');
  panel.className='planVerify livePlan';
  panel.setAttribute('aria-label','Live deployment');
@@ -130,6 +133,7 @@ export function planActions(parent,api,change,current=()=>true,target=null){
  }
  function show(r){
   const {receipt,status,delivery}=r;
+  const file=file107Dispatch(r.change);
   if(delivery){
    const {mode,state,last}=delivery;
    const ready=state==='READY';
@@ -154,8 +158,10 @@ export function planActions(parent,api,change,current=()=>true,target=null){
   if(status==='DISPATCHING'||status==='RESTORING'){
    add('h3',status==='DISPATCHING'?'Deployment unconfirmed':'Rollback unconfirmed');
    add('p','BIG-IP '+r.management+' · Journal stage '+status);
-   add('p','These are the reviewed commands. The journal cannot confirm which changes are currently active.');
-   if(typeof r.change==='string'&&r.change){add('strong','Reviewed change');add('pre',r.change)}
+   add('p','The journal cannot confirm which changes are currently active.');
+   if(file){add('strong','Reviewed configuration file');add('pre',file.merge)}
+   else if(fileToken(r.change))add('p','Unrecognized configuration file. Check the controller version.');
+   else if(typeof r.change==='string'&&r.change){add('strong','Reviewed change');add('pre',r.change)}
    if(typeof r.undo==='string'&&r.undo){add('strong','Reviewed rollback');add('pre',r.undo)}
    add('p','Do not run these commands or retry a write. Preserve the journal and compare it with the running configuration and service health.');
    return;
@@ -165,7 +171,8 @@ export function planActions(parent,api,change,current=()=>true,target=null){
    add('p','The reviewed transaction does not match this revision. Recheck the original plan.');return;
   }
   const fixed=ve107Command(change);
-  if(status==='REVIEWED'&&fixed&&r.undo!==fixed.undo){
+  if((status==='REVIEWED'&&fixed&&r.undo!==fixed.undo)||
+    (status==='RETAINED'&&fileToken(r.change)&&(!file||r.undo!==file.undo))){
    add('h3','Recovery plan changed');
    add('p','The reviewed rollback differs from the tested recovery commands. Check deployment status before continuing.');
    return;
@@ -174,12 +181,14 @@ export function planActions(parent,api,change,current=()=>true,target=null){
    RECOVERED_FAILURE:'Deployment failed and was rolled back'})[status]||'Unconfirmed deployment');
   add('p','BIG-IP '+r.management+' · HTTP service '+r.service);
   if(status==='REVIEWED'||status==='RETAINED'){
-   add('strong','Change');add('pre',r.change);
+   add('strong',file?'Configuration file':'Change');add('pre',file?.merge??r.change);
    add('strong','Rollback');add('pre',r.undo);
    if(status==='REVIEWED'&&target&&target!==r.management){
     add('p','This controller is enrolled for a different BIG-IP. Return to Targets and check the management address.');
    }else if(status==='REVIEWED'&&r.change===change){
-    add('p',fixed?.separate?
+    add('p',file?
+     'MCPD validated the merge file. The lab verified recovery separately. After creation, Studio must confirm the new state and validate the rollback command before retaining the change.':
+     fixed?.separate?
      'MCPD validated creation. The lab verified recovery separately. After creation, Studio must confirm the new state and validate the rollback commands before retaining the change.':
      fixed||r.risks?.some(item=>item.code==='SCOPED_FIELDS')?
      'Studio checked the selected fields and their inverse. MCPD validated the change and combined rollback. The configured service probe passed.':
@@ -193,6 +202,12 @@ export function planActions(parent,api,change,current=()=>true,target=null){
    }
   }else if(status==='RECOVERED_FAILURE')add('p','Studio restored the original state and confirmed service recovery after a failed '+(r.reason==='SERVICE'?'service':'readback')+' check.');
   else if(status!=='RESTORED')add('p','Inspect the device and the private deployment journal before another write.');
+ }
+ // A raw verifier input must never select a file by pasting its lookup ID.
+ // Keep journal access available independently of new review eligibility.
+ if(fileToken(change)&&(!selection?.merge||selection.id!==change||ve107Proposal(selection.rows)!==selection)){
+  add('p','Choose an available fixed configuration in the wizard to request a new file review.');
+  change=null;
  }
  if(change){
   add('h3','Live deployment');

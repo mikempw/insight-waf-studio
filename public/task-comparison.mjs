@@ -2,7 +2,7 @@ import {reviews as system} from './platform-task-review.mjs';
 import {reviews as waf,renderWafReview} from './waf-task-review.mjs';
 import {reviews as sslo} from './sslo-task-review.mjs';
 
-import {reviews as service} from './service-task-review.mjs';
+import {reviews as service,renderTemplateExample} from './service-task-review.mjs';
 import {reviews as access} from './access-task-review.mjs';
 import {reviews as reporting} from './reporting-task-review.mjs';
 
@@ -14,6 +14,7 @@ export function comparisonFor(module,task){
 export function taskComparison({module,task,content,el,drafts,work,dialog,$,download}){
  const spec=comparisonFor(module,task);
  if(!spec)return;
+ if(module==='app'&&task==='Template')renderTemplateExample(content,el);
  if(module==='asm'&&work?.state){
   renderWafReview({content,el,work,dialog,task,download,...(task==='WAF policy'?{}:{$})});
  }

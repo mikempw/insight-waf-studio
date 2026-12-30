@@ -4,14 +4,20 @@ paired_environment(){
  local field
  tmsh -q show sys mcp-state | grep -w full-config-load-succeed >/dev/null &&
  tmsh -q list cm device one-line | awk 'END{exit NR!=1 || $1!="cm" || $2!="device" || NF<4}' &&
- tmsh -q list sys provision level | awk '
+ tmsh -q list sys provision level | awk -v kind="$paired_kind" '
   /^sys provision / {if(inside||NF!=4||$4!="{"||seen[$3]++)exit 1; module=$3;inside=1;got=0;next}
   $1=="level" {if(!inside||NF!=2||got++)exit 1
    if($2=="nominal") {active[module]=1;n++} else if($2!="none")exit 1
    next}
   $1=="}" && NF==1 {if(!inside||!got)exit 1;inside=0;next}
   NF {exit 1}
-  END{if(inside||n!=3||!active["ltm"]||!active["apm"]||!active["asm"])exit 1}'
+  END{
+   if(inside||!active["ltm"])exit 1
+   if(kind=="rule"||kind=="template"){
+    if(n!=2||active["apm"]+active["asm"]!=1)exit 1
+    print active["apm"]?"apm,ltm":"asm,ltm"
+   }else if(n!=3||!active["apm"]||!active["asm"])exit 1
+  }'
 }
 cache_remainder(){
  tmsh -q -c 'cd /; list recursive' | LC_ALL=C awk -v target="$object" '
@@ -29,18 +35,44 @@ cache_remainder(){
   }
   END{if(count!=1)exit 1}' | digest
 }
+# Never absorb a simultaneous config save or sibling change into the new
+# snapshot. Reconstruct the original file-specific digest from plan-mcp.mjs.
+# owned has already checked the actual template namespace minus our object.
+file107_peers() (
+ set -o pipefail
+ local ltm saved107 templates107 network
+ [[ $# = 1 ]] || exit 1
+ case "$paired_kind" in
+  rule) templates107=none ;;
+  template)
+   templates107=${template_scoped_base:-}
+   [[ $templates107 =~ ^[a-f0-9]{64}$ ]] || exit 1 ;;
+  *) exit 1 ;;
+ esac
+ ltm=$(scoped_ltm | digest) || exit 1
+ saved107=$(sha256sum /config/bigip.conf /config/bigip_base.conf | digest) || exit 1
+ ltm=$(printf "%s %s %s" "$ltm" "$saved107" "$templates107" | digest) || exit 1
+ network=$(tmsh -q -c 'cd /; list net vlan recursive; list net route-domain recursive; list net self recursive' 2>/dev/null | digest) || exit 1
+ [[ "$ltm $network" = "$1" ]]
+)
 paired_other() (
  local baseline=${original:-$first} running extras scoped actual
- [[ $# == 1 && $baseline == '17.5.1.6 0.0.25 nominal Standalone '* ]] && paired_environment || exit 1
+ [[ $# == 1 && $baseline == '17.5.1.6 0.0.25 nominal Standalone '* ]] && paired_environment >/dev/null || exit 1
  read -r running extras <<< "${baseline#*Standalone }"
  [[ $running =~ ^[a-f0-9]{64}$ ]] || exit 1
  scoped=$running
  case "$1" in
   original)
+   if [[ $paired_kind = template ]];then template_scoped_base=${untouched:-};fi
    empty_objects || exit 1
+   if [[ $paired_kind = template ]];then scoped=$template_scoped_base;fi
    if [[ $paired_kind = linked ]];then scoped=$linked_scoped_base;fi
    actual=$(tmsh -q -c 'cd /; list recursive' | digest) && [[ $actual = "$running" ]] || exit 1 ;;
   changed)
+   if [[ $paired_kind = template ]];then
+    scoped=$untouched
+    template_scoped_base=$scoped
+   fi
    if [[ $paired_kind = linked ]];then
     scoped=$untouched
     linked_scoped_base=$scoped
@@ -49,6 +81,9 @@ paired_other() (
    if [[ $paired_kind = cache || $paired_kind = resolver ]];then
     actual=$(cache_remainder) && [[ $actual = "$running" ]] || exit 1
    else owned || exit 1
+   fi
+   if [[ $paired_kind = rule || $paired_kind = template ]];then
+    file107_peers "$extras" || exit 1
    fi ;;
   *) exit 1 ;;
  esac
@@ -58,7 +93,12 @@ paired_inventory(){
  local status=ABSENT
  [[ $phase = original || $phase = changed ]] || return 1
  if [[ $phase = changed ]];then status=PRESENT;fi
- printf 'STUDIO107 %s apm,asm,ltm %s COMPLETE\n' "$paired_kind" "$status"
+ local profile=apm,asm,ltm
+ if [[ $paired_kind = rule || $paired_kind = template ]];then
+  profile=$(paired_environment) || return 1
+  [[ $profile = apm,ltm || $profile = asm,ltm ]] || return 1
+ fi
+ printf 'STUDIO107 %s %s %s COMPLETE\n' "$paired_kind" "$profile" "$status"
 }
 # Negative controls never authorize a submit on their own. Require the
 # exact paired receipts in the controller, an empty namespace here and
