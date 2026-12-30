@@ -74,6 +74,15 @@ export function fraudTarget(grant,side,step,fixture){
  check(!Object.hasOwn(grant,'moduleWorker'));
  return target(grant,side,step,fraudScope(side,step,grant.moduleTrial,fixture),'fps,ltm');
 }
+export function routingScope(side,step,ref,fixture){
+ check(arguments.length===4&&['1','2'].includes(side)&&['routing-provision','routing-restore','link-lifecycle','listener-survey'].includes(step)&&
+  ref?.name==='F5BIGIP'+side&&ref.disposableCopy===true&&digest(fixture));
+ return hash(JSON.stringify(['107/routing',side,step,ref,fixture]));
+}
+export function routingTarget(grant,side,step,fixture){
+ check(arguments.length===4&&!Object.hasOwn(grant,'moduleWorker'));
+ return target(grant,side,step,routingScope(side,step,grant.moduleTrial,fixture),'gtm,lc,ltm');
+}
 function target(grant,side,step,fixture,after=qualifiedProfile){
  const index=+side-1;
  const {references,moduleTrial:ref}=grant;
@@ -84,7 +93,7 @@ function target(grant,side,step,fixture,after=qualifiedProfile){
  const {boot,config,point,running,saved}=ref;
  check(original.name==='F5BIGIP'+side&&original.modules===['asm,ltm','apm,ltm'][index]&&
   original.disposableCopy===undefined&&[boot,config,point,running,saved].every(digest));
- const provisioning=['module-provision','combined-provision','carrier-provision','fraud-provision'].includes(step);
+ const provisioning=['module-provision','combined-provision','carrier-provision','fraud-provision','routing-provision'].includes(step);
  const modules=provisioning?original.modules:after;
  check(same(ref,{name:original.name,target:original.target,modules,disposableCopy:true,boot,config,point,running,saved}));
  for(const r of references)check(r.boot!==boot&&r.config!==config&&r.point!==point);

@@ -15,6 +15,7 @@ import {originalProgram,combinedSurveyProgram,vectors} from './module106-survey.
 import {accessVectors} from './access107.mjs';
 import {linkedInventory} from './linked107-inventory.mjs';
 import {detachedInventory} from './detached107-inventory.mjs';
+import {link107,linkInventory,linkGuest,routingCommands,routingProfile} from './link107-inventory.mjs';
 import {trialProfile} from './profile107.mjs';
 import {validatedProbe} from './rc91-transient-trial.mjs';
 
@@ -26,12 +27,16 @@ const fileBody=read('file107-merge.sh');
 import {cgnat107,cgnatInventory} from '../lib/cgnat107-inventory.mjs';
 import {fps107,fpsTrialInventory} from '../lib/fps107-inventory.mjs';
 const carrier=family=>family==='lsn'||family==='napt';
-const isFile=family=>family==='rule'||family==='template'||carrier(family)||family==='fps';
+const isFile=family=>family==='link'||family==='rule'||family==='template'||carrier(family)||family==='fps';
 const used=new Set();
 let busy=false;
 // Detached namespace observations only. This profile has ASM but no
 // dedicated dos provisioning. No templates or service bindings are tested.
 function fixture(family,name='F5BIGIP1'){
+ if(family==='link'){
+  routingCommands(name.slice(-1),'routing-provision');
+  return {...link107,combined:'MERGE_ONLY',inventory:linkInventory()};
+ }
  if(family==='fps'){
   const {key:object,merge:create,undo:remove}=fps107;
   return {object,create,remove,combined:'MERGE_ONLY',inventory:fpsTrialInventory(name)};
@@ -74,6 +79,8 @@ function fixture(family,name='F5BIGIP1'){
 export function detachedLifecycleScope(family,name){
  check(arguments.length===1||arguments.length===2&&family==='fps'&&['F5BIGIP1','F5BIGIP2'].includes(name));
  const {create,remove,combined,inventory}=fixture(family,name);
+ if(family==='link')return hash(JSON.stringify(['107/link-lifecycle',routingProfile,create,remove,
+  hash(inventory),hash(fileBody),hash(guestBody),hash(linkGuest.toString())]));
  if(isFile(family))return hash(JSON.stringify(['107/merge-lifecycle',family,create,remove,
   hash(inventory),hash(fileBody),hash(guestBody)]));
  return hash(JSON.stringify(['107/detached-lifecycle',trialProfile,family,create,remove,combined,
@@ -86,13 +93,13 @@ function part(program,first,last){
 }
 export function detachedLifecycleProgram(ref,family){
  check(arguments.length===2&&ref?.disposableCopy===true&&
-  ref.modules===(carrier(family)?'cgnat,ltm':family==='fps'?'fps,ltm':isFile(family)?(ref.name==='F5BIGIP1'?'asm,ltm':'apm,ltm'):trialProfile)&&
+  ref.modules===(family==='link'?routingProfile:carrier(family)?'cgnat,ltm':family==='fps'?'fps,ltm':isFile(family)?(ref.name==='F5BIGIP1'?'asm,ltm':'apm,ltm'):trialProfile)&&
   ['F5BIGIP1','F5BIGIP2'].includes(ref.name)&&same(Object.keys(ref).sort(),
    ['boot','config','disposableCopy','modules','name','point','running','saved','target'])&&
   [ref.boot,ref.config,ref.point,ref.running,ref.saved,ref.target].every(hex));
  const {create,remove,object,combined,inventory}=fixture(family,ref.name);
  const {boot,running,saved,modules}=ref;
- const levels=family==='fps'?'\nlevels(){ fps_projection levels; }\n':carrier(family)?'\nlevels(){ cgnat_projection levels; }\n':
+ const levels=family==='link'?'':family==='fps'?'\nlevels(){ fps_projection levels; }\n':carrier(family)?'\nlevels(){ cgnat_projection levels; }\n':
   part(isFile(family)?originalProgram({boot,running,saved,modules}):combinedSurveyProgram(ref),'\nlevels(){','\nunchanged(){');
  // Drain failover output. An early grep -q match can close a pipe while
  // tmsh is still writing and turn a successful guard into SIGPIPE.
@@ -102,7 +109,7 @@ export function detachedLifecycleProgram(ref,family){
  let validate=validatedProbe()
   .replace('coproc LAB { /bin/script','coproc LAB { timeout -k 2 35 /bin/script')
   .replace('stty cols 2048; tmsh -q','stty cols 2048; timeout --foreground -k 1 30 tmsh -q');
- const count=family==='linked'?2:1;
+ const count=family==='linked'||family==='link'?2:1;
  const [first,second='']=isFile(family)?[hash(create)]:create.split('\n'),[del,delSecond='']=remove.split('\n');
  const commit=submitProgram().replace('(( $# == 1 ))','(( $# == '+count+' ))').replace('commit_priority() (','commit_detached() (')
   .replace('guard_submission && send_line','guard_submission "$@" && send_line');
@@ -115,6 +122,7 @@ export function detachedLifecycleProgram(ref,family){
   part(guestBody,'unset LC_ALL','forward=(')+'payload='+Buffer.from(create).toString('base64')+'\n'+fileBody+
   guestBody.slice(guestBody.indexOf('expected=$(snapshot) && retained')):guestBody;
  check(!isFile(family)||body.includes('echo RESTORED'));
+ if(family==='link')body=linkGuest(body);
  if(family==='template'){
   // The root recursive listing omits installed application templates.
   // Bind their full namespace separately. The root and network portions
@@ -178,7 +186,7 @@ export async function detachedLifecycle(guest,confirm,reference,family){
   const child=openGuest(args,"exec timeout -k 3 255 /bin/bash -c '"+program.replaceAll("'","'\\''")+"'");
   const closed=once(child,'close'),lines=createInterface({input:child.stdout,crlfDelay:Infinity})[Symbol.asyncIterator]();
   const events=[];
-  let missingDelete;
+  let missingDelete,missingDatacenter;
   try{
    const first=(await lines.next()).value;
    check(typeof first==='string'&&/^PTY 17\.5\.1\.6 0\.0\.25 nominal Standalone(?: [a-f0-9]{64}){3}$/.test(first)&&
@@ -186,6 +194,11 @@ export async function detachedLifecycle(guest,confirm,reference,family){
    const control=(await lines.next()).value;
    check(typeof control==='string'&&/^MISSING REJECTED 01[0-9a-fA-F]{6}:3$/.test(control),'DETACHED_LIFECYCLE_CONTROL');
    missingDelete=control.slice(8);
+   if(family==='link'){
+    const other=(await lines.next()).value;
+    check(typeof other==='string'&&/^MISSING_DC REJECTED 01[0-9a-fA-F]{6}:3$/.test(other),'DETACHED_LIFECYCLE_CONTROL');
+    missingDatacenter=other.slice(11);
+   }
    for(const event of ['READY CREATE','READBACK','INVERSE_VALIDATED','READY DELETE','RESTORED']){
     check((await lines.next()).value===event,'DETACHED_LIFECYCLE_SEQUENCE');
     events.push(event);
@@ -210,7 +223,7 @@ export async function detachedLifecycle(guest,confirm,reference,family){
   const {create,remove,combined}=fixture(family);
   return {result:'OBSERVED',status:'RESTORED',family,scope,version:'17.5.1.6',build:'0.0.25',
    modules:ref.modules,disposableCopy:true,proposal:hash(create),inverse:hash(remove),events,
-   missingDelete,combined,postStateInverse:'CLEAN',cleanup:true,trafficVerified:false,
+   missingDelete,...(family==='link'?{missingDatacenter}:{}),combined,postStateInverse:'CLEAN',cleanup:true,trafficVerified:false,
    productionApproved:false,deploymentEnabled:false};
  }catch(error){
   // After the first permit, only a verified restore and clean channel exit
