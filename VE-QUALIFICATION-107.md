@@ -16,7 +16,7 @@ The same worker build (`9822dc0`) produced [six paired protection receipts](evid
 | 17, 18 | One APM policy and profile transaction | Controller restored | Controller restored | Listener, sessions, external storage and packaged delivery |
 | 21 | Detached APM URL filter with the measured description | Linux, Windows, Docker restored | Linux, Windows, Docker restored | SWG provisioning, assignment and filtering |
 
-The [41-row regression](test/ve107-matrix.test.mjs) runs each of the 18 command previews and 23 local comparisons. It checks the generator or comparison and refusal behavior. The other 32 rows have no completed paired committed lifecycle in this run. The wizard offers a separate fixed choice on nine rows. Editable variants remain outside deployment. The specific SWG capacity failures, PEM license error, combined APM rejection and other per-task dependencies are recorded below and in the [original matrix](VE-BACKLOG-106.md).
+The [41-row regression](test/ve107-matrix.test.mjs) checks the generator, local comparisons and refusal behavior. The wizard offers a separate fixed choice on nine rows. Of the remaining 32, **seven preview configuration files, three preview TMSH commands and 22 compare inputs locally**. None of these 32 has paired evidence of committed deployment and rollback. The [original matrix](VE-BACKLOG-106.md) preserves the earlier classifications.
 
 ## Deploy a fixed configuration on an enrolled VE
 
@@ -111,6 +111,30 @@ For each of the [six later trials](test/detached107-live.test.mjs), MCPD rejecte
 
 At `eab7cd5`, each VE ran the same 14 [fixed controls](test/stage106-cases.mjs) under management isolation. The [28 observations](evidence/stage-107-controls.json) reproduce the prior staging, clean and rejection results. Four previously inconclusive responses contained failure text at validation, for the quoted iRule and the description-only application template on each VE. The diagnostic emits a category only. It could not establish a single MCPD error code or determine the cause. No combined inverse was attempted for those inputs. All transactions were discarded, both management connections were restored and all 28 baseline entries matched the preflight read.
 
+## Paired correction checks
+
+Both original VEs ran [the same fixed cases](test/remedy107.mjs) on TMOS 17.5.1.6 build 0.0.25. F5BIGIP1 ran ASM + LTM and F5BIGIP2 ran APM + LTM. Each run restored management access and matched the starting baseline. The supervisor discarded the command transactions and checked declarations with `load sys config verify merge`. **No objects were committed or rolled back in these checks.**
+
+| Receipt | Commands per VE | Declarations per VE | Merge results per VE |
+| --- | --- | --- | --- |
+| [First run](evidence/remedy-107-controls.json) at `0764ffb` | 22 | 12 | 7 accepted, 4 rejected, 1 inconclusive |
+| [Expanded run](evidence/remedy-107-exact.json) at `c541caf` | Same 22 | Same 12 plus 12 more | 15 accepted, 5 rejected, 4 inconclusive |
+
+The two runs yielded 160 observations across both VEs. Each VE saw 46 distinct cases because the expanded run repeated the original 34 with the same outcomes. None of the 22 commands had a clean forward result, so every combined inverse was skipped. A staging error gives no MCPD verdict. A failure message at submission gives no specific cause without a confirmed code.
+
+| Rows | Findings on the original VEs |
+| --- | --- |
+| 2 | Both the TCP export to port 514 and the disabled defaults passed as separate declarations. This cannot show whether returning to defaults removes a first-use stanza or stops delivery. |
+| 5 | The description-only and version-bounded commands failed at submission. The module requirement stopped at staging. The description-only declaration returned `01070734:3`. Adding a definition with a return-only implementation passed, including a second variant with a presentation field. Neither exercised application generation. |
+| 7–9 | The quoted HTTP_REQUEST command failed at submission with absolute and local names. The detached rule declaration passed. The two new-listener declarations each returned `01070341:3` without the rule and passed when preceded by it. Editing an existing listener remains untested. |
+| 19 | The LDAP commands stopped at staging on ASM + LTM. APM + LTM returned `01071175:3` without an administrator DN and `01071176:3` after adding it. Both VEs returned `01071176:3` for a declaration with the DN alone. Adding a temporary on-device bind value and disabling pool use passed. No directory login was attempted. |
+| 20 | All five per-request type spellings stopped at staging. ASM + LTM reported an unexpected token and APM + LTM reported invalid syntax. |
+| 29 | The minimal DNS listener and the wizard listener with and without its VLAN were inconclusive. The earlier discarded transaction remains separate evidence. |
+| 30 | All three link commands stopped at staging. A link referencing an absent data center returned `01070178:3`. Defining the data center first passed. The wizard preview assumes that dependency already exists. |
+| 32, 34, 35, 39 | The PEM, CGNAT and FPS commands stopped at staging. Both VEs accepted the description-only and gate-rule PEM declarations, the members-only pool, the NAPT pool with port range `4000-5000` and both detached FPS descriptions. The NAPT range `4000:5000` was inconclusive. No merge check establishes a module entitlement or service behavior. |
+
+Rows 7, 8, 30, 32, 34, 35 and 39 now offer **Download declaration for offline review**. Inspect the prerequisites before using the file. Only the recorded inputs have appliance results. Rows 2, 9 and 29 retain command previews. All ten previews stay out of deployment.
+
 ## Corrections for open tasks
 
 - The telemetry preview now checks the supplied original settings before accepting an inverse. Default field values cannot prove that rollback will remove a previously absent stanza.
@@ -127,6 +151,6 @@ The Rust regression checks that the pinned offline engine fails the direct LDAP 
 Recheck the remaining focused cases with Node and Rust from the repository root.
 
 ```sh
-node --test test/stage107-live.test.mjs test/ui107-live.test.mjs test/ui107-receipt.test.mjs test/ve107-status.test.mjs test/detached107-live.test.mjs test/ve107-matrix.test.mjs test/access-task-review.test.mjs test/cache107-lifecycle.test.mjs test/cache107-live.test.mjs test/original107-comparison.test.mjs test/protection-qualification107.test.mjs test/module106-survey.test.mjs
+node --test test/remedy107-live.test.mjs test/remedy107-exact.test.mjs test/stage107-live.test.mjs test/ui107-live.test.mjs test/ui107-receipt.test.mjs test/ve107-status.test.mjs test/detached107-live.test.mjs test/ve107-matrix.test.mjs test/access-task-review.test.mjs test/cache107-lifecycle.test.mjs test/cache107-live.test.mjs test/original107-comparison.test.mjs test/protection-qualification107.test.mjs test/module106-survey.test.mjs
 cargo test --manifest-path offline/Cargo.toml --locked --offline --test ldap107
 ```

@@ -11,7 +11,9 @@ In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-1
 - The [six additional controller transactions](evidence/detached-107-live.json) covered the detached DoS profile (`1b044d7`, `756c4aa`), empty application service (`8bcedb5`, `f882040`) and linked APM pair (`f882040`). This gives **22 committed transactions with verified rollback** before the browser rerun. The [receipt checks](test/detached107-receipt.mjs) count a two-command APM transaction once.
 - These runs used isolated copies with APM, ASM and LTM on TMOS 17.5.1.6 build 0.0.25. **Paired** below means the exact example was restored on both copies. A discarded check made no lasting change. A staging failure gave no MCPD verdict. The [qualification notes](VE-QUALIFICATION-107.md) cover interrupted runs and profile limits.
 
-Of the 32 open rows, 10 can generate a command preview and 22 compare inputs locally. The [paired validation-only repeat](evidence/stage-107-controls.json) clarified the responses for rows 5, 7 and 8. All transactions were discarded.
+Of the **32 open rows**, seven preview `bigip.conf` declarations (7, 8, 30, 32, 34, 35, 39), three preview commands (2, 9, 29) and 22 compare inputs locally. These previews remain outside deployment.
+
+The [first correction checks](evidence/remedy-107-controls.json) covered 34 cases per VE. The [expanded run](evidence/remedy-107-exact.json) repeated those 34 and added 12 declarations. Both VEs accepted the same 15 of 24 declarations for merge validation. No command passed the forward check in either run. [See the paired outcomes](VE-QUALIFICATION-107.md#paired-correction-checks) for the rejected and inconclusive cases. Neither run committed a change or demonstrated rollback.
 
 ## Task tracker
 
@@ -19,14 +21,14 @@ Numbers and names follow the original backlog. Gaps in numbering preserve its re
 
 | Row | Module | Task | Recorded result | Still needed |
 | --- | --- | --- | --- | --- |
-| 2 | analytics | Telemetry export | Both VEs accepted the discarded transaction and inverse. | Restore an initially absent stanza exactly. Verify delivery starts and stops. |
+| 2 | analytics | Telemetry export | Both VEs accepted the TCP export and disabled defaults as separate declarations. Earlier discarded command checks also passed. | Restore an initially absent stanza exactly. Verify delivery starts and stops. |
 | 3 | ltm-dns | Cache | **Paired** transparent cache creation and separate removal. | Test packaged delivery, profile attachment, hits and expiry. |
 | 4 | ltm-dns | Resolver | **Paired** resolver creation and separate removal with default route domain. | Test packaged delivery, forwarding, DNS answers and upstream loss. |
-| 5 | app | Template | Both VEs returned a failure message during description-only validation. No single MCPD code was confirmed. | Install a versioned template, compare generated objects and verify uninstall. |
+| 5 | app | Template | Both VEs rejected a description-only declaration with `01070734:3`. Adding a definition with a return-only implementation passed merge validation with and without a presentation. | Install a versioned template, compare generated objects and verify uninstall. |
 | 6 | app | Application service | **Paired** empty service and generated folder removed via the nested service name. | Test populated templates and packaged delivery. |
-| 7 | ltm | iRule | Three spellings failed staging. The quoted body produced a failure message during validation on both VEs. | Validate the exact HTTP event, read back its body and verify deletion. |
-| 8 | irules | Rule reference | Shares the creation command with row 7. | Verify partition lookup, collision handling and removal of the intended rule only. |
-| 9 | irules | Rule attachment | Earlier controls created a listener with a rule. | Attach an existing rule to an initially empty HTTP listener. Verify HTTP behavior, detach and confirm the original rule remains. |
+| 7 | ltm | iRule | Both VEs accepted the return-only HTTP_REQUEST declaration. Quoted commands failed validation with both absolute and local names. | Commit the exact rule, read back its body and verify deletion. |
+| 8 | irules | Rule reference | Shares row 7's declaration. Both VEs rejected a missing rule with `01070341:3` and accepted the listener when the rule was included. | Verify partition lookup, collision handling and removal of the intended rule only. |
+| 9 | irules | Rule attachment | Both listener examples passed merge validation when the rule preceded the new listener. | Attach an existing rule to an initially empty HTTP listener. Verify HTTP behavior, detach and confirm the original rule remains. |
 | 10 | asm | WAF policy | Both ASM trials checked policy identity and mode. | Publish a populated policy, verify active content and traffic, then restore the original revision. |
 | 11 | asm | Policy attachment | Fixture 44 requested disabled enforcement and read back enabled. The editor now blocks the exact merge. | Resolve the mode mismatch. Verify allowed and denied traffic before and after restoring the binding. |
 | 12 | asm | Signature settings | Builder comparisons used synthetic edits. | Check installed revisions, staging, enforcement and restoration of signature overrides. |
@@ -35,21 +37,21 @@ Numbers and names follow the original backlog. Gaps in numbering preserve its re
 | 16 | security | DoS protection | **Paired** through the same profile as row 15. | Test thresholds and availability on controlled traffic, then restore the original binding. |
 | 17 | apm | Access policy | **Paired** linked creation, all 13 generated objects confirmed, then separate reversal. | Check allow, deny and timeout branches on a listener. |
 | 18 | apm | Access profile | **Paired** with row 17. The profile was removed before the policy. | Check sign-in, sign-out, logging and recovery of existing sessions. |
-| 19 | apm | AAA server | Two LDAP controls lacked the administrator DN and were rejected. | Use a protected bind identity and isolated directory. Check success, denial, failure and cleanup. |
-| 20 | apm | Per-request policy | Both proposed type names failed staging. | Confirm syntax, exercise successive requests and restore the original session policy. |
+| 19 | apm | AAA server | Both VEs rejected the LDAP declaration without a bind value with `01071176:3`. A temporary value and disabled pool use passed merge validation. | Use a protected bind identity and isolated directory. Check success, denial, failure and cleanup. |
+| 20 | apm | Per-request policy | All five type spellings in the correction checks stopped at staging on both VEs. | Confirm syntax, exercise successive requests and restore the original session policy. |
 | 21 | swg | URL filter | **Paired** detached APM filter with a description on all three platforms. | Provision SWG and test categories, fallback and restoration of the assigned filter. |
 | 22 | swg | Access profile | The APM original rejected both standalone and linked profiles. | Confirm SWG allocation, associations and authentication. Restore the previous gateway binding. |
-| 29 | gtm | DNS listener | The replacement transaction validated and was discarded. | Check VLAN and profile dependencies, address conflicts, UDP and TCP answers, and removal. |
-| 30 | lc | Link | Both original profiles stopped at staging. A separate declaration included a router. | Confirm LC provisioning, gateway reachability, monitoring and dependency-ordered cleanup. |
+| 29 | gtm | DNS listener | An earlier replacement transaction validated and was discarded. The three new merge checks were inconclusive, including the example with its VLAN. | Check VLAN and profile dependencies, address conflicts, UDP and TCP answers, and removal. |
+| 30 | lc | Link | Both VEs rejected the standalone link with `01070178:3`. Including its data center first passed merge validation. | Confirm LC provisioning, gateway reachability, monitoring and dependency-ordered cleanup. |
 | 31 | lc | Inbound load balancing | No measured multi-link selection. | Test selection, withdrawal and recovery. Restore the original routing. |
-| 32 | pem | Enforcement policy | Staging failed. The first six-module copy reported an unlicensed PEM feature. | Confirm entitlement and startup, then verify rule order, session behavior and removal. |
+| 32 | pem | Enforcement policy | Both VEs accepted the gate rule declaration. The commands failed staging and the six-module copy reported an unlicensed PEM feature. | Confirm entitlement and startup, then verify rule order, session behavior and removal. |
 | 33 | pem | Subscriber profile | The policy example did not exercise subscriber state. | Verify licensed identity lookup, unmatched sessions, expiry and association cleanup. |
-| 34 | cgnat | LSN pool | The members-only command failed staging on both originals. | Test with CGNAT active. Check overlap, defaults and removal after sessions drain. |
-| 35 | cgnat | Translation settings | The NAPT variant also failed staging on both originals. | Verify port limits, both mapping directions, expiry and cleanup. |
+| 34 | cgnat | LSN pool | Both VEs accepted the members-only declaration. The command failed staging. | Test with CGNAT active. Check overlap, defaults and removal after sessions drain. |
+| 35 | cgnat | Translation settings | Both VEs accepted the NAPT declaration with `4000-5000`. The colon form was inconclusive. Both commands failed staging. | Verify port limits, both mapping directions, expiry and cleanup. |
 | 36 | sslo | Topology | Earlier checks covered provisioning and package visibility. | Verify interception boundaries, generated objects and complete topology recovery. |
 | 37 | sslo | Service chain | Only component prerequisites were modeled. | Verify service order, failure handling and restoration of the original path. |
 | 38 | sslo | Security policy | Declaration checks were validation only. | Test trust references, inspection and bypass decisions. Remove bindings and compare generated state. |
-| 39 | fps | Protection profile | Description-only creation failed staging on both originals. | Confirm FPS allocation, detached rollback, listener behavior and exclusions. |
+| 39 | fps | Protection profile | Both VEs accepted the two description-only profile declarations. The commands failed staging. | Confirm FPS allocation, detached rollback, listener behavior and exclusions. |
 | 40 | fps | Alert settings | No measured delivery to an alert receiver. | Verify redacted delivery, quiet clean traffic and restoration of the receiver. |
 | 42 | avr | Reporting settings | An inherited profile was tested separately. | Measure sampling, retention and delivered counts. Restore the prior settings. |
 | 43 | sys | Provisioning | Discarded checks exposed SWG capacity limits on F5BIGIP2. A copy exposed a PEM license issue. | Verify resources, startup, service health and restoration for each requested switch. |
