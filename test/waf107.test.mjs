@@ -183,7 +183,7 @@ test('installed signature, revision, membership and effective flags remain disti
 
 // Execute the bundled worker itself. Mock only the browser transport and
 // optionally corrupt a report after the WASM engine has returned.
-async function replay(mutate=()=>{}){
+async function replay(mutate=()=>{},run=replayWafLifecycle){
  const descriptor=Object.getOwnPropertyDescriptor(globalThis,'Worker');
  let closed=0;
  const program=text('public/offline-worker.js');
@@ -204,7 +204,7 @@ async function replay(mutate=()=>{}){
   }
   terminate(){closed++}
  };
- try{return await replayWafLifecycle()}
+ try{return await run()}
  finally{
   if(descriptor)Object.defineProperty(globalThis,'Worker',descriptor);
   else delete globalThis.Worker;
@@ -238,6 +238,32 @@ test('real WASM replays both inverses but honors the observed fixture 44 mismatc
   assert.equal(records[1].observed,'blocking');
  }
 });
+test('wizard keeps the recorded direct create, blocked merge and split recovery separate',async()=>{
+ const el=(tag,textContent='')=>({tag,textContent,children:[],append(...nodes){this.children.push(...nodes)},
+  replaceChildren(...nodes){this.children=nodes},setAttribute(){}});
+ const all=n=>[n,...n.children.flatMap(all)];
+ const content=el('div'),drafts=new Map();
+ taskComparison({module:'asm',task:attachment,el,content,drafts,work:{state:()=>({})}});
+ const button=all(content).find(n=>n.textContent==='Replay recorded WAF examples offline');
+ await replay(undefined,button.onclick);
+ const lines=all(content).map(n=>n.textContent).join(' ');
+ assert.match(lines,/Fixture 44 is blocked/);
+ assert.match(lines,/Direct creation kept the policy transparent on both VEs/);
+ const section=all(content).find(n=>n.children[0]?.textContent==='Transparent mode · separate policy and service · blocked');
+ const details=all(section).map(n=>n.textContent).join(' ');
+ assert.match(details,/Recorded on disposable copies of both VEs\./);
+ assert.match(details,/No traffic was tested/);
+ assert.match(details,/Deployment stays blocked/);
+ assert.match(details,/Never remove a pre-existing policy/);
+ assert.deepEqual(all(section).filter(n=>n.tag==='pre').map(n=>n.textContent),[splitWaf107().service.change]);
+ assert.equal(drafts.size,0);
+ assert.ok(!button.disabled);
+ await replay(tx=>{if(tx.status==='REVIEW')tx.rollback_gate.verified=true},button.onclick);
+ const failed=all(content).map(n=>n.textContent).join(' ');
+ assert.match(failed,/Local replay failed/);
+ assert.doesNotMatch(failed,/The policy stayed transparent|Direct creation kept the policy transparent/);
+});
+
 test('unbound commands, modified inverses, residual objects or worker errors cannot pass',async()=>{
  await assert.rejects(replayWafLifecycle('custom'));
  await assert.rejects(replay(tx=>tx.change_report.sha256.proposal='0'.repeat(64)));

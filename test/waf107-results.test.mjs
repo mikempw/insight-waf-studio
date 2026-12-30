@@ -16,6 +16,8 @@ const base={result:'OBSERVED',status:'RESTORED',version,build,modules,
 const recorded=[
  ['split',1,'e66a3279',wafBindFixture()],
  ['direct',1,'bbb37423',wafPolicyFixture()],
+ ['split',2,'3c4a595d5d992acaf607283f3632cdab238eec48',wafBindFixture()],
+ ['direct',2,'3c4a595d5d992acaf607283f3632cdab238eec48',wafPolicyFixture()],
 ];
 const unique=new Set();
 for(const [op,slot,revision,scope] of recorded){

@@ -279,8 +279,8 @@ async function replay(worker,fixture){
 }
 
 // Reuse only the already checked fixed rows. Compare a service-only merge
-// against the detached declaration. There is no appliance result for this
-// sequence and a matching manual inverse does not close the coverage gaps.
+// against the detached declaration. The recorded lab recovery and matching
+// manual inverse do not close the two gaps in the strict offline model.
 async function splitAttachment(worker,merged,detached){
  const lines=merged.change.split('\n');
  const [policyLine]=lines.splice(1,1);
@@ -395,7 +395,8 @@ function releasePanel({task,el,content,work}){
    try{
     const history=await replayWafLifecycle();
     result.replaceChildren(el('p',history.source+' · TMOS '+version+' build '+build+' · ASM and LTM'),
-     el('p','The offline engine restored the modeled baseline. Fixture 44 is blocked because both recorded exports showed blocking after a transparent request. The detached create does not fix the service merge.'));
+     el('p','Fixture 44 is blocked. Both VEs reported blocking after a combined merge requested transparent mode. The first VE also reported blocking when the policy file was merged alone.'),
+     el('p','Direct creation kept the policy transparent on both VEs. See the create example for the exact command and its inverse. This check covers the mode only.'));
     for(const row of history.records){
      const detail=el('details');
      detail.append(el('summary',String(row.fixture)+' · '+row.status+' · requested '+row.requested+' · recorded '+row.observed),
@@ -404,10 +405,12 @@ function releasePanel({task,el,content,work}){
     }
     const candidate=el('details');
     candidate.append(el('summary','Transparent mode · separate policy and service · blocked'),
-     el('p','1. The detached policy alone retained transparent mode on both VEs. Confirm disabled blocking mode in TMSH and transparent enforcement in the export before testing a listener.'),
-     el('p','2. The offline replay removed the duplicate policy declaration from the service merge. The model lacks full coverage of the existing policy and listener rule. Neither VE tested this sequence.'),
+     el('p','Recorded on disposable copies of both VEs. No traffic was tested.'),
+     el('p','1. The test created the policy separately. TMSH showed blocking disabled and the export showed transparent mode.'),
+     el('p','2. The test merged only the LTM service. The policy stayed transparent before attachment, while attached and after detachment.'),
      el('h4','Service-only test input'),el('pre',history.split.change),
-     el('p','3. The modeled inverse removed six service objects and preserved the policy. Live recovery remains unverified. Check policy mode again after attachment, test traffic and restore the listener before removing a newly created policy.'));
+     el('p','3. The test removed the six new service objects first, checked the unchanged policy, then removed the newly created policy. Both inventories returned to their starting state. Never remove a pre-existing policy.'),
+     el('p','Deployment stays blocked. The offline model cannot fully check the existing policy or the listener rule. Verify policy content, request handling and rollback for your own configuration.'));
     result.append(candidate);
    }catch{result.replaceChildren(el('p','Local replay failed. Keep this change on hold.'))}
    finally{replayButton.disabled=false}
