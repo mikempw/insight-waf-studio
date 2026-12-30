@@ -34,7 +34,10 @@ OPERATOR-1.0.md STUDIO-DEPLOYMENT.md APPLICATIONS.md MCP.md MCP-QUALIFICATION.md
  offline/src/interactive.sh offline/src/probe.sh offline/src/transport-probe.sh
 `.trim().split(/\s+/);
 files.push(binaryName,sqlName,'HANDOFF-1.06.md','STUDIO-OFFLINE.md',...reports);
-if(fileCheck.verified)files.push('evidence/file-107-live.json');
+if(fileCheck.verified){
+ if(fileCheck.enabled.some(id=>['rule','template'].includes(id)))files.push('evidence/file-107-live.json');
+ if(fileCheck.enabled.some(id=>['lsn','napt'].includes(id)))files.push('evidence/carrier-107-live.json');
+}
 files.push('runtime/postgres/COPYRIGHT','runtime/postgres/LICENSE.md');
 for(const entry of readdirSync('runtime/postgres/native',{recursive:true,withFileTypes:true})){
  if(entry.isDirectory())continue;

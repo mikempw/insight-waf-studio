@@ -59,6 +59,10 @@ test('RC.93 shortage arithmetic and RC.94 discarded capacity controls never esta
  assert.equal(report.status,'REVIEW');
  assert.equal(report.changes.length,3);
  assert.match(report.restore[0],/cgnat to none/);
+ assert.match(report.restore.join(' '),/empty sys provision cgnat/);
+ assert.match(report.warnings.join(' '),/REBOOT REQUIRED/);
+ assert.equal(report.rollbackVerified,false);
+ assert.ok(!run(provision,{}).warnings.some(w=>w.includes('REBOOT REQUIRED')));
  assert.match(report.warnings.join(' '),/discarded/);
 });
 

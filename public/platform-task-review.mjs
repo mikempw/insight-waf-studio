@@ -69,6 +69,10 @@ const provisioning=task('sys','Provisioning',{
   if(!p.licensed.includes(id))blockers.push('Confirm the '+id+' entitlement before '+(level==='none'?'removal so recovery can restore the module.':'provisioning.'));
   if(level==='dedicated'||before==='dedicated')blockers.push('Dedicated allocation changes require a separate resource review.');
  }
+ if(p.current.cgnat==='none'&&p.requested.cgnat==='nominal'){
+  warnings.push('On TMOS 17.5.1.6, CGNAT reported REBOOT REQUIRED even after configuration, license and provisioning were ready. Check the active console and the saved levels after restart.');
+  restore.push('Returning CGNAT to none left an empty sys provision cgnat { } stanza in the lab. If it was absent before the change, restore the original baseline and compare both running and saved files.');
+ }
  if(!changes.length)blockers.push('No confirmed level change. Omit redundant provisioning.');
  for(const id of p.inUse){
   if(!p.current[id]||p.current[id]==='none'||next[id]==='none')

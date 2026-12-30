@@ -95,6 +95,16 @@ node --test test/profile107.test.mjs test/access107.test.mjs test/cache107.test.
 
 The [original qualification guide](MCP-QUALIFICATION.md) describes the historical scope. For new live evidence keep the two enrolled targets, command bytes, original state, separate operating environments and isolated worker receipts distinct. Verify the inverse against the actual post-change state, service continuity, original configuration and cleanup. A failed precondition or a missing acknowledgement remains unresolved until the state has been inspected.
 
+## CGNAT provisioning and recovery
+
+Rows 34 and 35 use the same pool name. They are alternative files. A passing result for one cannot authorize the other. Studio checks the effective NAPT mode explicitly, verifies the entire pool namespace, compares the rest of the running configuration byte for byte and validates the delete against the created pool. A separate controller check compares saved files, network state and LTM inventory.
+
+On an isolated F5BIGIP1 copy, changing the provisioning levels to CGNAT and LTM produced three positive readiness flags while the console still said `REBOOT REQUIRED`. Restarting with only the running change loaded the previous ASM and LTM levels. The original saved files matched. The next run used a separate [save operation](test/carrier107-save.mjs) limited to the same supervised disposable disk, boot and previous provisioning request. After the restart, the console reported `Active` and CGNAT and LTM were nominal. The [startup and recovery check](test/carrier107-recovery.mjs) requires the requested levels, healthy services and the active console after any required reboot.
+
+The first members-only merge exposed a difference between the proposed file and the actual listing. MCPD emitted `egress-interfaces-disabled` and reported effective mode `napt`. The first readback stopped before deletion. The copy was restarted from the saved CGNAT configuration. The corrected guard requires the observed flag and rejects an absent, repeated or enabled flag. Neither the interrupted attempt nor restarting the copy proves a successful deletion.
+
+On a new boot, the running and saved inventories matched the stored CGNAT baseline. The members-only and NAPT merges both passed separately on F5BIGIP1, including a validated delete on the committed state and an independent inventory comparison. The module-level inverse restored ASM and LTM and the active prompt, yet the provisioning section changed. The running and saved configurations contained an extra `sys provision cgnat { }` stanza. The wizard warns about this on first activation. The original disk remains the recovery path when the inverse changes the source representation.
+
 ## Interrupted protection exercise on the second VE
 
 The [Linux lab record](evidence/protection-107-interrupted.json) captures a disposable copy with APM, ASM and LTM nominal. MCPD accepted the detached URL filter and bot profile, accepted each combined inverse and rejected both duplicates with `01020066:3`. The HTTP controls completed 32 requests and the TMM counter advanced by 32.
