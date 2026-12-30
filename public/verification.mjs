@@ -312,8 +312,11 @@ function wafReadbackHold(tx){
 // changed. It cannot inherit another proposal's recorded readback.
 function disabledWafDraft(tx,proposal){
   if(tx?.mode!=='merge'||!tx.changes?.some(c=>c.object?.startsWith('asm policy ')&&c.fields?.includes('blocking-mode')))return false;
-  for(const [,body] of proposal.matchAll(/^[ \t]*asm[ \t]+policy[ \t]+[^\s{}]+[ \t]*\{([^{}]*)\}/gm)){
-    if(/(?:^|\s)blocking-mode[ \t]+disabled(?=\s|$)/.test(body.replace(/#[^\n]*/g,'')))return true;
+  // Braces in comments are not stanza boundaries. Inspect a temporary
+  // copy only, leaving the evidence digest and exported proposal intact.
+  const text=proposal.replace(/(^|[ \t\r\n\f])#[^\n]*/g,'$1');
+  for(const [,body] of text.matchAll(/^[ \t]*asm[ \t]+policy[ \t]+[^\s{}]+[ \t]*\{([^{}]*)\}/gm)){
+    if(/(?:^|\s)blocking-mode[ \t]+disabled(?=\s|$)/.test(body))return true;
   }
   return false;
 }

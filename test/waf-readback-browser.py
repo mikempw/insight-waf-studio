@@ -39,6 +39,9 @@ def exercise(browser, origin, width, rows):
         (disabled, 'hold'),
         (rows[13]['text'], 'caution'),
         (disabled.rstrip(), 'caution'),
+        (disabled.replace('blocking-mode disabled', '# { old rule\n    blocking-mode disabled'), 'caution'),
+        (disabled.replace('blocking-mode disabled', '# } old rule\n    blocking-mode disabled'), 'caution'),
+        (rows[0]['text'].replace('blocking-mode enabled', '# { blocking-mode disabled }\n    blocking-mode enabled'), 'none'),
         (disabled.replace('blocking-mode disabled', '\n    blocking-mode\t  disabled\n   '), 'caution'),
         (rows[0]['text'].replace('blocking-mode enabled', 'blocking-mode enabled # blocking-mode disabled\n   '), 'none'),
     ]
