@@ -87,7 +87,7 @@ export function detachedLifecycleProgram(ref,family){
  const lock=read('../lib/live-guard.sh').replace(/commit_current\(\)\{[\s\S]*?\n\}\n/,'')
   .replace('guard_submission(){','guard_snapshot(){')
   .replace("|grep -q 'Failover active'","| grep 'Failover active' >/dev/null");
- const validate=validatedProbe()
+ let validate=validatedProbe()
   .replace('coproc LAB { /bin/script','coproc LAB { timeout -k 2 35 /bin/script')
   .replace('stty cols 2048; tmsh -q','stty cols 2048; timeout --foreground -k 1 30 tmsh -q');
  const count=family==='linked'?2:1;
@@ -99,10 +99,33 @@ export function detachedLifecycleProgram(ref,family){
   validate.includes('timeout -k 2 35')&&validate.includes('timeout --foreground')&&
   commit.includes('commit_detached() (\n  (( $# == '+count+' ))')&&
   commit.includes('guard_submission "$@" && send_line \'submit cli transaction\''));
- const body=isFile(family)?
+ let body=isFile(family)?
   part(guestBody,'unset LC_ALL','forward=(')+'payload='+Buffer.from(create).toString('base64')+'\n'+fileBody+
   guestBody.slice(guestBody.indexOf('expected=$(snapshot) && retained')):guestBody;
  check(!isFile(family)||body.includes('echo RESTORED'));
+ if(family==='template'){
+  // The root recursive listing omits installed application templates.
+  // Bind their full namespace separately. The root and network portions
+  // must remain identical even during retention. owned() also proves that
+  // removing the single observed template restores the namespace digest.
+  const digestLine='ltm=$(scoped_ltm | digest) || return 1';
+  check(validate.split(digestLine).length===2);
+  validate=validate.replace(digestLine,digestLine+String.raw`
+  templates=$(tmsh -q -c 'cd /; list sys application template recursive' | digest) || return 1
+  ltm=$(printf '%s %s' "$ltm" "$templates" | digest) || return 1`);
+  const retained=String.raw`
+retained(){
+ local now prior net preNet part
+ read -r part part part part part now net <<< "$expected"
+ read -r part part part part part prior preNet <<< "$first"
+ [[ "$expected" = "17.5.1.6 0.0.25 nominal Standalone $running $now $net" &&
+    "$first" = "17.5.1.6 0.0.25 nominal Standalone $running $prior $preNet" &&
+    "$now" =~ ^[a-f0-9]{64}$ && "$now" != "$prior" && "$net" = "$preNet" ]] &&
+  environment && owned && guard_snapshot
+}
+`;
+  body=body.replace(part(body,'\nretained(){','\npreimage(){'),()=>retained);
+ }
  return ['set -o pipefail','exec 3<&0 4>&1 </dev/null','boot='+ref.boot,'running='+ref.running,
   'saved='+ref.saved,"create='"+first+"'","remove='"+del+"'","object='"+object+"'",
   "next_create='"+second+"'","next_remove='"+delSecond+"'",

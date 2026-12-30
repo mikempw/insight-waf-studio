@@ -80,12 +80,43 @@ test('synthetic readback and recovery require the scoped inverse and every unrel
 const win=process.platform==='win32';
 const bash=win?join(process.env.ProgramFiles||'','Git','bin','bash.exe'):'/bin/bash';
 const skip=!existsSync(bash)&&'Requires Bash';
-const header='sys global-settings {\n    hostname lab.invalid\n}\n';
-const tail='ltm rule Common/example {\nwhen HTTP_REQUEST { return }\n}\n';
-const original=header+tail;
-const local=file.replace('/Common/','');
-const root=file.replace('/Common/','Common/');
-const post=header+root+tail;
+const original='sys global-settings {\n    hostname lab.invalid\n}\n';
+const first='sys application template Common/other {\n    description sibling\n}\n';
+const last='sys application template Common/second {\n    actions {\n        definition {\n        }\n    }\n}\n';
+const originalTemplates=first+last;
+const local=`sys application template qa_template {
+    actions {
+        definition {
+            html-help {
+            }
+            implementation {
+                return
+            }
+            macro {
+            }
+            presentation {
+            }
+            role-acl none
+            run-as none
+        }
+    }
+    description qa
+    ignore-verification false
+    partition Common
+    prerequisite-errors none
+    requires-bigip-version-max none
+    requires-bigip-version-min none
+    requires-modules none
+    signing-key none
+    tmpl-checksum none
+    tmpl-signature none
+    total-signing-status not-all-signed
+    verification-status none
+}
+`;
+const target=local.replace('template qa_template','template Common/qa_template');
+const post=first+target+last;
+const hash=s=>createHash('sha256').update(s).digest('hex');
 const literal=s=>"$'"+Buffer.from(s).toString('hex').replace(/../g,x=>'\\x'+x)+"'";
 function run(rows){
  const shell=[
@@ -93,15 +124,26 @@ function run(rows){
   'tmsh(){',
   ' [[ $# == 3 && $1 == -q && $2 == -c ]] || return 80',
   ' case "$3" in',
-  "  'cd /; list recursive') printf '%s' \"$full\"; return \"$root_status\" ;;",
+  "  'cd /; list recursive') printf '%s' \"$root\"; return \"$root_status\" ;;",
+  "  'cd /; list sys application template recursive') printf '%s' \"$templates\"; return \"$template_status\" ;;",
   "  'cd /Common; list sys application template qa_template') printf '%s' \"$scoped\"; return \"$local_status\" ;;",
   '  *) return 81 ;;',
   ' esac',
-  '}'
+  '}',
+  'first_read(){ unset template_scoped_base; empty_objects && [[ $template_scoped_base == '+hash(originalTemplates)+' ]]; }',
+  'restore_check(){ first_read && templates="$changed" && empty_objects; }',
+  'multiple(){ first_read && templates="$changed" && owned && templates="$prior" && empty_objects; }',
+  'large(){',
+  ' templates=$(printf "sys application template Common/size {\\n"; for ((i=0;i<35960;i++)); do echo "    opaque $i"; done; echo "}")',
+  ' templates+=$\'\\n\'',
+  ' unset template_scoped_base',
+  ' empty_objects && templates+="$target" && owned',
+  '}',
+  'target='+literal(target)+' prior='+literal(originalTemplates)+' changed='+literal(post)
  ];
- for(const [i,[fn,want,full=post,scoped=local,prior=original,extra='']] of rows.entries()){
-  shell.push('full='+literal(full)+' scoped='+literal(scoped)+' object='+literal(undo.slice(7))+
-   ' running='+createHash('sha256').update(prior).digest('hex')+' root_status=0 local_status=0 '+extra,
+ for(const [i,[fn,want,templates=post,scoped=local,root=original,extra='']] of rows.entries()){
+  shell.push('root='+literal(root)+' scoped='+literal(scoped)+' templates='+literal(templates)+' object='+literal(undo.slice(7))+
+   ' running='+hash(original)+' template_scoped_base='+hash(originalTemplates)+' root_status=0 local_status=0 template_status=0 '+extra,
    (want?'':'! ')+fn+' || exit '+(i+1));
  }
  const result=spawnSync(bash,['--noprofile','--norc'],{input:shell.join('\n')+'\n',encoding:'utf8',
@@ -110,47 +152,52 @@ function run(rows){
  assert.equal(result.stdout+result.stderr,'');
  assert.equal(result.status,0,'projection case '+result.status);
 }
-test('template projection reads only the expected object and full listing',{skip},()=>{
+test('template baseline survives through owned and restoration on a separate raw namespace',{skip},()=>{
  assert.throws(()=>templateInventory('anything'));
  assert.doesNotMatch(templateInventory(),/\b(?:create|modify|delete|submit|save|load|commit)\b/);
- const rows=[['empty_objects',true,original],['empty_objects',false,post],
-  ['empty_objects',false,original,local,original,'root_status=1'],
-  ['empty_objects',false,original,local,original,'running=bad'],
-  ['empty_objects',false,original,local,original,'object=other'],
-  ['empty_objects extra',false,original],['empty_objects',false,'',local,'']];
- for(const reference of [root,root.replace('Common/','Other/'),root.replace('qa_template','QA_TEMPLATE'),
-  'sys application service Common/other {\n    template Common/qa_template\n}\n',
-  'sys folder Common/example {\n    description "QA_TEMPLATE"\n}\n',header,'unknown\n','ltm node Common/other {\n']){
-  const prior=original+reference;
-  rows.push(['empty_objects',false,prior,local,prior],['owned',false,post+reference,local,prior]);
+ const rows=[['first_read',true,originalTemplates],['multiple',true,originalTemplates],['large',true],
+  ['restore_check',false,originalTemplates],['empty_objects',true,originalTemplates],['first_read',false,post],
+  ['empty_objects',false,originalTemplates,local,original,'root_status=1'],
+  ['empty_objects',false,originalTemplates,local,original,'template_status=1'],
+  ['empty_objects',false,originalTemplates,local,original,'running=bad'],
+  ['empty_objects',false,originalTemplates,local,original,'object=other'],
+  ['empty_objects',false,originalTemplates,local,original,'template_scoped_base=bad'],
+  ['empty_objects',false,originalTemplates,local,original,'template_scoped_base='+hash(original)],
+  ['empty_objects',false,originalTemplates.replace('other','other2')],['first_read',false,''],
+  ['first_read',false,first+'partial\n'],['first_read',false,first.slice(0,-1)],['empty_objects extra',false,originalTemplates]];
+ for(const ref of ['sys application service Common/service {\n    template Common/qa_template\n}\n',
+  'sys folder Common/example {\n    description "QA_TEMPLATE"\n}\n']){
+  const root=original+ref;
+  rows.push(['first_read',false,originalTemplates,local,root,'running='+hash(root)],
+   ['owned',false,post,local,root,'running='+hash(root)]);
  }
  run(rows);
 });
-
-test('target field order and normal whitespace may vary but every unrelated byte must match',{skip},()=>{
- const wrapped='sys application template Common/qa_template {\n'+
-  '    actions {\n        definition {\n            implementation {\nreturn\n}\n        }\n    }\n    description qa\n}\n';
- const localWrapped=wrapped.replace('Common/','').replace('description qa','description\tqa');
- const rows=[['owned',true],['owned',true,header+wrapped+tail,local],['owned',true,post,localWrapped],
+test('local, full template and root projections have independent failure and drift guards',{skip},()=>{
+ const rows=[['owned',true],['owned',true,target+originalTemplates],['owned',true,originalTemplates+target],
   ['owned',false,post,local,original,'local_status=1'],['owned',false,post,local,original,'root_status=1'],
-  ['owned',false,post.replace('hostname ','hostname  ')],['owned',false,post.replace('lab.invalid','other.invalid')],
-  ['owned',false,original],['owned',false,post+root],['owned',false,post.replace(root,file)]];
- for(const [left,right] of [['ltm rule Common/name {\n    set x "\n','"\n}\n'],['sys folder Common/test {\n','}\n']]){
-  rows.push(['owned',false,left+root+right,local,left+right]);
+  ['owned',false,post,local,original,'template_status=1'],['owned',false,post,local,original,'template_scoped_base='],
+  ['owned',false,post,local,original,'template_scoped_base='+hash(original)],
+  ['owned',false,post,local,original.replace('hostname ','hostname  ')],
+  ['owned',false,post.replace('description sibling','description  sibling')],
+  ['owned',false,originalTemplates],['owned',false,post+target],['owned',false,post.replace(target,file)],
+  ['owned',false,post.replace('Common/qa_template','Common/QA_Template')]];
+ for(const name of ['qa_template','Common/QA_template','Other/qa_template']){
+  const line='sys application template '+name+' { }\n';
+  rows.push(['first_read',false,originalTemplates+line],['owned',false,post+line,local,original,
+   'template_scoped_base='+hash(originalTemplates+line)]);
  }
  run(rows);
 });
-
-test('additional code, references, unknown metadata, malformed actions and partial reads fail closed',{skip},()=>{
- const rows=[['retained_object',false,post,root]];
+test('exact multiline readback rejects modified Tcl, changed defaults and additional fields',{skip},()=>{
+ const rows=[['retained_object',false,post,target],['retained_object',true,post,local]];
  for(const bad of ['',local+local,local.slice(0,-1),local.replace('qa_template','other'),
-  local.replace('actions {','actions{'),local.replace('implementation {','implementation{'),
-  local.replace('description qa','description qb'),local.replace('description qa','description qa description qa'),
+  local.replace('description qa','description qb'),local.replace('description qa','description qa\n    other none'),
   local.replace('definition','other'),local.replace('return','return 1'),local.replace('return','return; return'),
-  local.replace('return','return\nreturn'),local.replace('return','return # comment'),
-  local.replace('return','\0return'),local.replace('return',' '.repeat(2048)+'return'),
-  local.replace('description qa','app-service none description qa'),local+'Warning\n']){
-  rows.push(['retained_object',false,post,bad],['owned',false,header+bad.replace('template qa_template','template Common/qa_template')+tail]);
+  local.replace('return','return\nreturn'),local.replace('return',' return'),local.replace('return','\0return'),
+  local.replace('partition Common','partition Other'),local.replace('ignore-verification false','ignore-verification true'),
+  local.replace('role-acl none','role-acl admin'),local.replace('macro {\n            }','macro { }'),local+'Warning\n']){
+  rows.push(['retained_object',false,post,bad],['owned',false,first+bad.replace('template qa_template','template Common/qa_template')+last]);
  }
  run(rows);
 });
