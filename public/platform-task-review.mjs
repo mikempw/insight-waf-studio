@@ -73,6 +73,12 @@ const provisioning=task('sys','Provisioning',{
   warnings.push('On TMOS 17.5.1.6, CGNAT reported REBOOT REQUIRED even after configuration, license and provisioning were ready. Check the active console and the saved levels after restart.');
   restore.push('Returning CGNAT to none left an empty sys provision cgnat { } stanza in the lab. If it was absent before the change, restore the original baseline and compare both running and saved files.');
  }
+ if((p.current.gtm==='none'&&next.gtm==='nominal'&&p.current.apm==='nominal'&&next.apm==='none')||
+    (p.current.gtm==='nominal'&&next.gtm==='none'&&p.current.apm==='none'&&next.apm==='nominal')){
+  warnings.push('On one TMOS 17.5.1.6 lab copy, reversing the switch showed APM and LTM as ready. After restart the copy ran GTM and LTM again.');
+  restore.push('Check the active module levels again after restart. Compare the complete running configuration, including any empty sys provision gtm { } entry, and the saved files with the recovery point.');
+  blockers.push('The APM and GTM switch has no confirmed restart recovery. Matching levels before restart and matching configuration files alone cannot establish rollback.');
+ }
  if(!changes.length)blockers.push('No confirmed level change. Omit redundant provisioning.');
  for(const id of p.inUse){
   if(!p.current[id]||p.current[id]==='none'||next[id]==='none')

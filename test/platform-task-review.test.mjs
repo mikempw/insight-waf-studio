@@ -204,3 +204,27 @@ test('failover checks continuity only when required or mirrored, while always ch
  assert.throws(()=>run(failover,{measurement:{...observed,failures:11}}));
  assert.throws(()=>run(failover,{measurement:{...observed,sessionSurvived:1}}));
 });
+
+test('an unsaved module reversal that looked ready did not survive the second copy restart',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const r=JSON.parse(readFileSync(new URL('../evidence/routing-107-restart.json',import.meta.url)));
+ assert.equal(r.slot,2);
+ assert.equal(r.disposableCopy,true);
+ assert.deepEqual(r.requests.map(x=>[x.prior,x.requested,x.result,x.rollbackVerified,x.grantClosed]),[
+  ['apm,ltm','gtm,ltm','REQUESTED',false,true],['gtm,ltm','apm,ltm','REQUESTED',false,true]
+ ]);
+ const [a,b]=r.requests;
+ assert.equal(a.inverse,b.forward);
+ assert.equal(a.forward,b.inverse);
+ assert.ok(a.finished<b.started);
+ assert.deepEqual(r.observed,{initial:'apm,ltm',provisioned:'gtm,ltm',reversed:'apm,ltm',restart:'gtm,ltm',
+  repeatAfterRestart:true,reversedRunningMatched:false,emptyGtmStanza:true,changedCategories:['sslKeys','provisioning'],
+  baseAndCommonFilesMatched:true,explicitSave:false,restoredAcrossBoot:false});
+ const apm={apm:'nominal',gtm:'none'},gtm={apm:'none',gtm:'nominal'};
+ for(const [prior,requested] of [[apm,gtm],[gtm,apm]]){
+  const report=run(provision,{current:{ltm:'nominal',swg:'none',...prior},requested,licensed:['apm','gtm','ltm']});
+  assert.match(report.blockers.join(' '),/no confirmed restart recovery/);
+  assert.match(report.restore.join(' '),/empty sys provision gtm/);
+ }
+ assert.doesNotMatch(run(provision).warnings.join(' '),/reversing the switch/);
+});
