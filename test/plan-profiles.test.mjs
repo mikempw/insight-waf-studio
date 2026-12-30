@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {existsSync,readFileSync} from 'node:fs';
 import {nativePath} from '../lib/plan-runtime.mjs';
@@ -53,7 +54,8 @@ const post=stock+cert+client+`ltm profile server-ssl /Common/studio_trial_server
 `;
 
 // Shell runs only in the guest. Exercise it with a fixed fake tmsh executable.
-const shell={skip:process.platform!=='linux'};
+const bash=process.platform==='win32'?join(process.env.ProgramFiles||'','Git','bin','bash.exe'):'/bin/bash';
+const shell={skip:!existsSync(bash)&&'Requires Bash'};
 function inventory(raw,options={},success=true){
  const script=helper+'\n'+`
  tmsh(){
@@ -63,8 +65,8 @@ function inventory(raw,options={},success=true){
   return "$status"
  }
  scoped_profiles`;
- const r=spawnSync('/bin/bash',['-c',script],{encoding:'utf8',timeout:3000,
-  env:{PATH:'/usr/bin:/bin',keys,profile_refs:refs,raw,status:'0',action:'inspect',pending:'no',...options}});
+ const r=spawnSync(bash,['--noprofile','--norc','-s'],{input:script+'\n',encoding:'utf8',windowsHide:true,timeout:15000,
+  env:{...(process.platform==='win32'?process.env:{PATH:'/usr/bin:/bin'}),keys,profile_refs:refs,raw,status:'0',action:'inspect',pending:'no',...options}});
  assert.ifError(r.error);
  assert.equal(r.stderr,'');
  assert.equal(r.status===0,success);
