@@ -30,6 +30,8 @@ const check=ok=>{if(!ok)throw Error('Attended exercise unconfirmed')};
 const root=userInfo().homedir+'/.local/state/insight-studio';
 export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
+  'attachment107-grant.mjs','attachment107-inventory.mjs','attachment107-http.mjs','attachment107-lifecycle.mjs',
+  'attachment107-lifecycle.sh','rc32-live.mjs','rc29-network.mjs','rc49-service.mjs','../lib/validation-probe107.mjs',
   'attended-waf-recovery.mjs','attended-waf-copy.mjs','attended-waf-explicit.mjs','attended-waf-export.sh','attended-waf.mjs','attended-waf.sh','rc46-lab.sh','rc34-asm.mjs','rc30-asm-services.mjs',
   'attended-matrix.mjs','ve-corpus.mjs','../offline/src/probe.sh','attended-wizard.mjs','attended-service-recovery.mjs','attended-self.mjs','attended-http.mjs','attended-idle.mjs','interface-recovery.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
   '../lib/cache107-inventory.mjs','../lib/detached107-inventory.mjs','../lib/linked107-inventory.mjs','../lib/validation-probe107.mjs','../lib/paired107.mjs','../lib/paired107.sh','../lib/qualification107.mjs','../lib/protection-qualification107.mjs','../evidence/cache-107-live.json','../evidence/detached-107-live.json','../evidence/protection-107-live.json','../public/ve-scope107.mjs','../public/plan-actions.mjs',
@@ -136,6 +138,27 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   }
   record(key+'-result',result);
   return {...result,result:'OBSERVED'};
+ }
+ if(step==='attachment-lifecycle'){
+  check(scope==='workflow94'&&current()&&grant.expires>Date.now()+1050000);
+  const {attachmentTarget}=await import('./attachment107-grant.mjs');
+  const {attachmentFixture,attachmentLifecycle}=await import('./attachment107-lifecycle.mjs');
+  const fixture=attachmentFixture(),key=step+side;
+  const ref=attachmentTarget(grant,side,step,fixture);
+  record(key+'-intent',{side,step,fixture:grant.wizardFixture});
+  let seq=0;
+  const result=await isolatedModule(links[index],index,ref,'guard',async(guest,client,confirm)=>{
+   return attachmentLifecycle(guest,client,async action=>{
+    check(current());await confirm();check(current());
+    record(key+'-guard-'+(++seq),{action,fixture});
+    return true;
+   },ref);
+  });
+  check(current()&&seq===28&&result.scope===fixture&&result.status==='RESTORED'&&result.cleanup===true&&
+   same(result.samples,Array(3).fill('A'.repeat(16)))&&result.ruleRetained===true&&result.postStateInverse==='CLEAN'&&
+   result.deploymentEnabled===false&&result.productionApproved===false);
+  record(key+'-result',result);
+  return result;
  }
  if(['cache-lifecycle','resolver-lifecycle','app-lifecycle','dos-lifecycle','linked-lifecycle','rule-lifecycle','template-lifecycle','lsn-lifecycle','napt-lifecycle','fps-lifecycle'].includes(step)){
   const family=step.slice(0,-'-lifecycle'.length);
