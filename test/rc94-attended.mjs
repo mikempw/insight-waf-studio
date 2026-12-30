@@ -30,7 +30,7 @@ const check=ok=>{if(!ok)throw Error('Attended exercise unconfirmed')};
 const root=userInfo().homedir+'/.local/state/insight-studio';
 export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
-  'listener107-survey.mjs','rc29-dns-lab.mjs',
+  'listener107-survey.mjs','rc29-dns-lab.mjs','listener107-lifecycle.mjs','listener107-lifecycle.sh','listener107-dns.mjs',
   'waf107-merge.mjs','waf107-merge.sh','waf107-mode.mjs','waf107-split.mjs',
   '../offline/src/interactive.sh','../public/offline-worker.js','ltm-service.mjs','ltm-inputs.mjs',
   'attachment107-grant.mjs','attachment107-inventory.mjs','../lib/attachment107-inventory.mjs','attachment107-http.mjs','attachment107-lifecycle.mjs',
@@ -142,6 +142,28 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   }
   record(key+'-result',result);
   return {...result,result:'OBSERVED'};
+ }
+ if(step==='listener-lifecycle'){
+  check(scope==='workflow94'&&current()&&grant.expires>Date.now()+1050000);
+  const {listenerLifecycle,listenerLifecycleFixture,listenerGuards}=await import('./listener107-lifecycle.mjs');
+  const fixture=listenerLifecycleFixture(),key=step+side;
+  const ref=routingTarget(grant,side,step,fixture);
+  record(key+'-intent',{side,step,fixture:grant.wizardFixture});
+  const guards=[];
+  const result=await isolatedModule(links[index],index,ref,'guard',async(guest,client,confirm)=>
+   listenerLifecycle(guest,client,async action=>{
+    check(action===listenerGuards[guards.length]&&current());await confirm();check(current());
+    guards.push(action);
+    record(key+'-guard-'+guards.length,{action,fixture});
+    return true;
+   },ref));
+  check(current()&&same(guards,listenerGuards)&&result.scope===fixture&&result.cleanup===true&&
+   result.status==='RESTORED'&&result.disposableCopy===true&&result.modules==='gtm,ltm'&&
+   result.postStateInverse==='CLEAN'&&result.gtmSavedRestored===true&&result.rollbackVerified===true&&
+   result.trafficVerified===true&&same(result.samples,['SILENT','A'.repeat(16),'SILENT'])&&
+   result.productionApproved===false&&result.deploymentEnabled===false);
+  record(key+'-result',result);
+  return result;
  }
  if(step==='listener-survey'){
   check(scope==='workflow94'&&current()&&grant.expires>Date.now()+1050000);

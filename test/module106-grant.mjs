@@ -75,7 +75,7 @@ export function fraudTarget(grant,side,step,fixture){
  return target(grant,side,step,fraudScope(side,step,grant.moduleTrial,fixture),'fps,ltm');
 }
 export function routingScope(side,step,ref,fixture){
- check(arguments.length===4&&['1','2'].includes(side)&&['routing-provision','routing-restore','link-lifecycle','listener-survey'].includes(step)&&
+ check(arguments.length===4&&['1','2'].includes(side)&&['routing-provision','routing-restore','link-lifecycle','listener-survey','listener-lifecycle'].includes(step)&&
   ref?.name==='F5BIGIP'+side&&ref.disposableCopy===true&&digest(fixture));
  return hash(JSON.stringify(['107/routing',side,step,ref,fixture]));
 }
