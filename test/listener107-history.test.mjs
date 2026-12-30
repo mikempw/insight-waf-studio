@@ -20,3 +20,11 @@ test('the original DNS service receipt covers the second copy only',()=>{
  assert.equal(matchesListenerReceipts(record),false);
  assert.equal(matchesListenerReceipts({...record,trials:[b,b]}),false);
 });
+
+test('both staged services require the exact original answers and full recovery on each distinct copy',()=>{
+ const pair=JSON.parse(readFileSync(new URL('../evidence/listener-107-live.json',import.meta.url)));
+ const initial=JSON.parse(readFileSync(new URL('../evidence/listener-107-slot2.json',import.meta.url)));
+ assert.deepEqual(pair.trials[0],initial.trials[0]);
+ assert.ok(matchesListenerReceipts(pair));
+ assert.deepEqual(pair.trials[0].result,pair.trials[1].result);
+});
