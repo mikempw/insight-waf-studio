@@ -208,3 +208,29 @@ test('bot review distinguishes restored detached creation from listener-bound ed
  assert.equal(report.status,'REVIEW');
  assert.equal(report.deploymentEnabled,false);
 });
+
+test('both per-request merge surveys distinguish a missing agent from a policy type without enabling delivery',async()=>{
+ const {requestScope,requestCases}=await import('./request107.mjs');
+ const {default:record}=await import('../evidence/request-107-merge.json',{with:{type:'json'}});
+ const {trials}=record;
+ assert.deepEqual(trials.map(t=>t.slot),[1,2]);
+ assert.equal(trials[0].source,trials[1].source);
+ assert.equal(trials[0].trial,trials[1].trial);
+ assert.notEqual(trials[0].grant,trials[1].grant);
+ let previous=0;
+ for(const t of trials){
+  assert.equal(t.guards.length,6);
+  for(const at of [t.started,...t.guards,t.finished]){
+   assert.ok(Number.isSafeInteger(at)&&at>previous);
+   previous=at;
+  }
+  for(const flag of ['grantClosed','managementRestored','baselineMatched'])assert.equal(t[flag],true);
+  assert.deepEqual(t.result,{result:'OBSERVED',status:'DISCARDED',version:'17.5.1.6',build:'0.0.25',
+   modules:['asm,ltm','apm,ltm'][t.slot-1],scope:requestScope(String(t.slot)),validationOnly:true,
+   productionApproved:false,deploymentEnabled:false,rollbackVerified:false,trafficVerified:false,cleanup:true,
+   checks:requestCases().map(([id],i)=>({id,merge:['ACCEPTED','INCONCLUSIVE','REJECTED 01020036:3','ACCEPTED'][i]}))});
+ }
+ const review=request.review(request.example);
+ assert.equal(review.deploymentEnabled||review.rollbackVerified,false);
+ assert.match(review.warnings.join(' '),/per-rq-policy.*ending-reject.*01020036:3.*rejects every request/);
+});

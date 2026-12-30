@@ -102,8 +102,8 @@ const aaa=entry({
 
 const request=entry({
  module:'apm',task:'Per-request policy',fixture:'per-request',modules:['apm','ltm'],object:'/Common/request_policy',
- evidence:'The original policy type stopped during TMSH staging on both VEs. The perflow and per-flow spellings also stopped during staging on APM + LTM. No MCPD verdict or request-level outcome was observed.',
- followup:'The 1.07 retest of per-request and four additional spellings stopped at staging on both VEs. APM + LTM reported invalid syntax. ASM + LTM reported unexpected syntax. Confirm the policy type, agents and policy items on a matching APM target before testing the request path and rollback.',
+ evidence:'The original policy type stopped during TMSH staging on both VEs. The perflow and per-flow spellings also stopped during staging on APM + LTM. No MCPD verdict was available for those commands.',
+ followup:'The 1.07 retest of per-request and four additional spellings stopped at staging on both VEs. APM + LTM reported invalid syntax. ASM + LTM reported unexpected syntax. Both VEs later accepted a file with type per-rq-policy and an explicit ending-reject agent during merge validation. Without that agent both returned 01020036:3. The example rejects every request. Do not attach it to a working service. Neither request enforcement nor rollback was tested.',
  inventory:{accessProfiles:['/Common/portal'],subroutines:['/Common/basic_check','/Common/strict_check']},
  signals:{sessionPolicyPresent:true,denyBranchTested:true},
  before:{accessProfile:'/Common/portal',subroutine:'/Common/basic_check',fallback:'deny',timeout:'deny'},

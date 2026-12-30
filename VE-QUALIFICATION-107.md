@@ -193,6 +193,12 @@ The two runs yielded 160 observations across both VEs. Each VE saw 46 distinct c
 
 Rows 7, 8, 30, 32, 34, 35 and 39 now offer **Download declaration for offline review**. Inspect the prerequisites before using the file. Only the recorded inputs have appliance results. Rows 2, 9 and 29 retain command previews. All ten previews stay out of deployment.
 
+## Per-request policy on both originals
+
+The [paired file checks](evidence/request-107-merge.json) used the [same four declarations](test/request107.mjs) with ASM and LTM on F5BIGIP1 and APM and LTM on F5BIGIP2. Both accepted the bare type per-rq-policy and the complete graph with a start item leading to an ending-reject agent. Both rejected the reference without its agent with 01020036:3. Replacing just the type with per-request gave an inconclusive result on both. Staging errors in the earlier command tests are separate observations.
+
+The complete example rejects every request. Keep it off production listeners. The checks verified file merges only. No policy was committed, bound to a listener or tested against traffic. Acceptance on the ASM profile cannot establish APM runtime support. Both targets matched their raw running and saved inventory after management access returned.
+
 ## Corrections for open tasks
 
 - The telemetry preview now checks the supplied original settings before accepting an inverse. Default field values cannot prove that rollback will remove a previously absent stanza.

@@ -1,0 +1,109 @@
+{
+  "version": "1.07",
+  "trials": [
+    {
+      "version": "1.07",
+      "source": "55ccc829f23b7b769b0f64d68a44e575e83288a0",
+      "slot": 1,
+      "grant": "36c00557115ef0e06ec44e5488b3e2782a3f9272524534e8372f8f8fffe9a79f",
+      "trial": "d3fb45b2dee81a329f070626672e97904fbb707a1a7ad01295ac82fd8de673f5",
+      "started": 1798665858549,
+      "guards": [
+        1798665862911,
+        1798665866076,
+        1798665875239,
+        1798665882868,
+        1798665890564,
+        1798665900795
+      ],
+      "finished": 1798665904673,
+      "grantClosed": true,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "status": "DISCARDED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "asm,ltm",
+        "scope": "40fca7d3afa4f270a0b7e6fd4cc3ab0dc7d20d77c554c63d6c2b2281e9dcb598",
+        "validationOnly": true,
+        "productionApproved": false,
+        "deploymentEnabled": false,
+        "rollbackVerified": false,
+        "trafficVerified": false,
+        "cleanup": true,
+        "checks": [
+          {
+            "id": "request-type",
+            "merge": "ACCEPTED"
+          },
+          {
+            "id": "request-old-type",
+            "merge": "INCONCLUSIVE"
+          },
+          {
+            "id": "request-missing-agent",
+            "merge": "REJECTED 01020036:3"
+          },
+          {
+            "id": "request-reject",
+            "merge": "ACCEPTED"
+          }
+        ]
+      }
+    },
+    {
+      "version": "1.07",
+      "source": "55ccc829f23b7b769b0f64d68a44e575e83288a0",
+      "slot": 2,
+      "grant": "8d628aa1ac5ee3035b5074887caf49e7d2f57494ccf6a2de034fed0306f3a11c",
+      "trial": "d3fb45b2dee81a329f070626672e97904fbb707a1a7ad01295ac82fd8de673f5",
+      "started": 1798665940989,
+      "guards": [
+        1798665945119,
+        1798665948081,
+        1798665956641,
+        1798665963734,
+        1798665970840,
+        1798665980097
+      ],
+      "finished": 1798665983750,
+      "grantClosed": true,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "status": "DISCARDED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,ltm",
+        "scope": "70cb42457d7790316d39ec125d6525e5627a72be20d4c6680e633294734725ec",
+        "validationOnly": true,
+        "productionApproved": false,
+        "deploymentEnabled": false,
+        "rollbackVerified": false,
+        "trafficVerified": false,
+        "cleanup": true,
+        "checks": [
+          {
+            "id": "request-type",
+            "merge": "ACCEPTED"
+          },
+          {
+            "id": "request-old-type",
+            "merge": "INCONCLUSIVE"
+          },
+          {
+            "id": "request-missing-agent",
+            "merge": "REJECTED 01020036:3"
+          },
+          {
+            "id": "request-reject",
+            "merge": "ACCEPTED"
+          }
+        ]
+      }
+    }
+  ]
+}
