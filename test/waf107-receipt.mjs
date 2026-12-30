@@ -24,7 +24,7 @@ const names=(value,list)=>Object.getPrototypeOf(value)===Object.prototype&&
 const source='3c4a595d5d992acaf607283f3632cdab238eec48';
 const trial='6b44b28a156bf088f8e6f22c0ab6171347af0d80363fc80b38b204792db4d12d';
 const pins={
- direct:['6ad30049ddc64b0f5b00d6df93f79c82cd5e2ee5ecda33cd73af4a65fc1fcd8c','WAF_DIRECT_2_PENDING'],
+ direct:['6ad30049ddc64b0f5b00d6df93f79c82cd5e2ee5ecda33cd73af4a65fc1fcd8c','7545d021761460027ec1c3aed1480c5b0d7c7ed991397f8a0cf8a98e979bda95'],
  split:['0568b74d1ad6de3bd097bc9c4d7d31201e6bf2ea8ecf5219422b711473318c2c','WAF_SPLIT_2_PENDING']
 };
 function archived(family,slot){
