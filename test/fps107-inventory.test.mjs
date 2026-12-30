@@ -54,22 +54,32 @@ const body='    description qa\n';
 const local='security anti-fraud profile qa_fraud {\n'+body+'}\n';
 const root=local.replace('qa_fraud','Common/qa_fraud');
 const post=prefix+root+suffix;
+// Substitute only in a private test string. The guest has no input that
+// lets an operator change the measured namespace baseline.
+const dataSafe='security anti-fraud profile Common/access-logonpage-protection-datasafe {\n'+
+ Array.from({length:212},(_,i)=>'    synthetic '+i+'\n').join('')+'}\n';
+const antifraud='security anti-fraud profile Common/antifraud {\n    description synthetic\n}\n';
+const defaults=dataSafe+antifraud;
+const measured='e2839eba62731765057e7ca8c8b362fda2c176314502fa7592c8217a508bf4e8';
+const synthetic=fpsInventory().replace(measured,hash(defaults));
 const literal=s=>"$'"+Buffer.from(s).toString('hex').replace(/../g,x=>'\\x'+x)+"'";
 
 function run(rows){
  const form=fps107;
  const input=[
-  fpsInventory().replace('/usr/bin/python -E -S -B -c',(win?'python':'python3')+' -E -S -B -c'),
+  synthetic.replace('/usr/bin/python -E -S -B -c',(win?'python':'python3')+' -E -S -B -c'),
+  'defaults='+literal(defaults),
   'tmsh(){',
   ' [[ $# = 3 && $1 = -q && $2 = -c ]] || return 80',
   ' local field',
   ' case "$3" in',
   "  'cd /; list recursive') field=everything ;;",
-  "  'cd /; list security anti-fraud profile recursive') field=namespace ;;",
+  "  'cd /;list security anti-fraud profile recursive') field=namespace ;;",
   "  'cd /Common; list security anti-fraud profile qa_fraud') field=listing ;;",
   "  'list sys provision level') field=levels ;;",
   '  *) return 81 ;;',
   ' esac',
+  ' if [[ "$field" = namespace ]];then printf "%s" "$defaults";fi',
   ' printf "%s" "${!field}"',
   ' [[ "$field" != "$fault" ]]',
   '}'
@@ -90,8 +100,8 @@ function run(rows){
 
 // Run the parser cases in one Python process. The separate
 // Bash tests below still exercise the actual query and pipeline guards.
-function projections(rows){
- const code=fpsInventory().split("/usr/bin/python -E -S -B -c '")[1].split("'")[0];
+function projections(rows,script=synthetic){
+ const code=script.split("/usr/bin/python -E -S -B -c '")[1].split("'")[0];
  const runner=String.raw`
 import io,json,sys
 suite=json.load(sys.stdin)
@@ -115,8 +125,16 @@ for index,(view,data,digest,expected) in enumerate(suite["rows"]):
  assert.equal(result.status,0,result.stderr);
 }
 
-test('both sides of the trial require an absent target, empty namespace and exact FPS and LTM allocation',{skip},()=>{
- const rows=[['before',base,''],['levels',levels,''],['empty','',''],['empty','\n'],['empty',root],
+test('the production projection never accepts the substituted test namespace',{skip},()=>{
+ assert.equal(defaults.split('\n').length-1,217);
+ assert.equal(fpsInventory().split(measured).length,2);
+ assert.ok(!fpsInventory().includes(hash(defaults)));
+ assert.throws(()=>fpsInventory(hash(defaults)));
+ projections([['empty',defaults],['namespace',defaults+root]],fpsInventory());
+});
+
+test('both sides of the trial require an absent target, unchanged defaults and exact FPS and LTM allocation',{skip},()=>{
+ const rows=[['before',base,''],['levels',levels,''],['empty',defaults,''],['empty',''],['empty','\n'],['empty',root],
   ['empty','Warning\n'],['before',post],['before',base.replace('local','changed')],['before','',false,'']];
  for(const bad of [levels.replace('fps','asm'),levels.replace('ltm','asm'),levels.replace('none','nominal'),
   levels.replaceAll('nominal','minimum'),levels+levels,levels.slice(0,-2),levels+'Warning\n'])
@@ -131,8 +149,21 @@ test('both sides of the trial require an absent target, empty namespace and exac
   {namespace:root},{running:'x'},{object:fps107.key.replace('qa_fraud','qa_fps')}].map(patch=>['empty_objects',false,patch])]);
 });
 
+test('only the owned FPS stanza may be projected out of the measured namespace',{skip},()=>{
+ const rows=[['namespace',defaults+root,hash(body)],['namespace',root+defaults,hash(body)],
+  ['namespace',dataSafe+root+antifraud,hash(body)],['namespace',defaults+root.replace('Common/','/Common/'),hash(body)],
+  ['namespace',defaults],['namespace',defaults+root+root],['namespace',defaults+local],
+  ['namespace',defaults+root.replace('qa_fraud','qa_fps')],['namespace',defaults+root.replace(body,body+body)],
+  ['namespace',defaults.replace('    synthetic 1\n',root+'    synthetic 1\n')],['empty',defaults+root]];
+ for(const bad of [antifraud+dataSafe,antifraud,dataSafe,defaults.replace('synthetic 1','synthetic 0'),
+  defaults.replace('Common/','/Common/'),defaults.trimEnd(),defaults+'\n',defaults+'Warning\n']){
+  rows.push(['empty',bad],['namespace',bad+root]);
+ }
+ projections(rows);
+});
+
 test('retention and removal require one description-only profile and unchanged recursive sibling bytes',{skip},()=>{
- const rows=[['local',local,hash(body)],['namespace',root,hash(body)],['owned',post,hash(body)],
+ const rows=[['local',local,hash(body)],['namespace',root],['owned',post,hash(body)],
   ['owned',post.replace('Common/qa_fraud','/Common/qa_fraud'),hash(body)],
   ['namespace',root+root],['namespace',local],['owned',post+root],
   ['owned',post.replace('hostname ','hostname  ')],['owned',base],
