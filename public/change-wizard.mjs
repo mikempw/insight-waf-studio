@@ -1,6 +1,7 @@
 import {renderExercise,previewDeclaration,usesDeclaration} from './operation-exercise.mjs';
 import {comparisonFor,taskComparison} from './task-comparison.mjs';
 import {planActions} from './plan-actions.mjs';
+import {listener107Panel} from './listener-scope107.mjs';
 import {surveyReview,moduleRequirement,moduleGuidance} from './survey-review106.mjs';
 import {extendedOperation,extendedQualified,moduleScoped,moduleProfile} from './extended-operations.mjs';
 import {ve107Form,ve107Proposal,ve107Profile,ve107Requirement,ve107Levels,file107Profile} from './ve-scope107.mjs';
@@ -898,6 +899,7 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
         module:c.module,task:c.task,object:c.object,value:c.value,address:c.address
        })});
        refresh();
+       if(c.module==='gtm'&&c.task==='DNS listener')content.append(listener107Panel({el,btn}));
      }else{
        if(c.label==='Additional module')field('Module identifier',c.module==='other'?'':c.module,v=>c.module=v.toLowerCase(),null,'Module name');
        if(!spec)note('Describe the change without secrets. Use the separate declaration check below to inspect configuration syntax. Deployment remains blocked.');

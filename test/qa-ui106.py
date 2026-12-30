@@ -268,6 +268,29 @@ def walkthrough(args, token, additional, modules):
                         "delete apm profile access /Common/qa_ap\ndelete apm policy access-policy /Common/qa_access")
                     click(flow, "Check draft against listings")
                     expect(summary).to_have_count(0)
+                if args.ve107 and module == "gtm" and task == "DNS listener":
+                    summary = flow.get_by_text("Rehearse a separate UDP and TCP DNS service offline", exact=True)
+                    summary.click()
+                    lab = summary.locator("..")
+                    draft = flow.locator(".commandPreview")
+                    original = draft.text_content()
+                    assert "/Common/studio_dns_udp" in original and "ip-protocol tcp" not in original
+                    expect(lab).to_contain_text("Offline model only")
+                    expect(lab.get_by_role("button")).to_have_count(3)
+                    expect(flow.get_by_text("Add fixed configuration", exact=True)).to_have_count(0)
+                    forward = lab.locator("pre").first.text_content().splitlines()
+                    recovery = lab.locator("pre").last.text_content().splitlines()
+                    assert len(forward) == len(recovery) == 6
+                    assert "ip-protocol udp" in forward[4] and "ip-protocol tcp" in forward[5]
+                    assert recovery[:2] == ["delete gtm listener /Common/qa_dns_tcp",
+                                           "delete gtm listener /Common/qa_dns_udp"]
+                    for stage, title in enumerate(("1. Network", "2. DNS records", "3. UDP and TCP listeners"), 1):
+                        click(lab, title)
+                        assert lab.locator("pre").first.text_content().splitlines() == forward[:stage*2]
+                        assert lab.locator("pre").last.text_content().splitlines() == recovery[-stage*2:]
+                        assert draft.text_content() == original
+                    expect(lab).to_contain_text("198.18.77.6 port 53")
+                    summary.click()
                 if args.ve107 and module == "lc" and task == "Link":
                     summary = flow.get_by_text("Why the link needs a data center", exact=True)
                     summary.click()

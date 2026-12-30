@@ -129,7 +129,7 @@ const files=[
 'qualification-data.mjs',
 'verification.mjs',
 'rollback-evidence.mjs',
-'plan-actions.mjs','ve-scope107.mjs','file-scope107.mjs',
+'plan-actions.mjs','ve-scope107.mjs','file-scope107.mjs','listener-scope107.mjs',
 'application-model.mjs',
 'applications.mjs',
 'applications.css',
