@@ -174,3 +174,21 @@ test('PEM guidance names the appliance license hold separately from prior syntax
   assert.doesNotMatch(originalSurveyReview(mod,task).outcome,/ModuleNotLicensed/);
  }
 });
+
+import routingHold from '../evidence/routing-107-hold.json' with {type:'json'};
+test('the three-module routing request persisted on the copy despite matching tracked files and general readiness',()=>{
+ const r=routingHold;
+ const [,forward,undo]=provisioningVectors(originals[0]).find(([id])=>id==='routing');
+ assert.equal(r.slot,1);
+ assert.equal(r.disposableCopy,true);
+ assert.equal(r.request.requested,'gtm,lc,ltm');
+ assert.equal(r.request.forward,hash(forward.join('\n')));
+ assert.equal(r.request.inverse,hash(undo.join('\n')));
+ assert.equal(r.request.validatedAndDiscarded,3);
+ assert.deepEqual(r.ready,{config:true,license:true,provision:true});
+ for(const state of [r.postRequest,r.postRestart])assert.equal(state,'ModuleNotLicensed::Active');
+ for(const field of ['profilePersistedAcrossRestart','trackedFilesUnchanged','grantClosed','originalDiskRestored',
+  'managementRestored','baselineMatched','temporaryCopyRemoved'])assert.equal(r[field],true);
+ for(const value of [r.inverseCommitted,r.request.provisioningVerified,r.request.rollbackVerified,r.productionApproved,
+  r.deploymentEnabled])assert.equal(value,false);
+});

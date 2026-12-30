@@ -1,0 +1,40 @@
+{
+  "version": "1.07",
+  "slot": 1,
+  "source": "b0a49efd98077ca48b91319a32cd4b48cf7ccc0a",
+  "grant": "2606977ecfdd0d35d7bd398a999fe31bdf319e274b7a2d96009c56921cd38b1c",
+  "trial": "49fa7edb7f122aacf402194eaf21dc3fa212c09195a3247a459a582b8ec9cdc3",
+  "grantClosed": true,
+  "disposableCopy": true,
+  "request": {
+    "result": "REQUESTED",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "prior": "asm,ltm",
+    "requested": "gtm,lc,ltm",
+    "forward": "01682065734f33192307a09954c1cc18998aaa6bbbd9c6d538b42ac1213c9fed",
+    "inverse": "0ae7b96a9d5e1d2f5b32df7c938c9f3f001a63b06ee7b0e7de59204e6877302d",
+    "validatedAndDiscarded": 3,
+    "provisioningVerified": false,
+    "rollbackVerified": false,
+    "productionApproved": false,
+    "deploymentEnabled": false
+  },
+  "at": 1798666453439,
+  "postRequest": "ModuleNotLicensed::Active",
+  "postRestart": "ModuleNotLicensed::Active",
+  "ready": {
+    "config": true,
+    "license": true,
+    "provision": true
+  },
+  "trackedFilesUnchanged": true,
+  "profilePersistedAcrossRestart": true,
+  "inverseCommitted": false,
+  "originalDiskRestored": true,
+  "baselineMatched": true,
+  "managementRestored": true,
+  "temporaryCopyRemoved": true,
+  "productionApproved": false,
+  "deploymentEnabled": false
+}
