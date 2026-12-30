@@ -199,3 +199,23 @@ test('workflow94 checks the current grant throughout isolation and journals the 
   assert.equal(state.log.length,0);
  }finally{hooks.deregister();delete globalThis.waf107MergeMock}
 });
+
+test('recorded isolated merge left blocking enabled and restored the full copy without a listener',()=>{
+ const record=JSON.parse(readFileSync(new URL('../evidence/waf-107-detached-merge.json',import.meta.url)));
+ assert.equal(record.slot,1);
+ assert.equal(record.version,'1.07');
+ assert.equal(record.guards.length,5);
+ let previous=0;
+ for(const at of [record.started,...record.guards,record.finished]){
+  assert.ok(Number.isSafeInteger(at)&&at>previous);
+  previous=at;
+ }
+ for(const key of ['grantClosed','managementRestored','baselineMatched'])assert.equal(record[key],true);
+ const spec=mode107Fixture();
+ assert.deepEqual(record.result,{
+  result:'OBSERVED',status:'RESTORED',scope:wafMergeFixture(),version:spec.version,build:spec.build,modules:spec.modules,
+  proposal:spec.proposal,inverse:createHash('sha256').update(spec.rollback).digest('hex'),requested:'disabled',
+  observed:'enabled',enforcementMode:'blocking',matched:false,postStateInverse:'CLEAN',reconciled:false,
+  cleanup:true,disposableCopy:true,serviceAttached:false,trafficVerified:false,productionApproved:false,deploymentEnabled:false
+ });
+});

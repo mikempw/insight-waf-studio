@@ -297,15 +297,17 @@ function asmProvisioning(tx,evidence,profile){
 }
 // Applied trials of the RC.34 HTTP/cookie declaration disagreed with the
 // requested setting. Never normalize the bytes used for evidence matching.
-const detachedWaf='In a separate lab test, creating a detached policy produced disabled mode. Check the policy attachment separately and test allowed and violating requests to verify enforcement.';
+const detachedWaf='In a separate TMSH create test, creating a detached policy produced disabled mode. A file merge of the same policy on one VE resulted in blocking even without a listener. Check the policy attachment separately and test allowed and violating requests to verify enforcement.';
 function wafReadbackHold(tx){
-  const proposal='7f79c00b46c9c71c5bda55c85d7c90b06652edced49b90aee77aa56f7631bcbb';
+  const proposal=tx?.change_report?.sha256?.proposal;
+  const detached=proposal==='00bb8c61a50011604299a3d3affe43244ab82af6f0ee0135b67772752986b1cf';
+  if(!detached&&proposal!=='7f79c00b46c9c71c5bda55c85d7c90b06652edced49b90aee77aa56f7631bcbb')return null;
   if(tx?.mode!=='merge'||tx.target_version!=='17.5.1.6'||tx.native_verified!==false||
-     tx.strict!==true||tx.change_report?.sha256?.proposal!==proposal)return null;
+     tx.strict!==true)return null;
   return {proposal,version:'17.5.1.6',build:'0.0.25',modules:'asm,ltm',source:'RECORDED_VE',
-    requested:'disabled',observed:'enabled',readings:4,targets:2,exportModeCompared:true,enforcementMode:'blocking',
+    requested:'disabled',observed:'enabled',readings:detached?2:4,targets:detached?1:2,exportModeCompared:true,enforcementMode:'blocking',
     blocked:true,deploymentEnabled:false,trafficVerified:false,
-    message:'Both ASM + LTM lab VEs on TMOS 17.5.1.6 build 0.0.25 accepted this merge requesting blocking-mode disabled. After application, both reported enabled in TMSH and enforcementMode set to blocking in the full JSON policy export. '+
+    message:(detached?'One ASM + LTM lab VE on TMOS 17.5.1.6 build 0.0.25 accepted this detached file merge requesting blocking-mode disabled. Without a listener, it reported enabled in TMSH and enforcementMode set to blocking in the full JSON policy export. ':'Both ASM + LTM lab VEs on TMOS 17.5.1.6 build 0.0.25 accepted this merge requesting blocking-mode disabled. After application, both reported enabled in TMSH and enforcementMode set to blocking in the full JSON policy export. ')+
       'Keep the change blocked. On a matching sandbox, run tmsh list asm policy /Common/qa_guard blocking-mode and compare it with the exported policy. '+detachedWaf};
 }
 // An edited declaration can merit a warning even if only its whitespace
