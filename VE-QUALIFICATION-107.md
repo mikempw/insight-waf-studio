@@ -16,7 +16,25 @@ The same worker build (`9822dc0`) produced [six paired protection receipts](evid
 | 17, 18 | One APM policy and profile transaction | Controller restored | Controller restored | Listener, sessions, external storage and packaged delivery |
 | 21 | Detached APM URL filter with the measured description | Linux, Windows, Docker restored | Linux, Windows, Docker restored | SWG provisioning, assignment and filtering |
 
-The [41-row regression](test/ve107-matrix.test.mjs) runs each of the 18 command previews and 23 local comparisons. It checks the generator or comparison and refusal behavior. The other 32 rows have no completed paired committed lifecycle in this run. Keep all 41 general forms outside production deployment. The specific SWG capacity failures, PEM license error, combined APM rejection and other per-task dependencies are recorded below and in the [original matrix](VE-BACKLOG-106.md).
+The [41-row regression](test/ve107-matrix.test.mjs) runs each of the 18 command previews and 23 local comparisons. It checks the generator or comparison and refusal behavior. The other 32 rows have no completed paired committed lifecycle in this run. The wizard offers a separate fixed choice on nine rows. Editable variants remain outside deployment. The specific SWG capacity failures, PEM license error, combined APM rejection and other per-task dependencies are recorded below and in the [original matrix](VE-BACKLOG-106.md).
+
+## Deploy a fixed configuration on an enrolled VE
+
+Use a standalone TMOS 17.5.1.6 build 0.0.25 target with exactly APM, ASM and LTM at nominal level. The controller needs Temporal, a matching enrollment and a healthy HTTP service to check.
+
+1. Start an empty **Configure a BIG-IP** plan. Select a task listed in the table above and open **Fixed configuration tested on both VEs**.
+2. Check the object names and the recovery commands. Choose **Add fixed configuration**. Your editable draft stays separate. Either DoS label selects the same change. Either APM label adds both objects in dependency order.
+3. Continue to the enrolled target. Choose **Check on enrolled BIG-IP**. Review the live result, the expected change and the rollback. The fixed option cannot overwrite existing objects.
+4. Confirm the management address and choose **Approve and deploy** only for the displayed plan. Wait for **Running configuration changed**. For a test, choose **Roll back** on the same device and wait for **Configuration and service restored**.
+5. If either operation is unconfirmed, preserve the journal and compare the device inventory and service with the baseline. Do not retry the write.
+
+For DNS cache, resolver, empty application service, DoS and the APM pair, MCPD rejected the create and delete together. Studio requires recorded evidence of separate rollback on both VEs and checks the actual inverse against the new state before retaining the change. Live checks compare the scoped inventory and full configuration. A changed baseline stops the workflow.
+
+## Browser deployment evidence
+
+[Fourteen browser runs](evidence/ui-107-live.json) cover the seven fixed transactions once on each VE. The source was `69bab1b`. Chrome drove the Linux Studio controller using disposable lab enrollment and a supervised transport on isolated copies of the two actual VEs. Each receipt covers review, approval, MCP and Temporal delivery, retained state, rollback, service checks, restored state and sign-out. The supervisor confirmed the baseline under management isolation and again after release. A separate HTTP service provided continuity checks. These observations do not test customer enrollment, every packaged transport, DNS answers or security enforcement.
+
+The first URL filter readback on F5BIGIP1 missed the generated `url-filter-type url-filter-swg-lite` field. The test stopped and the original disk was restored. Studio now checks that exact field. On F5BIGIP2 a bot setup stopped and a DNS cache run exited before applying the change. Protected SSL fields also changed during idle readings. We observed a stable reading after those changes and used fresh baselines for successful trials. No protected field was excluded from the live comparison. Interrupted attempts are excluded from the 14. The original disks and module profiles were restored, and the temporary copies and snapshots removed.
 
 ## Read the evidence
 
@@ -89,6 +107,15 @@ For each of the [six later trials](test/detached107-live.test.mjs), MCPD rejecte
 - **DoS.** The initial readback missed generated metadata. The revised check requires the observed ownership and timestamp relationships. Both appliances rejected the combined proposal with `01070295:3` and restored the detached description-only example by separate removal.
 - **APM.** The initial check expected two objects. The full listing contained those two plus two agents, six customization groups and three policy items. The [updated inventory check](test/linked107-inventory.mjs) requires the exact generated content and twelve matching timestamp fields. It preserves every unrelated byte and the full transaction guard. Both VEs rejected the combined proposal with `01070295:3` and accepted the separate profile-first reversal. The wizard still holds arbitrary pairs.
 
+## Corrections for open tasks
+
+- The telemetry preview now checks the supplied original settings before accepting an inverse. Default field values cannot prove that rollback will remove a previously absent stanza.
+- The iRule check requires an exact existing rule and an empty attachment list. It refuses ambiguous case variants. The DNS listener check treats an explicit route domain zero as the default for address collisions.
+- Both appliance exports for fixture 44 showed blocking mode despite a request for transparent mode. The editor blocks the exact merge and flags related edits. In the [two-stage offline check](test/waf107-split.test.mjs), detached creation passes. Attachment still has incomplete policy coverage even with a matching manual undo.
+- The provisioning review orders SWG and URLDB changes to prevent a conflicting intermediate state and checks the entitlement needed to restore the old allocation. Platform reviews also reject address conflicts, inappropriate sync or traffic groups and untested sign-in fallback. A role and partition change now restores as one assignment.
+
+These are local checks. None supplies the missing paired deployment receipts for the other 32 tasks.
+
 ## Rechecking the offline model
 
 The Rust regression checks that the pinned offline engine fails the direct LDAP transaction before staging. It reports a generic transaction failure. The wizard supplies the recorded missing-DN explanation using the real TMSH evidence. The corresponding two-field declaration remains under review.
@@ -96,6 +123,6 @@ The Rust regression checks that the pinned offline engine fails the direct LDAP 
 Recheck the remaining focused cases with Node and Rust from the repository root.
 
 ```sh
-node --test test/ve107-status.test.mjs test/detached107-live.test.mjs test/ve107-matrix.test.mjs test/access-task-review.test.mjs test/cache107-lifecycle.test.mjs test/cache107-live.test.mjs test/original107-comparison.test.mjs test/protection-qualification107.test.mjs test/module106-survey.test.mjs
+node --test test/ui107-live.test.mjs test/ui107-receipt.test.mjs test/ve107-status.test.mjs test/detached107-live.test.mjs test/ve107-matrix.test.mjs test/access-task-review.test.mjs test/cache107-lifecycle.test.mjs test/cache107-live.test.mjs test/original107-comparison.test.mjs test/protection-qualification107.test.mjs test/module106-survey.test.mjs
 cargo test --manifest-path offline/Cargo.toml --locked --offline --test ldap107
 ```
