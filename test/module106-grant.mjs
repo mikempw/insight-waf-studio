@@ -85,6 +85,21 @@ export function requestCopyTarget(grant,side,step,fixture){
  if(side==='2')check(ref.saved===grant.references[1].saved);
  return ref;
 }
+export function asmScope(side,step,ref,fixture){
+ check(arguments.length===4&&side==='2'&&['asm-provision','asm-restore'].includes(step)&&
+  ref?.name==='F5BIGIP2'&&ref.disposableCopy===true&&digest(fixture)&&
+  ref.modules===(step==='asm-provision'?'apm,ltm':'asm,ltm'));
+ return hash(JSON.stringify(['107/asm-provision-copy',side,step,ref,fixture]));
+}
+export function asmTarget(grant,side,step,fixture){
+ check(arguments.length===4&&!['moduleWorker','asmIssued','asmRequest'].some(k=>Object.hasOwn(grant,k)));
+ const ref=target(grant,side,step,asmScope(side,step,grant.moduleTrial,fixture),'asm,ltm');
+ const [a,b]=grant.references;
+ check(a.name==='F5BIGIP1'&&a.modules==='asm,ltm'&&!Object.hasOwn(a,'disposableCopy')&&
+  ['target','boot','point','config'].every(k=>digest(a[k])&&digest(b[k])&&a[k]!==b[k])&&
+  (step==='asm-provision'||ref.running!==b.running));
+ return ref;
+}
 export function routingScope(side,step,ref,fixture){
  check(arguments.length===4&&['1','2'].includes(side)&&['routing-provision','routing-restore','link-lifecycle','listener-survey','listener-lifecycle'].includes(step)&&
   ref?.name==='F5BIGIP'+side&&ref.disposableCopy===true&&digest(fixture));
@@ -104,7 +119,7 @@ function target(grant,side,step,fixture,after=qualifiedProfile){
  const {boot,config,point,running,saved}=ref;
  check(original.name==='F5BIGIP'+side&&original.modules===['asm,ltm','apm,ltm'][index]&&
   original.disposableCopy===undefined&&[boot,config,point,running,saved].every(digest));
- const provisioning=['module-provision','combined-provision','carrier-provision','fraud-provision','routing-provision'].includes(step);
+ const provisioning=['module-provision','combined-provision','carrier-provision','fraud-provision','routing-provision','asm-provision'].includes(step);
  const modules=provisioning?original.modules:after;
  check(same(ref,{name:original.name,target:original.target,modules,disposableCopy:true,boot,config,point,running,saved}));
  for(const r of references)check(r.boot!==boot&&r.config!==config&&r.point!==point);

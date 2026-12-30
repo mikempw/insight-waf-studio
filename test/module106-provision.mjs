@@ -16,6 +16,8 @@ const check=(ok,code='MODULE_COPY_SCOPE')=>{if(!ok)throw Error(code)};
 const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 import {trialProfile,provisioningVectors} from './profile107.mjs';
 import {routingCommands,routingProfile} from './link107-inventory.mjs';
+const asm=mode=>mode==='asm-provision'||mode==='asm-restore';
+export const asmProfile='asm,ltm';
 const routing=mode=>mode==='routing-provision'||mode==='routing-restore';
 const requested='afm,asm,avr,gtm,ltm';
 const families='afm apm asm avr cgnat dos fps gtm ilx lc ltm pem sslo swg urldb'.split(' ');
@@ -29,13 +31,25 @@ export const carrierProfile='cgnat,ltm';
 const carrier=mode=>mode==='carrier-provision'||mode==='carrier-restore';
 export const fraudProfile='fps,ltm';
 const fraud=mode=>mode==='fraud-provision'||mode==='fraud-restore';
+// Fixed counterpart of the earlier attended F5BIGIP2 APM-to-ASM copy
+// exercise. Both directions require a separate isolated copy grant.
+export function asmCommands(side,step){
+ check(arguments.length===2&&side==='2'&&asm(step));
+ const forward=[command('apm','none'),command('asm','nominal')];
+ const inverse=[command('asm','none'),command('apm','nominal')];
+ return step==='asm-provision'?{forward,inverse}:{forward:inverse,inverse:forward};
+}
 function scope(ref,combined=false){
  check(ref?.disposableCopy===true&&
   ['F5BIGIP1','F5BIGIP2'].includes(ref.name)&&
-  ref.modules===(combined==='routing-restore'?routingProfile:combined==='carrier-restore'?carrierProfile:combined==='fraud-restore'?fraudProfile:ref.name==='F5BIGIP1'?'asm,ltm':'apm,ltm')&&
+  ref.modules===(combined==='asm-restore'?asmProfile:combined==='routing-restore'?routingProfile:combined==='carrier-restore'?carrierProfile:combined==='fraud-restore'?fraudProfile:ref.name==='F5BIGIP1'?'asm,ltm':'apm,ltm')&&
   [ref.target,ref.running,ref.saved,ref.boot,ref.config,ref.point].every(hex));
  const current=ref.modules.split(',');
  const levels=families.map(m=>m+' '+(current.includes(m)?'nominal':'none')).join('\n');
+ if(asm(combined)){
+  check(ref.name==='F5BIGIP2'&&same(Object.keys(ref).sort(),['boot','config','disposableCopy','modules','name','point','running','saved','target']));
+  return {levels,...asmCommands('2',combined)};
+ }
  if(routing(combined))return {levels,...routingCommands(ref.name.slice(-1),combined)};
  if(carrier(combined)||fraud(combined)){
   const next=fraud(combined)?'fps':'cgnat';
@@ -82,6 +96,18 @@ export function fraudFixture(ref,step){
 }
 export async function provisionFraud(guest,confirm,reference,step){
  check(arguments.length===4&&fraud(step)&&typeof confirm==='function'&&process.platform==='linux');
+ return apply(guest,confirm,reference,step);
+}
+export function asmProgram(ref,step){
+ check(arguments.length===2&&asm(step));
+ return program(ref,step);
+}
+export function asmFixture(ref,step){
+ check(arguments.length===2);
+ return hash(asmProgram(ref,step));
+}
+export async function provisionAsm(guest,confirm,reference,step){
+ check(arguments.length===4&&asm(step)&&typeof confirm==='function'&&process.platform==='linux');
  return apply(guest,confirm,reference,step);
 }
 export function routingProgram(ref,step){
@@ -210,7 +236,8 @@ async function apply(guest,confirm,reference,combined){
   if(code!==0)console.error('Module copy exit',code,submitted?'after dispatch':'before dispatch');
  }
  return {result:'REQUESTED',version:'17.5.1.6',build:'0.0.25',prior:ref.modules,
-  requested:routing(combined)?(combined==='routing-provision'?routingProfile:ref.name==='F5BIGIP1'?'asm,ltm':'apm,ltm'):
+  requested:asm(combined)?(combined==='asm-provision'?asmProfile:'apm,ltm'):
+   routing(combined)?(combined==='routing-provision'?routingProfile:ref.name==='F5BIGIP1'?'asm,ltm':'apm,ltm'):
    carrier(combined)||fraud(combined)?(combined==='carrier-provision'?carrierProfile:combined==='fraud-provision'?fraudProfile:
    ref.name==='F5BIGIP1'?'asm,ltm':'apm,ltm'):combined?trialProfile:requested,
   forward:hash(forward.join('\n')),inverse:hash(inverse.join('\n')),validatedAndDiscarded:3,

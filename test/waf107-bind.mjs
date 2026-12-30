@@ -69,13 +69,13 @@ function reference(ref,slot,copy){
  check(ref&&Object.getPrototypeOf(ref)===Object.prototype);
  const {target,boot,config,point,running,saved}=ref;
  check([target,boot,config,point,running,saved].every(hex)&&same(ref,{
-  name:'F5BIGIP'+slot,modules:slot===1?modules:'apm,ltm',target,boot,config,point,running,saved,
+  name:'F5BIGIP'+slot,modules:copy||slot===1?modules:'apm,ltm',target,boot,config,point,running,saved,
   ...copy&&{disposableCopy:true}
  }));
 }
 export function wafBindScope(side,step,ref){
- check(arguments.length===3&&side==='1'&&step==='waf-split');
- reference(ref,1,true);
+ check(arguments.length===3&&['1','2'].includes(side)&&step==='waf-split');
+ reference(ref,+side,true);
  return hash(JSON.stringify(['107/asm-bind-copy',side,step,ref,wafBindFixture()]));
 }
 export function wafBindTarget(grant,side,step){
@@ -87,12 +87,15 @@ export function wafBindTarget(grant,side,step){
  reference(references[1],2,false);
  for(const key of ['target','boot','config','point'])check(references[0][key]!==references[1][key]);
  for(const key of ['boot','config','point'])check(references.every(r=>r[key]!==ref[key]));
- check(ref.target===references[0].target&&ref.saved===references[0].saved);
+ const original=references[+side-1];
+ // As for waf-policy, slot 2 has a separately provisioned ASM/LTM
+ // copy. Preserve the original slot 1 scope and saved-file check.
+ check(ref.target===original.target&&(side==='1'?ref.saved===original.saved:ref.running!==original.running));
  return ref;
 }
 export function wafBindProgram(ref){
  check(arguments.length===1);
- wafBindScope('1','waf-split',ref);
+ wafBindScope(ref.name.slice(-1),'waf-split',ref);
  return [probe,'boot='+ref.boot,'running='+ref.running,'saved='+ref.saved,guestBody].join('\n');
 }
 export async function wafBindPreflight(){
