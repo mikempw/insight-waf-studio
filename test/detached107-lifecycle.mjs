@@ -15,7 +15,7 @@ import {originalProgram,combinedSurveyProgram,vectors} from './module106-survey.
 import {accessVectors} from './access107.mjs';
 import {linkedInventory} from './linked107-inventory.mjs';
 import {detachedInventory} from './detached107-inventory.mjs';
-import {link107,linkInventory,linkGuest,routingCommands,routingProfile} from './link107-inventory.mjs';
+import {link107,linkTrialInventory,linkGuest,routingCommands,routingProfile} from './link107-inventory.mjs';
 import {trialProfile} from './profile107.mjs';
 import {validatedProbe} from './rc91-transient-trial.mjs';
 
@@ -35,7 +35,7 @@ let busy=false;
 function fixture(family,name='F5BIGIP1'){
  if(family==='link'){
   routingCommands(name.slice(-1),'routing-provision');
-  return {...link107,combined:'MERGE_ONLY',inventory:linkInventory()};
+  return {...link107,combined:'MERGE_ONLY',inventory:linkTrialInventory()};
  }
  if(family==='fps'){
   const {key:object,merge:create,undo:remove}=fps107;

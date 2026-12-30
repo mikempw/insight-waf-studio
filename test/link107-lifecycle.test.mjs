@@ -18,7 +18,7 @@ const bash=win?join(process.env.ProgramFiles||'','Git','bin','bash.exe'):'/bin/b
 const skip=!existsSync(bash)&&'Requires Bash';
 const before='sys global-settings {\n    hostname lc.invalid\n}\n';
 const dc='gtm datacenter Common/qa_dc {\n    description qa\n}\n';
-const link='gtm link Common/qa_link {\n    datacenter Common/qa_dc\n    router-addresses {\n        192.0.2.36\n    }\n}\n';
+const link='gtm link Common/qa_link {\n    datacenter Common/qa_dc\n    monitor Common/bigip_link\n    router-addresses {\n        192.0.2.36 { }\n    }\n}\n';
 const post=before+dc+link;
 const refs=['asm,ltm','apm,ltm'].map((modules,i)=>({name:'F5BIGIP'+(i+1),modules,target:hash('target'+i),
  running:hash('original'+i),boot:hash('boot'+i),saved:hash('saved'+i),config:hash('config'+i),point:hash('point'+i)}));
@@ -87,13 +87,15 @@ const provision='afm apm asm avr cgnat dos fps gtm ilx lc ltm pem sslo swg urldb
 const program=detachedLifecycleProgram(routing(0),'link');
 const quote=s=>"'"+s.replaceAll("'","'\\''")+"'";
 const assignments=program.slice(program.indexOf('\nboot='),program.indexOf('\n# Restricted to the two fixed priority commands'));
-const fragment=program.slice(program.indexOf('link_read() (')).replace('/usr/bin/python -E -S -B -c',(win?'python':'python3')+' -E -S -B -c')
- .replace(/link_saved\(\)\{[\s\S]*?\n\}/,'link_saved(){ printf saved; }');
+const fragment=program.slice(program.indexOf('link_read() (')).replaceAll('/usr/bin/python -E -S -B -c',(win?'python':'python3')+' -E -S -B -c')
+ .replaceAll('/config/bigip_gtm.conf','gtm.conf');
 function run(fault,status,events){
  assert.ok(assignments.startsWith('\nboot=')&&assignments.endsWith("combined='MERGE_ONLY'"));
  assert.ok(fragment.startsWith('link_read() (')&&!fragment.includes('/config/bigip_gtm.conf'));
  const cwd=mkdtempSync(join(tmpdir(),'studio-link107-'));
- const values={before,post,provision,fault,body:link107.create,
+ const header='#TMSH-VERSION: 17.5.1.6\n';
+ const values={before,post,provision,fault,body:link107.create,savedBaseline:header+before,
+  savedPost:header+dc.replaceAll('Common/','/Common/')+link.replaceAll('Common/','/Common/')+before,
   dc:dc.replaceAll('Common/',''),link:link.replaceAll('Common/',''),postHash:hash(post)};
  try{
   const input=[assignments,...Object.entries(values).map(([name,value])=>name+'='+quote(value)),stub,fragment].join('\n')+'\n';
@@ -103,7 +105,7 @@ function run(fault,status,events){
   assert.equal(result.status,status,fault+' '+result.stdout+' '+result.stderr);
   assert.equal(result.stderr,'');
   assert.equal(readFileSync(join(cwd,'events'),'utf8'),events);
-  assert.deepEqual(readdirSync(cwd).sort(),events.endsWith('M')?['events','owned']:['events']);
+  assert.deepEqual(readdirSync(cwd).sort(),events.endsWith('M')?['events','gtm.conf','owned']:['events','gtm.conf']);
   if(!status)assert.equal(result.stdout,'MISSING REJECTED 01020036:3\nMISSING_DC REJECTED 01020036:3\nREADY CREATE\nREADBACK\nINVERSE_VALIDATED\nREADY DELETE\nRESTORED\n');
   else assert.doesNotMatch(result.stdout,/RESTORED/);
  }finally{rmSync(cwd,{recursive:true,force:true})}
@@ -118,6 +120,10 @@ test('a collision, rejected inverse control or an altered merge file holds befor
 });
 test('postimage drift and an inconclusive inverse leave the disposable copy for supervisor recovery',{skip},()=>{
  run('post',87,'LDVM');
+ run('monitor',87,'LDVM');
+ run('gtm-extra',87,'LDVM');
+ run('gtm-monitor',87,'LDVM');
+ run('gtm-late',90,'LDVMIX');
  run('inverse',88,'LDVM');
 });
 
@@ -125,6 +131,7 @@ const stub=String.raw`
 set -uo pipefail
 exec 3< <(printf 'SUBMIT CREATE\nSUBMIT DELETE\n') 4>&1
 : >events
+printf '%s' "$savedBaseline" >gtm.conf
 mode=PTY
 first="17.5.1.6 0.0.25 nominal Standalone $running ltm network"
 digest(){ command sha256sum | cut -c1-64; }
@@ -149,7 +156,8 @@ tmsh(){
   '-q -c cd /Common; list gtm datacenter')
    if [[ -e owned || $fault = occupied ]];then printf '%s' "$dc";fi ;;
   '-q -c cd /Common; list gtm link')
-   if [[ -e owned ]];then printf '%s' "$link";fi ;;
+   if [[ -e owned && $fault == monitor ]];then printf '%s' "$link" | sed 's/bigip_link/other_link/'
+   elif [[ -e owned ]];then printf '%s' "$link";fi ;;
   '-q -c cd /; list recursive')
    if [[ -e owned && $fault = post ]];then printf '%s' "$post" | sed 's/lc.invalid/drift.invalid/'
    elif [[ -e owned ]];then printf '%s' "$post";else printf '%s' "$before";fi ;;
@@ -161,6 +169,9 @@ tmsh(){
   '-q load sys config merge file '*)
    [[ ! -e owned ]] && cmp -s "$7" <(printf '%s' "$body") || return 1
    printf M >>events; : >owned
+   if [[ $fault == gtm-extra ]];then printf '%s' "$savedPost" | sed 's/lc.invalid/other.invalid/' >gtm.conf
+   elif [[ $fault == gtm-monitor ]];then printf '%s' "$savedPost" | sed 's/bigip_link/other_link/' >gtm.conf
+   else printf '%s' "$savedPost" >gtm.conf;fi
    echo "Loading configuration... $7" ;;
   *) return 1 ;;
  esac
@@ -178,6 +189,7 @@ interactive_check(){
 }
 commit_detached(){
  [[ $# = 2 && "$1" = "$remove" && "$2" = "$next_remove" && -f owned ]] && guard_submission "$@" || return 1
+ if [[ $fault != gtm-late ]];then printf '%s' "$savedBaseline" >gtm.conf;fi
  printf X >>events;rm -- owned;echo CLEAN
 }
 `;

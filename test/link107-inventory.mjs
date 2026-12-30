@@ -39,8 +39,8 @@ export function routingCommands(side,step){
  return step==='routing-provision'?{forward,inverse}:{forward:inverse,inverse:forward};
 }
 
-// Strict expected listing, not a recorded live shape. No namespace of
-// existing data centers or links may be hidden under this projection.
+// Historical empty-state survey projector. Its exact bytes are part of
+// the listener fixture. See linkTrialInventory for measured live fields.
 const projector=String.raw`
 import hashlib,re,sys
 def need(ok):
@@ -160,9 +160,56 @@ retained_object(){ [[ $# = 0 ]] && link_read datacenter owned && link_read link 
 owned(){ [[ $# = 0 ]] && link_read root owned; }`;
 }
 
-// One fixed declaration file can create two dependencies, but the inverse
-// must name both objects in dependency order. Keep all other merge trials
-// byte-identical and reject changes in the shared lifecycle framing.
+// Keep the discarded DNS survey's original helper byte-identical. Only the
+// committed link trial expects two new stanzas in the GTM autosave file.
+export function linkTrialInventory(){
+ check(!arguments.length);
+ const old='   need(len(words)==6 and words[0]==b"datacenter" and words[1] in paths(b"qa_dc") and\n'+
+  '    words[2:]==[b"router-addresses",b"{",b"192.0.2.36",b"}"])';
+ const observed='   need(len(words)==10 and words[0]==b"datacenter" and words[1] in paths(b"qa_dc") and\n'+
+  '    words[2]==b"monitor" and words[3] in paths(b"bigip_link") and\n'+
+  '    words[4:]==[b"router-addresses",b"{",b"192.0.2.36",b"{",b"}",b"}"])';
+ check(projector.split(old).length===2);
+ const live=projector.replace(old,observed);
+ const file=live
+  .replace(' rest.update(line)',' rest.update(line)\n if lines==1 and line.startswith(b"#TMSH-VERSION: "): continue');
+ const read=linkInventory().replace(projector,live).replace('sha256sum /config/bigip_gtm.conf | digest','digest < /config/bigip_gtm.conf');
+ return read+`
+link_original=$link_checkpoint
+[[ $link_original =~ ^[a-f0-9]{64}$ ]] || exit 81
+link_project(){
+ [[ -f /config/bigip_gtm.conf && ! -L /config/bigip_gtm.conf ]] &&
+ /usr/bin/python -E -S -B -c '${file}' root owned "$link_original" </config/bigip_gtm.conf 2>/dev/null
+}
+link_persisted(){
+ local attempt current again
+ for attempt in {1..20};do
+  current=$(link_saved) || return 1
+  if [[ "$current" != "$link_original" ]];then
+   link_project && again=$(link_saved) && [[ "$again" == "$current" ]] || return 1
+   link_checkpoint=$current
+   return 0
+  fi
+  sleep 2
+ done
+ return 1
+}
+link_recovered(){
+ local attempt current
+ for attempt in {1..20};do
+  current=$(link_saved) || return 1
+  if [[ "$current" == "$link_original" ]];then
+   link_checkpoint=$link_original
+   return 0
+  fi
+  [[ "$current" == "$link_checkpoint" ]] || return 1
+  sleep 2
+ done
+ return 1
+}`;
+}
+
+// One fixed file creates two objects. Delete them in dependency order.
 export function linkGuest(script){
  check(arguments.length===1&&typeof script==='string');
  const edit=(from,to)=>{
@@ -180,5 +227,7 @@ export function linkGuest(script){
  edit("trap 'rm -f -- \"$file\"' EXIT","trap 'rm -f -- \"$file\"' EXIT\n trap 'exit 1' HUP INT TERM");
  edit('[[ $message != *Warning* && $message != *Error* && $message != *failed* ]]',
   '[[ -z "$message" || $message =~ ^[[:space:]]*Loading[[:space:]]configuration[.][.][.][[:space:]]+"$file"[[:space:]]*$ ]]');
+ edit('expected=$(snapshot) && retained','link_persisted && expected=$(snapshot) && retained');
+ edit('baseline && sleep 2 && baseline || exit 90','link_recovered && baseline && sleep 15 && baseline || exit 90');
  return script;
 }
