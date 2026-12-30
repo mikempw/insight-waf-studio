@@ -10,16 +10,16 @@ const bash=process.platform==='win32'?join(process.env.ProgramFiles||'','Git','b
 const {commands,declarations}=remedyCases();
 
 test('the survey is bound to the fixed 1.07 cases and both original profiles',()=>{
- assert.equal(remedyScope(),'4046b59731ef23901d3bb00608c7b78bd3b183e846027ef34ab9fc7f41b1197d');
+ assert.equal(remedyScope(),'923115528a83df683143f13b64e4852d826f47db40110e98c19c60be5884e239');
  assert.equal(commands.length,22);
- assert.equal(declarations.length,12);
+ assert.equal(declarations.length,24);
  for(const patch of [{disposableCopy:true},{modules:'ltm'},{boot:'x'}])assert.throws(()=>remedyProgram({...ref,...patch}));
  assert.throws(()=>remedyProgram(ref,commands));
  for(const modules of ['asm,ltm','apm,ltm']){
   const s=remedyProgram({...ref,modules});
   assert.doesNotMatch(s,/submit cli transaction(?! validate-only)|commit_priority|save sys config|load sys config(?! verify merge file)/);
   assert.equal(s.match(/^probe_pair /gm).length,22);
-  assert.equal(s.match(/^merge_probe /gm).length,12);
+  assert.equal(s.match(/^merge_probe /gm).length,24);
   assert.match(s,/guard_submission && .*bigip_base.conf/);
   assert.match(s,/result=\$\(verify_file .+\) && unchanged/);
   assert.match(s,/result=\$\(interactive_check "\$@"\) \|\| exit 81/);
@@ -46,5 +46,5 @@ test('strict stage and merge categories cannot be interchanged or upgraded',()=>
    assert.throws(()=>parseRemedy(index,id+'|'+invalid));
  }
  assert.throws(()=>parseRemedy(0,'other|CLEAN|CLEAN'));
- assert.throws(()=>parseRemedy(34,'other|ACCEPTED|MERGE_ONLY'));
+ assert.throws(()=>parseRemedy(46,'other|ACCEPTED|MERGE_ONLY'));
 });

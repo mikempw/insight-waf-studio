@@ -16,6 +16,10 @@ const {detached,listener}=fixedRuleControls;
 const dc='gtm datacenter /Common/qa_dc { description qa }\n';
 const link='gtm link /Common/qa_link { datacenter /Common/qa_dc router-addresses { 192.0.2.36 } }\n';
 const directory='apm aaa ldap /Common/qa_ldap { address 192.0.2.22 admin-dn cn=reader,dc=example,dc=invalid';
+const vip='ltm virtual /Common/qa_vip { destination /Common/192.0.2.80:80 ip-protocol tcp profiles { /Common/tcp { } /Common/http { } } rules { /Common/qa_rule } }\n';
+const dns='gtm listener /Common/studio_dns_udp {\n    address 192.0.2.53\n    port 53\n    ip-protocol udp\n    profiles { /Common/dns { } /Common/udp { } }\n    vlans { /Common/studio_client }\n    vlans-enabled\n}\n';
+const napt=ports=>'ltm lsn-pool /Common/qa_lsn { mode napt members { 192.0.2.0/28 } translation-port-range '+ports+' client-connection-limit 100 }\n';
+const template=fields=>'sys application template /Common/qa_template { description qa actions { definition { '+fields+' } } }\n';
 const declarations=[
  ['rule-detached',detached],
  ['rule-missing',listener.slice(detached.length)],
@@ -27,17 +31,30 @@ const declarations=[
  ['lsn-merge','ltm lsn-pool /Common/qa_lsn { members { 192.0.2.0/28 } }\n'],
  ['fps-merge','security anti-fraud profile /Common/qa_fps { description qa }\n'],
  ['pem-merge','pem policy /Common/qa_pem { description qa }\n'],
- ['dns-merge','gtm listener /Common/qa_dns_listener { address 198.51.100.25 port 53 }\n']
+ ['dns-merge','gtm listener /Common/qa_dns_listener { address 198.51.100.25 port 53 }\n'],
+ // Same fixed form values as the wizard and its worked examples.
+ ['rule-vip-missing',vip],
+ ['rule-vip',detached+vip],
+ ['fps-form','security anti-fraud profile /Common/qa_fraud { description qa }\n'],
+ ['pem-form','pem policy /Common/qa_subscriber { status enabled rules { qa_gate { precedence 10 gate-status enabled } } }\n'],
+ ['napt-original',napt('4000-5000')],
+ ['napt-range',napt('4000:5000')],
+ ['dns-no-vlan',dns],
+ ['dns-vlan','net vlan /Common/studio_client { tag 71 }\n'+dns],
+ ['template-action',template('implementation { return }')],
+ ['template-presentation',template('implementation { return } presentation { section configuration { string label } }')],
+ ['telemetry-form','analytics global-settings { offbox-protocol tcp offbox-tcp-addresses { 192.0.2.18 } offbox-tcp-port 514 }\n'],
+ ['telemetry-defaults','analytics global-settings { offbox-protocol none offbox-tcp-addresses none offbox-tcp-port 0 }\n']
 ];
 export function remedyCases(){
  check(!arguments.length);
  return structuredClone({commands,declarations});
 }
 export const remedyScope=()=>hash(JSON.stringify(remedyCases()));
-const expected='4046b59731ef23901d3bb00608c7b78bd3b183e846027ef34ab9fc7f41b1197d';
+const expected='923115528a83df683143f13b64e4852d826f47db40110e98c19c60be5884e239';
 const hostChecks=String.raw`
 # No persistent configuration changes. Do not shadow an existing object.
-tmsh -q -c 'cd /; list recursive' | awk '/qa_(rule|web|template|directory|request|ldap|link|dc|lsn|fraud|fps|subscriber|pem|dns_listener)/ {used=1} END {if(!NR||used)exit 1}' || exit 90
+tmsh -q -c 'cd /; list recursive' | awk '/studio_(dns_udp|client)|qa_(rule|web|vip|template|directory|request|ldap|link|dc|lsn|fraud|fps|subscriber|pem|dns_listener)/ {used=1} END {if(!NR||used)exit 1}' || exit 90
 verify_file() (
  local f msg rc code value
  f=$(mktemp /var/tmp/studio.XXXXXXXX) || exit 91
