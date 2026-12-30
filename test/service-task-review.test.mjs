@@ -4,6 +4,8 @@ import {reviews} from '../public/service-task-review.mjs';
 import inspected from './rc30-topics.json' with {type:'json'};
 import linkRecord from './rc41-link.json' with {type:'json'};
 import controls from '../evidence/extended-106-corrections.json' with {type:'json'};
+import initial from '../evidence/remedy-107-controls.json' with {type:'json'};
+import exact from '../evidence/remedy-107-exact.json' with {type:'json'};
 const [user,provider,workspace,plugin,template,lc]=reviews;
 
 function review(entry,patch={}){
@@ -108,7 +110,6 @@ test('template version bounds, required inputs, prior inventory and VE validatio
   assert.equal(row.validationOnly,true);
   assert.deepEqual(row.checks.find(c=>c.id==='template'),{id:'template',forward:'INCONCLUSIVE',combined:'SKIPPED'});
  }
- assert.match(review(template).warnings.join(' '),/failure messages.*description-only template.*No single MCPD code/);
  blocked(template,{tmos:'17.5.1.7'},/version range/);
  blocked(template,{availableModules:[]},/module ltm/);
  blocked(template,{variableNames:['pool']},/variable name listener/);
@@ -118,6 +119,31 @@ test('template version bounds, required inputs, prior inventory and VE validatio
  assert.match(review(template,{after}).warnings.join(' '),/removed/);
  assert.throws(()=>review(template,{tmos:'17.5.1'}));
  assert.throws(()=>review(template,{variableNames:['pool=secret']}));
+});
+
+test('template commands and file validation keep distinct verdicts on both original VE profiles',()=>{
+ const shared=[
+  {id:'template',forward:'SUBMIT_FAILURE',combined:'SKIPPED'},
+  {id:'template-module',forward:'STAGE_SYNTAX_UNEXPECTED',combined:'SKIPPED'},
+  {id:'template-version',forward:'SUBMIT_FAILURE',combined:'SKIPPED'},
+  {id:'template-merge',merge:'REJECTED 01070734:3'}
+ ];
+ for(const record of [initial,exact]){
+  assert.deepEqual(record.results.map(r=>r.modules),['asm,ltm','apm,ltm']);
+  for(const row of record.results){
+   assert.equal(row.version,'17.5.1.6');
+   assert.equal(row.validationOnly,true);
+   assert.equal(row.status,'DISCARDED');
+   const expected=record===initial?shared:[...shared,
+    {id:'template-action',merge:'ACCEPTED'},{id:'template-presentation',merge:'ACCEPTED'}];
+   assert.deepEqual(row.checks.filter(c=>c.id.startsWith('template')),expected);
+  }
+ }
+ const result=review(template),guidance=result.warnings.join(' ');
+ assert.equal(result.status,'REVIEW');
+ assert.match(guidance,/description-only template command failed without a confirmed MCPD code\. File validation rejected .*01070734:3/);
+ assert.match(guidance,/definition action with an implementation.*with and without a presentation section/);
+ assert.match(guidance,/did not install .*generated objects or verify rollback/);
 });
 
 test('LC validates independent links, data centers and router assignments while keeping traffic unverified',()=>{

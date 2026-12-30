@@ -395,7 +395,7 @@ def walkthrough(args, token, additional, modules):
             print("PASS nine explicit VE selections, seven distinct review proposals, no deployments", flush=True)
         page.click("#flowClose")
         assert seen == live, seen.symmetric_difference(live)
-        print(f"PASS 62 wizard tasks, 36 command forms, {len(seen)} eligible standalone actions "
+        print(f"PASS 62 wizard tasks, 36 typed forms, {len(seen)} eligible standalone actions "
               "and schedule status true held", flush=True)
 
         click(page, "Deployment status")

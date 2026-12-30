@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {runInNewContext} from 'node:vm';
 import {asm34} from './rc34-asm.mjs';
+import {splitWaf107} from './waf107-split.mjs';
 import {explicitCreate,explicitDelete} from './attended-waf-explicit.mjs';
 import {matchesWafFixturePair} from '../lib/waf-fixture106.mjs';
 import {taskComparison} from '../public/task-comparison.mjs';
@@ -80,6 +81,10 @@ test('attachment requires an active explicit binding, published listener policy 
  const result=verifyWafRelease(attachment,merge);
  assert.equal(result.status,'BLOCK');
  assert.match(result.blockers.join(' '),/Fixture 44/);
+ for(const state of [merge.applied,merge.rollbackFrom]){
+  state.enforcementMode='blocking';state.blockingMode='enabled';
+ }
+ assert.match(verifyWafRelease(attachment,merge).blockers.join(' '),/Fixture 44.*detached policy/);
 });
 
 test('installed signature, revision, membership and effective flags remain distinct from inline overrides',()=>{
@@ -132,6 +137,11 @@ test('real WASM replays both inverses but honors the observed fixture 44 mismatc
  assert.ok(matchesWafFixturePair(pair));
  const report=await replay();
  limits(report);
+ limits(report.split);
+ assert.equal(report.split.status,'BLOCK');
+ assert.equal(report.split.change,splitWaf107().service.change);
+ assert.equal(report.split.manualBaselineMatched,true);
+ assert.deepEqual(report.split.gaps.map(g=>g[2]),[['PARTIAL_MODEL'],['LTM_POLICY_SCOPE']]);
  const {records}=report;
  assert.deepEqual(records.map(r=>r.status),['REVIEW','BLOCK','REVIEW','REVIEW']);
  assert.deepEqual(records.map(r=>r.change),[asm34[0].text,asm34[12].text,explicitCreate,asm34[0].text]);
@@ -155,6 +165,10 @@ test('unbound commands, modified inverses, residual objects or worker errors can
  await assert.rejects(replay(tx=>tx.generated_rollback.script+='extra'));
  await assert.rejects(replay(tx=>{if(tx.manual_rollback.status==='PASS')tx.manual_rollback.residual_objects.push('other')}));
  await assert.rejects(replay(tx=>{if(tx.manual_rollback.status==='PASS')tx.manual_rollback.steps.reverse()}));
+ for(const edit of [r=>r.rollback_gate.verified=true,r=>r.manual_rollback.steps.reverse(),
+  r=>r.change_report.sha256.baseline='0'.repeat(64),r=>r.coverage.gaps.pop()]){
+  await assert.rejects(replay(tx=>{if(tx.status==='REVIEW')edit(tx)}),/split policy replay/);
+ }
 });
 
 test('wizard compares synthetic observations without opening an editor, persisting input or keeping stale results',()=>{
