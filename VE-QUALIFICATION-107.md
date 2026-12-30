@@ -1,8 +1,10 @@
 # Studio 1.07 VE qualification
 
-This is a development record for the [41 remaining VE forms](VE-BACKLOG-106.md). The installed release and its published scope remain 1.06. Results here apply to the exact fixtures on standalone TMOS 17.5.1.6 build 0.0.25. A discarded validation covers the submitted commands only. No record on this page authorizes a production change.
+This is a development record for the [original 41 VE forms](VE-BACKLOG-106.md). The installed release and its published scope remain 1.06. Results here apply to the exact fixtures on standalone TMOS 17.5.1.6 build 0.0.25. A discarded validation covers the submitted commands only. No record on this page authorizes a production change.
 
 ## What passed
+
+**12 of 41 forms now have paired results for nine distinct fixed changes.** The table below covers the first seven configurations. The [detached file tests](#detached-file-tests) cover the two added configurations. The [status table](VE-STATUS-107.md) lists each remaining gap.
 
 The same worker build (`9822dc0`) produced [six paired protection receipts](evidence/protection-107-live.json) and the controller produced [four DNS receipts](evidence/cache-107-live.json). The later [six controller receipts](evidence/detached-107-live.json) add the empty application service, DoS profile and linked access pair. In total **22 committed transactions across seven specific examples** restored their baselines. See the [41-row tracker](VE-STATUS-107.md) for remaining work. No larger configuration, combined change or production adapter inherits their results.
 
@@ -25,6 +27,10 @@ The [four controller receipts](evidence/file-107-live.json) add two fixed config
 The first template attempt on F5BIGIP1 stopped after the merge. The recursive root listing omitted application templates, so its digest did not change. A targeted read showed the template and its generated defaults. Studio discarded that disk copy, restored the original and repeated the test on a fresh copy. The corrected check fingerprints the complete template namespace as well as the root configuration. During retention the target must match the measured defaults, and removing only that stanza must reproduce the original namespace digest. Only the successful repeat counts.
 
 The tests excluded listener attachment, customer Tcl, application generation, service traffic and persistent saves. The wizard uses the same fixed inputs. Its local walkthrough is separate from the attended appliance tests.
+
+After these trials both original disks were back in service, management access was restored and the temporary copies and snapshots were removed. Both reported a successful full configuration load with the original module profiles. Two final reads matched 25 of 28 pre-trial inventory entries. Both boot IDs changed as expected. F5BIGIP2’s running configuration digest also differed. A separate 21-part comparison located the difference in the protected SSL key inventory and the root digest that includes it. This difference has occurred at idle and its cause is unresolved. Both retained trials on that VE matched their own starting inventories after the inverse. Drift during a trial still blocks success.
+
+At `7fa3954`, Chrome walked through 62 wizard tasks on disposable Windows, Linux and Docker controllers. It checked 12 fixed selections, nine distinct proposals, worker readiness, error handling, sign-out and cleanup. Docker used a local QA image layered on `9822dc0`. These browser tests did not deploy to a VE or certify a release image.
 
 ## Deploy a fixed configuration on an enrolled VE
 
