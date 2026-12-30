@@ -303,12 +303,12 @@ export async function exercise(scope,host,sockets,anchor,step,side){
  }
  if(step==='request-survey'){
   const {requestScope,requestSurvey}=await import('./request107.mjs');
-  const fixture=requestScope(),key=step+side;
-  check(scope==='workflow94'&&side==='2'&&current()&&grant.expires>Date.now()+540000&&
+  const fixture=requestScope(side),key=step+side;
+  check(scope==='workflow94'&&current()&&grant.expires>Date.now()+540000&&
    grant.wizardFixture===fixture&&grant.disposableCopies===false&&grant.deploymentEnabled===false&&
    !['moduleWorker','moduleTrial','platformTrial','cleanup'].some(k=>Object.hasOwn(grant,k)));
   const ref=grant.references[index];
-  check(ref.name==='F5BIGIP2'&&ref.modules==='apm,ltm'&&!Object.hasOwn(ref,'disposableCopy'));
+  check(ref.name==='F5BIGIP'+side&&ref.modules===['asm,ltm','apm,ltm'][index]&&!Object.hasOwn(ref,'disposableCopy'));
   record(key+'-intent',{step,side,fixture,validationOnly:true});
   let seq=0;
   const result=await isolated(links[index],index,ref,(guest,client,confirm)=>

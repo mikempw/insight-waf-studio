@@ -17,7 +17,7 @@ const skip=!existsSync(bash)&&'Requires Bash';
 
 test('the four merge inputs isolate the type token and missing agent from the full rejection graph',()=>{
  const [[,bare],[,old],[,missing],[,graph]]=inputs;
- assert.equal(requestScope(),'70cb42457d7790316d39ec125d6525e5627a72be20d4c6680e633294734725ec');
+ assert.equal(requestScope('2'),'70cb42457d7790316d39ec125d6525e5627a72be20d4c6680e633294734725ec');
  assert.equal(bare,'apm policy access-policy /Common/qa_request { type per-rq-policy }\n');
  assert.equal(old,graph.replace('type per-rq-policy','type per-request'));
  assert.equal(graph,'apm policy agent ending-reject /Common/qa_request_reject_ag { }\n'+missing);
@@ -32,7 +32,15 @@ test('the four merge inputs isolate the type token and missing agent from the fu
  assert.throws(()=>requestCases(graph));
 });
 
-test('original enrolled APM only, strictly pinned verify-merge file and no submission route',()=>{
+test('the ASM original has its own scope, identical files and exact profile guard',()=>{
+ const first=requestProgram({...ref,name:'F5BIGIP1',modules:'asm,ltm'});
+ assert.throws(()=>requestScope());
+ assert.throws(()=>requestScope(1));
+ assert.notEqual(requestScope('1'),requestScope('2'));
+ assert.equal(first,script.replace('!active["apm"]','!active["asm"]'));
+ assert.ok(first.includes('!active["asm"]'));
+});
+test('original enrolled profile only, strictly pinned verify-merge file and no submission route',()=>{
  for(const patch of [{name:'F5BIGIP1'},{modules:'asm,ltm'},{modules:'apm,asm,ltm'},{disposableCopy:true},
   {disposableCopy:false},{boot:0},{saved:'bad'},{running:hash('root')+' '},{point:undefined},{target:null}])
   assert.throws(()=>requestProgram({...ref,...patch}));

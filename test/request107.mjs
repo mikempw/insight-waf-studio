@@ -1,6 +1,6 @@
 // Row 20, attended MCP verify-merge survey only. No deployment, no
 // credentials, no profile or listener binding. The type and rejection graph
-// remain candidates until the enrolled APM VE returns an actual verdict.
+// remain candidates until the corresponding enrolled VE returns an actual verdict.
 // https://docs.f5.com/cli/tmsh-reference/17.5.0/modules/apm/apm_policy_access-policy/
 // https://clouddocs.f5.com/api/icontrol-rest/APIRef_tm_apm_policy_agent_ending-reject.html
 import {once} from 'node:events';
@@ -14,7 +14,8 @@ import {stageProgram} from './extended106-trial.mjs';
 
 const check=ok=>{if(!ok)throw Error('REQUEST_VALIDATION_UNCONFIRMED')};
 const digest=s=>typeof s==='string'&&/^[0-9a-f]{64}$/.test(s);
-const version='17.5.1.6',build='0.0.25',modules='apm,ltm';
+const version='17.5.1.6',build='0.0.25';
+const profiles=['asm,ltm','apm,ltm'];
 const agent='apm policy agent ending-reject /Common/qa_request_reject_ag { }\n';
 const items='apm policy policy-item /Common/qa_request_reject { agents { /Common/qa_request_reject_ag { type ending-reject } } caption Reject item-type ending }\n'+
  'apm policy policy-item /Common/qa_request_start { caption Start rules { { caption fallback next-item /Common/qa_request_reject } } }\n';
@@ -26,14 +27,16 @@ const declarations=[
  ['request-missing-agent',graph],
  ['request-reject',agent+graph]
 ];
-const pin='70cb42457d7790316d39ec125d6525e5627a72be20d4c6680e633294734725ec';
+const pins=['40fca7d3afa4f270a0b7e6fd4cc3ab0dc7d20d77c554c63d6c2b2281e9dcb598','70cb42457d7790316d39ec125d6525e5627a72be20d4c6680e633294734725ec'];
 export function requestCases(){
  check(!arguments.length);
  return structuredClone(declarations);
 }
-export function requestScope(){
- check(!arguments.length);
- return hash(JSON.stringify(['107/request-survey',version,build,modules,requestCases()]));
+export function requestScope(side){
+ check(arguments.length===1&&['1','2'].includes(side));
+ const modules=profiles[+side-1],pin=pins[+side-1];
+ check(pin===hash(JSON.stringify(['107/request-survey',version,build,modules,requestCases()])));
+ return pin;
 }
 
 const checks=String.raw`
@@ -88,7 +91,8 @@ request_probe(){
 `;
 
 export function requestProgram(ref){
- check(arguments.length===1&&requestScope()===pin&&ref?.name==='F5BIGIP2'&&ref.modules===modules&&
+ const side=ref?.name==='F5BIGIP1'?'1':'2';
+ check(arguments.length===1&&requestScope(side)&&ref?.name==='F5BIGIP'+side&&ref.modules===profiles[+side-1]&&
   !Object.hasOwn(ref,'disposableCopy')&&[ref.target,ref.boot,ref.saved,ref.running,ref.point,ref.config].every(digest));
  // Keep the pinned empty PTY probe, writer lock, readiness, boot, running
  // and saved-file checks. No policy text reaches the transaction adapter.
@@ -97,7 +101,9 @@ export function requestProgram(ref){
  check(offset>0&&start.includes('guard_submission && [[ $(sha256sum /config/bigip.conf /config/bigip_base.conf | digest) = '+ref.saved)&&
   start.endsWith('&& unchanged || exit 80'));
  const calls=declarations.map(([id,body])=>'request_probe '+id+' '+hash(body)+' '+Buffer.from(body).toString('base64'));
- const script=[start,checks,...calls,'request_baseline && echo UNCHANGED'].join('\n');
+ const local=side==='1'?checks.replace('!active["apm"]','!active["asm"]'):checks;
+ check(local.includes(side==='1'?'!active["asm"]':'!active["apm"]'));
+ const script=[start,local,...calls,'request_baseline && echo UNCHANGED'].join('\n');
  check(!/submit cli transaction(?! validate-only)|commit_priority|load sys config(?! verify merge file)|save sys config|probe_pair/.test(script));
  return script;
 }
@@ -143,7 +149,7 @@ export async function requestSurvey(guest,confirm,ref){
   child.stdin.end();
   check(await next()==='UNCHANGED'&&(await out.next()).done&&(await closed)[0]===0);
   await permit();
-  return {result:'OBSERVED',status:'DISCARDED',version,build,modules,scope:pin,
+  return {result:'OBSERVED',status:'DISCARDED',version,build,modules:target.modules,scope:requestScope(target.name.slice(-1)),
    validationOnly:true,productionApproved:false,deploymentEnabled:false,rollbackVerified:false,
    trafficVerified:false,cleanup:true,checks:results};
  }finally{child.stdin.end();await closed}
