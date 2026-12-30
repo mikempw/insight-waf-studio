@@ -11,7 +11,7 @@ import {wafBindScope} from './waf107-bind.mjs';
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const bytes=v=>Buffer.from(JSON.stringify(v));
 const source='3c4a595d5d992acaf607283f3632cdab238eec48';
-const code='c20a31589d729f2622c5ef23687a1a9a91eef713eaf43bf6e887a646ee7f0976';
+const code='6b44b28a156bf088f8e6f22c0ab6171347af0d80363fc80b38b204792db4d12d';
 const first=family=>JSON.parse(readFileSync(new URL('../evidence/waf-107-'+family+'-1.json',import.meta.url)));
 function sample(family,started=1800000000000){
  const direct=family==='direct',side='2',step=direct?'waf-policy':'waf-split',key=step+side;
