@@ -183,3 +183,10 @@ test('retention and removal require one description-only profile and unchanged r
   ['owned',false,{namespace:root.replace('    description','  description')}],
   ...['levels','namespace','listing','everything'].map(fault=>['owned',false,{fault}])]);
 });
+
+test('FPS deprecation notice must be exact, first and confined to its property reads',{skip},()=>{
+ const w='[api-status-warning] security/anti-fraud/profile, properties : deprecated : parameter\n';
+ projections([['empty',w+defaults,''],['namespace',w+defaults+root,hash(body)],['local',w+local,hash(body)],
+  ['empty',w+w+defaults],['empty',defaults+w],['empty',w.trimEnd()+'!\n'+defaults],
+  ['namespace',defaults+w+root],['local',w+w+local],['local',local+w],['before',w+base,false,w+base]]);
+});
