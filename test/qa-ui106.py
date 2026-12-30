@@ -361,6 +361,8 @@ def walkthrough(args, token, additional, modules):
             files = set()
             if args.paired_files:
                 files = {("ltm", "iRule"), ("irules", "Rule reference"), ("app", "Template")}
+                if args.carrier_files:
+                    files.update({("cgnat", "LSN pool"), ("cgnat", "Translation settings")})
                 fixed.update(files)
             proposals = {}
             for module, label, task, _ in tasks:
@@ -375,6 +377,7 @@ def walkthrough(args, token, additional, modules):
                 change, undo = example.locator("pre").all_inner_texts()
                 if (module, task) in files:
                     kind = ("sys application template /Common/qa_template" if module == "app"
+                            else "ltm lsn-pool /Common/qa_lsn" if module == "cgnat"
                             else "ltm rule /Common/qa_rule")
                     assert change.startswith(kind + " {") and undo == "delete " + kind
                 else:
@@ -392,7 +395,11 @@ def walkthrough(args, token, additional, modules):
                 expect(flow.locator("#flowError")).to_be_empty()
                 expect(flow.locator("#flowContent > pre")).to_have_text(shown)
                 if (module, task) in files:
-                    expect(flow).to_contain_text("only ASM and LTM or only APM and LTM")
+                    if module == "cgnat":
+                        expect(flow).to_contain_text("only CGNAT and LTM")
+                        assert ("translation-port-range 4000-5000" in change) == (task == "Translation settings")
+                    else:
+                        expect(flow).to_contain_text("only ASM and LTM or only APM and LTM")
                     expect(flow).not_to_contain_text("studio-file107-")
                 else:
                     expect(flow).to_contain_text("only APM, ASM and LTM at nominal level")
@@ -402,7 +409,7 @@ def walkthrough(args, token, additional, modules):
                 page.once("dialog", lambda dialog: dialog.accept())
                 click(flow, "Clear plan")
                 page.click("#allModules")
-            assert set(proposals) == fixed and len(set(proposals.values())) == (9 if files else 7)
+            assert set(proposals) == fixed and len(set(proposals.values())) == (11 if args.carrier_files else 9 if files else 7)
             assert proposals[("afm", "DoS profile")] == proposals[("security", "DoS protection")]
             assert proposals[("apm", "Access policy")] == proposals[("apm", "Access profile")]
             assert proposals[("apm", "Access policy")][0].count("\n") == 1
@@ -450,12 +457,15 @@ def main():
     parser.add_argument("package", help="Extracted package directory or local image tag")
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--check-linked-record", action="store_true", help="Require the 1.07 APM worked example and draft separation")
+    parser.add_argument("--carrier-files", action="store_true", help="Require both fixed CGNAT pool selections")
     parser.add_argument("--paired-files", action="store_true", help="Also require the paired file selections with --ve107")
     parser.add_argument("--ve107", action="store_true", help="Check all nine fixed VE selections through enrolled review availability")
     parser.add_argument("--node", default="node", help="Node 24 path for Linux")
     parser.add_argument("--wsl-docker-root", action="store_true", help="Use the WSL root Docker client, keeping the container unprivileged")
     parser.add_argument("--screenshots", help="Optional synthetic screenshots directory")
     args = parser.parse_args()
+    if args.carrier_files and not args.paired_files:
+        parser.error("--carrier-files requires --paired-files")
     if args.paired_files and not args.ve107:
         parser.error("--paired-files requires --ve107")
     if not 18000 <= args.port <= 60000 or not __debug__:

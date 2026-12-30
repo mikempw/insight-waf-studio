@@ -64,7 +64,7 @@ for(const family of ['lsn','napt']){
 
  test(family+' synthetic CGNAT provisioning, namespace, inverse and exact merge controls',{skip},()=>{
   const contents=(family==='napt'?'    client-connection-limit 100\n    translation-port-range 4000-5000\n':'')+
-   '    members {\n        192.0.2.0/28\n    }\n';
+   '    egress-interfaces-disabled\n    members {\n        192.0.2.0/28\n    }\n';
   const listing='ltm lsn-pool qa_lsn {\n'+contents+'}\n';
   const env={...process.env,MSYS2_ARG_CONV_EXCL:'*',profile,root,original:runtime,body:merge,opposite:cgnat107(other(family)).merge,
    listing,namespace:listing.replace('qa_lsn','Common/qa_lsn'),other:other(family),extra:provision('asm'),asm:provision('asm')+provision('ltm')};

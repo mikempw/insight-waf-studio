@@ -57,7 +57,7 @@ const suffix='ltm rule Common/other {\nwhen HTTP_REQUEST { return }\n}\n'+
  'security log profile "Common/Log all requests" { }\n';
 const base=prefix+suffix;
 const levels='sys provision ltm {\n    level nominal\n}\nsys provision cgnat {\n    level nominal\n}\nsys provision pem {\n    level none\n}\n';
-const members='    members {\n        192.0.2.0/28\n    }\n';
+const members='    egress-interfaces-disabled\n    members {\n        192.0.2.0/28\n    }\n';
 const napt='    client-connection-limit 100\n'+members+'    translation-port-range 4000-5000\n';
 const mode='ltm lsn-pool qa_lsn {\n    mode napt\n}\n';
 const local=fields=>'ltm lsn-pool qa_lsn {\n'+fields+'}\n';
@@ -153,6 +153,9 @@ for(const [family] of tasks){
   for(const fields of [body,explicit])
    rows.push(['owned',post(fields),hash(fields)],['local',local(fields),hash(fields)],['namespace',root(fields),hash(fields)]);
   for(const bad of [local(other),local(body+body),local(body+'    description changed\n'),
+   local(body.replace('    egress-interfaces-disabled\n','')),
+   local(body.replace('egress-interfaces-disabled','egress-interfaces-enabled')),
+   local(body+'    egress-interfaces-disabled\n'),
    root(body),local(body).slice(0,-1),local(body.replace('/28','/29')),
    local(body.replace('/28','/28 192.0.2.16/28')),local(body+'    mode dnat\n')])
    rows.push(['local',bad]);
