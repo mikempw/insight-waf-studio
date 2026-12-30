@@ -13,7 +13,7 @@ const source=hash('test source').slice(0,40),code=hash('synthetic controller');
 const declarations=Object.fromEntries(remedyCases().declarations);
 const family='fps';
 function sample(side='1',started=10000){
- const slot=Number(side),step=family+'-lifecycle',key=step+side,scope=detachedLifecycleScope(family);
+ const slot=Number(side),step=family+'-lifecycle',key=step+side,scope=detachedLifecycleScope(family,'F5BIGIP'+slot);
  const references=['asm,ltm','apm,ltm'].map((modules,i)=>({
   name:'F5BIGIP'+(i+1),modules,target:hash('target'+i),boot:hash('boot'+i),saved:hash('saved'+i),
   running:hash('running'+i),config:hash('config'+i),point:hash('point'+i)

@@ -20,9 +20,9 @@ const names=(value,list)=>same(Reflect.ownKeys(value).sort(),list.split(' ').sor
 const proposal='c28b083a5e01a5dd647d7aeac7277c5db744139211e4187042e705e67556771a';
 const inverse='8fde6ed9598800dbc714b9879cf033aa507f898d60f8d6ae5b4228c612427520';
 
-function expected(missingDelete){
+function expected(missingDelete,slot){
  check(typeof missingDelete==='string'&&/^REJECTED 01[0-9a-fA-F]{6}:3$/.test(missingDelete));
- const scope=detachedLifecycleScope('fps');
+ const scope=detachedLifecycleScope('fps','F5BIGIP'+slot);
  return {result:'OBSERVED',status:'RESTORED',family:'fps',scope,version:'17.5.1.6',build:'0.0.25',
   modules:'fps,ltm',disposableCopy:true,proposal,inverse,
   events:['READY CREATE','READBACK','INVERSE_VALIDATED','READY DELETE','RESTORED'],
@@ -57,7 +57,7 @@ export function verifyFpsReceipt(grantBytes,side,family,files,proof){
   check(names(proof,'source closure before after'));
   const {source,closure,before,after}=proof;
   check(commit(source)&&Buffer.isBuffer(closure)&&closure!==grantBytes&&closure.equals(grantBytes));
-  const result=expected(decode(files[key+'-result']).value.missingDelete);
+  const result=expected(decode(files[key+'-result']).value.missingDelete,slot);
   const frames=[
    [key+'-intent',{step,side,fixture:grant.wizardFixture,disposableCopy:true}],
    ...[1,2,3,4].map(i=>[key+'-guard-'+i,{family,fixture:result.scope}]),
@@ -97,7 +97,7 @@ export function matchesFpsReceipts(record){
    chronology(started,guards,finished);
    check(slots.delete(slot)&&commit(source)&&digest(grant)&&digest(trial)&&started>previous&&!grants.has(grant));
    check(same(row,{source,slot,disposableCopy:true,grant,trial,started,guards,finished,
-    grantClosed:true,managementRestored:true,baselineMatched:true,result:expected(result.missingDelete)}));
+    grantClosed:true,managementRestored:true,baselineMatched:true,result:expected(result.missingDelete,slot)}));
    grants.add(grant);
    previous=finished;
   }

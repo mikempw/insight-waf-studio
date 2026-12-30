@@ -142,7 +142,8 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   const dns=family==='cache'||family==='resolver';
   const runner=dns?await import('./cache107-lifecycle.mjs'):await import('./detached107-lifecycle.mjs');
   const lifecycle=dns?runner.cacheLifecycle:runner.detachedLifecycle;
-  const fixture=(dns?runner.cacheLifecycleScope:runner.detachedLifecycleScope)(family);
+  const fixture=family==='fps'?runner.detachedLifecycleScope(family,grant.moduleTrial.name):
+   (dns?runner.cacheLifecycleScope:runner.detachedLifecycleScope)(family);
   const ref=(family==='lsn'||family==='napt'?carrierTarget:family==='fps'?fraudTarget:
    family==='rule'||family==='template'?fileTarget107:combinedTarget)(grant,side,step,fixture);
   check(scope==='workflow94'&&current()&&grant.expires>Date.now()+660000);

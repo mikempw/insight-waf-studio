@@ -12,7 +12,9 @@ const references=['asm','apm'].map((m,i)=>({
 }));
 for(const [i,r] of references.entries())for(const family of ['fps']){
  test(r.name+' '+family+' cannot reuse a provisioning or original-profile permit',()=>{
-  const step=family+'-lifecycle',side=String(i+1),digest=detachedLifecycleScope(family);
+  const step=family+'-lifecycle',side=String(i+1),digest=detachedLifecycleScope(family,r.name);
+  assert.notEqual(digest,detachedLifecycleScope(family,references[1-i].name));
+  assert.throws(()=>detachedLifecycleScope(family,'unbound'));
   const ref={...r,disposableCopy:true,modules:'fps,ltm',boot:hash('b'),point:hash('p'),config:hash('c')};
   const grant={scope:'workflow94',deploymentEnabled:false,disposableCopies:false,references,
    moduleTrial:ref,wizardFixture:fraudScope(side,step,ref,digest)};

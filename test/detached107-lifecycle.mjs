@@ -24,17 +24,17 @@ const guestBody=read('detached107-lifecycle.sh');
 const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 const fileBody=read('file107-merge.sh');
 import {cgnat107,cgnatInventory} from '../lib/cgnat107-inventory.mjs';
-import {fps107,fpsInventory} from '../lib/fps107-inventory.mjs';
+import {fps107,fpsTrialInventory} from '../lib/fps107-inventory.mjs';
 const carrier=family=>family==='lsn'||family==='napt';
 const isFile=family=>family==='rule'||family==='template'||carrier(family)||family==='fps';
 const used=new Set();
 let busy=false;
 // Detached namespace observations only. This profile has ASM but no
 // dedicated dos provisioning. No templates or service bindings are tested.
-function fixture(family){
+function fixture(family,name='F5BIGIP1'){
  if(family==='fps'){
   const {key:object,merge:create,undo:remove}=fps107;
-  return {object,create,remove,combined:'MERGE_ONLY',inventory:fpsInventory()};
+  return {object,create,remove,combined:'MERGE_ONLY',inventory:fpsTrialInventory(name)};
  }
  if(carrier(family)){
   const {key:object,merge:create,undo:remove}=cgnat107(family);
@@ -71,9 +71,9 @@ function fixture(family){
   inventory.split(fn+'()').length===2));
  return {object,create,remove,combined,inventory};
 }
-export function detachedLifecycleScope(family){
- check(arguments.length===1);
- const {create,remove,combined,inventory}=fixture(family);
+export function detachedLifecycleScope(family,name){
+ check(arguments.length===1||arguments.length===2&&family==='fps'&&['F5BIGIP1','F5BIGIP2'].includes(name));
+ const {create,remove,combined,inventory}=fixture(family,name);
  if(isFile(family))return hash(JSON.stringify(['107/merge-lifecycle',family,create,remove,
   hash(inventory),hash(fileBody),hash(guestBody)]));
  return hash(JSON.stringify(['107/detached-lifecycle',trialProfile,family,create,remove,combined,
@@ -90,7 +90,7 @@ export function detachedLifecycleProgram(ref,family){
   ['F5BIGIP1','F5BIGIP2'].includes(ref.name)&&same(Object.keys(ref).sort(),
    ['boot','config','disposableCopy','modules','name','point','running','saved','target'])&&
   [ref.boot,ref.config,ref.point,ref.running,ref.saved,ref.target].every(hex));
- const {create,remove,object,combined,inventory}=fixture(family);
+ const {create,remove,object,combined,inventory}=fixture(family,ref.name);
  const {boot,running,saved,modules}=ref;
  const levels=family==='fps'?'\nlevels(){ fps_projection levels; }\n':carrier(family)?'\nlevels(){ cgnat_projection levels; }\n':
   part(isFile(family)?originalProgram({boot,running,saved,modules}):combinedSurveyProgram(ref),'\nlevels(){','\nunchanged(){');
@@ -159,7 +159,7 @@ function transport(guest,ref){
 export async function detachedLifecycle(guest,confirm,reference,family){
  check(arguments.length===4&&typeof confirm==='function'&&process.platform==='linux'&&!busy);
  const args=structuredClone(guest),ref=structuredClone(reference);
- const program=detachedLifecycleProgram(ref,family),scope=detachedLifecycleScope(family);
+ const program=detachedLifecycleProgram(ref,family),scope=family==='fps'?detachedLifecycleScope(family,ref.name):detachedLifecycleScope(family);
  const socket=transport(args,ref),id=hash(JSON.stringify([ref.target,ref.point,ref.boot,scope]));
  check(!used.has(id),'DETACHED_LIFECYCLE_REPLAY');
  const authorize=async()=>{

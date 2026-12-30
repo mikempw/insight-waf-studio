@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 import {existsSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {fps107,fpsUndo,fpsInventory} from '../lib/fps107-inventory.mjs';
+import {fps107,fpsUndo,fpsInventory,fpsTrialInventory,fpsPlanInventory,fpsFirst,fpsSecond} from '../lib/fps107-inventory.mjs';
 import {remedyCases,remedyScope} from './remedy107.mjs';
 import {previewDeclaration} from '../public/operation-exercise.mjs';
 import {extendedOperation} from '../public/extended-operations.mjs';
@@ -245,4 +245,22 @@ test('FPS deprecation notice must be exact, first and confined to its property r
  projections([['empty',w+defaults,''],['namespace',w+defaults+root,hash(body)],['local',w+local,hash(body)],
   ['empty',w+w+defaults],['empty',defaults+w],['empty',w.trimEnd()+'!\n'+defaults],
   ['namespace',defaults+w+root],['local',w+w+local],['local',local+w],['before',w+base,false,w+base]]);
+});
+
+test('each FPS trial binds only its own measured baseline',()=>{
+ assert.equal(fpsTrialInventory('F5BIGIP1'),fpsInventory());
+ assert.notEqual(fpsFirst,fpsSecond);
+ assert.equal(fpsTrialInventory('F5BIGIP2'),fpsInventory().replace(fpsFirst,fpsSecond));
+ for(const name of [null,undefined,'F5BIGIP3',fpsFirst])assert.throws(()=>fpsTrialInventory(name));
+ assert.throws(()=>fpsTrialInventory('F5BIGIP2',fpsFirst));
+});
+
+test('the controller binds one measured namespace through both phases',{skip},()=>{
+ const h=hash(defaults),alt=defaults.replace('synthetic 0','synthetic 7');
+ const script=fpsPlanInventory().replace(fpsFirst,h).replace(fpsSecond,hash(alt));
+ projections([['original_scope',defaults,h],['changed_scope',defaults+root,h],
+  ['original_scope',alt,hash(alt)],['changed_scope',alt+root,hash(alt)],
+  ['original_scope',defaults+root],['changed_scope',defaults],['changed_scope',alt+root+root],
+  ['original_scope',alt.replace('synthetic 7','synthetic 9')]],script);
+ assert.throws(()=>fpsPlanInventory(h));
 });
