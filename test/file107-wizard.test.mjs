@@ -22,14 +22,15 @@ async function fixture(families){
   return {...await load('change-wizard'),...await load('plan-actions'),...await load('ve-scope107')};
  }finally{loader.deregister()}
 }
-const enabled=await fixture(['rule','template']);
+const families107=['rule','template','lsn','napt'];
+const enabled=await fixture(families107);
 const rows=file107Entries.flatMap(entry=>entry.choices.map(choice=>({entry,choice})));
 
 test('only paired families offer fixed selections, with the nine command selections unchanged',async()=>{
  assert.ok(Object.isFrozen(pairedFileFamilies));
  for(const {entry,choice} of rows)
   assert.equal(!!ve107Form(choice.module,choice.task),pairedFileFamilies.includes(entry.family));
- for(const families of [[],['rule'],['template'],['rule','template']]){
+ for(const families of [[],...families107.map(id=>[id]),['rule','template'],['lsn','napt'],families107]){
   const w=await fixture(families);
   const forms=w.catalog.flatMap(([module,,...tasks])=>tasks.map(task=>w.ve107Form(module,task))).filter(Boolean);
   assert.equal(forms.filter(f=>!f.merge).length,9);
@@ -53,10 +54,16 @@ test('only paired families offer fixed selections, with the nine command selecti
 test('only exact single fixed selections with compatible inventory reach review, never as TMSH',()=>{
  for(const {entry,choice} of rows){
   const form=enabled.ve107Form(choice.module,choice.task);
-  const base=new Map([['ltm','nominal'],['asm','none'],['apm','none']]);
-  for(const profile of ['asm','apm']){
+  const carrier=['lsn','napt'].includes(entry.family);
+  const base=new Map([['ltm','nominal'],['asm','none'],['apm','none'],['cgnat','none']]);
+  for(const profile of ['asm','apm','cgnat']){
    const levels=new Map(base).set(profile,'nominal');
    const plan=enabled.prepare([choice],levels);
+   if((profile==='cgnat')!==carrier){
+    assert.equal(enabled.ve107Levels(levels,form),false);
+    assert.ok(plan.holds.length);
+    continue;
+   }
    assert.deepEqual(plan.holds,[]);
    assert.equal(plan.changes.length,1);
    const [change]=plan.changes;
@@ -68,9 +75,10 @@ test('only exact single fixed selections with compatible inventory reach review,
    assert.deepEqual(change.adapter.reviewDependencies,[profile,'ltm']);
    assert.ok(change.adapter.extension&&!change.adapter.apply);
    assert.equal(JSON.stringify(plan).includes(entry.id),false);
-   assert.match(change.requirement,/standalone.*only ASM and LTM or only APM and LTM at nominal/);
-   for(const [name,value] of [['ltm','minimum'],[profile,'none'],[profile,'dedicated'],
-    ['afm','nominal'],[profile==='apm'?'asm':'apm','nominal']]){
+   assert.match(change.requirement,carrier?/standalone.*only CGNAT and LTM at nominal/:
+    /standalone.*only ASM and LTM or only APM and LTM at nominal/);
+   for(const [name,value] of [['ltm','minimum'],[profile,'none'],[profile,'dedicated'],[profile,'minimum'],
+    ...['afm','apm','asm','cgnat','pem'].filter(id=>id!==profile).map(id=>[id,'nominal'])]){
     const invalid=new Map(levels).set(name,value);
     assert.equal(enabled.ve107Levels(invalid,form),false);
     assert.ok(enabled.prepare([choice],invalid).holds.length);
@@ -103,7 +111,7 @@ function dom(t){
 const target='192.0.2.21',receipt='1'.repeat(64);
 const visit=node=>[node,...(node.children||[]).flatMap(visit)];
 
-test('all three wizard routes display the file and inverse and submit only the lookup ID for review',async t=>{
+test('all five synthetic wizard routes display the file and inverse and submit only the lookup ID for review',async t=>{
  const el=dom(t);
  for(const {entry,choice} of rows){
   const nodes=new Map(),calls=[];
@@ -156,6 +164,38 @@ test('all three wizard routes display the file and inverse and submit only the l
   preview();
   await click('Roll back on '+target);
   assert.deepEqual(calls,[['deployment/review',{change:entry.id}],['deployment/deploy',{receipt}],['deployment/rollback',{receipt}]]);
+ }
+});
+
+test('one fixed CGNAT selection cannot authorize its sibling despite the same deletion command',async t=>{
+ const el=dom(t);
+ const carrier=rows.filter(({choice})=>choice.module==='cgnat');
+ assert.equal(carrier.length,2);
+ for(const {entry,choice} of carrier){
+  const form=enabled.ve107Form(choice.module,choice.task);
+  const sibling=carrier.find(other=>other.entry!==entry);
+  assert.equal(entry.undo,sibling.entry.undo);
+  assert.equal(enabled.ve107Proposal([choice,sibling.choice]),null);
+  assert.ok(enabled.prepare([choice,sibling.choice]).holds.length);
+  const parent=el('main');
+  enabled.planActions(parent,async()=>({status:'REVIEWED',management:target,risks:[],receipt,
+   change:sibling.entry.id,undo:entry.undo}),entry.id,()=>true,target,form);
+  await visit(parent).find(n=>n.tag==='button').onclick();
+  assert.ok(visit(parent).some(n=>n.textContent==='Proposal changed'));
+  assert.ok(!visit(parent).some(n=>n.textContent?.includes('Approve and deploy')));
+ }
+});
+
+test('an unpaired pool cannot be reviewed by reusing a selection from a separate wizard',async t=>{
+ const el=dom(t);
+ const held=await fixture(['rule','template']);
+ for(const {entry,choice} of rows.filter(({choice})=>choice.module==='cgnat')){
+  const parent=el('main'),form=enabled.ve107Form(choice.module,choice.task);
+  held.planActions(parent,()=>assert.fail('unpaired selection contacted the controller'),entry.id,()=>true,target,form);
+  assert.deepEqual(visit(parent).filter(n=>n.tag==='button').map(n=>n.textContent),['Check deployment status']);
+  const plan=held.prepare([choice],new Map([['ltm','nominal'],['cgnat','nominal']]));
+  assert.ok(plan.holds.length);
+  assert.deepEqual(plan.changes,[]);
  }
 });
 

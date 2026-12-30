@@ -17,7 +17,14 @@ export const file107Entries=Object.freeze([
  fixed('template','sys application template','/Common/qa_template','qa',
   [['app','Template']],
   '{ description qa actions { definition { implementation { return } } } }',
-  'One detached template with a return-only definition. No presentation, application service, variable or generated object is included.')
+  'One detached template with a return-only definition. No presentation, application service, variable or generated object is included.'),
+ fixed('lsn','ltm lsn-pool','/Common/qa_lsn','192.0.2.0/28',
+  [['cgnat','LSN pool']],'{ members { 192.0.2.0/28 } }',
+  'One detached CGNAT pool on an unused documentation subnet. No listener, subscriber or session is included.'),
+ fixed('napt','ltm lsn-pool','/Common/qa_lsn','192.0.2.0/28',
+  [['cgnat','Translation settings']],
+  '{ mode napt members { 192.0.2.0/28 } translation-port-range 4000-5000 client-connection-limit 100 }',
+  'One detached NAPT pool on an unused documentation subnet. Translation ports are 4000 through 5000 and the client connection limit is 100. No traffic is included.')
 ]);
 
 export function file107Form(module,task){

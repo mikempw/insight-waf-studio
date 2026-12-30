@@ -24,13 +24,15 @@ const enabled=family=>pairedFileFamilies.includes(family);
 test('only explicitly listed file families can opt into admission',()=>{
  assert.ok(Object.isFrozen(pairedFileFamilies));
  assert.equal(new Set(pairedFileFamilies).size,pairedFileFamilies.length);
- assert.ok(pairedFileFamilies.every(id=>['rule','template'].includes(id)));
+ assert.ok(pairedFileFamilies.every(id=>['rule','template','lsn','napt'].includes(id)));
  assert.throws(()=>qualifiedFile('unknown','',''),/FILE107_UNQUALIFIED/);
 });
 
 for(const entry of file107Entries){
  const {id:change,family,merge,undo,key}=entry;
- const other=file107Entries.find(candidate=>candidate!==entry);
+ const other=file107Entries.find(candidate=>candidate.key!==key);
+ const carrier=['lsn','napt'].includes(family);
+ const profiles=carrier?['cgnat,ltm']:['asm,ltm','apm,ltm'];
  const rows=compileProposal(change);
  const plan={format:2,change,undo,original,changed,untouched};
  test(family+' review binds only an exact ID, file and deletion, never a supplied body or multi-step request',()=>{
@@ -55,7 +57,7 @@ for(const entry of file107Entries){
    assert.throws(()=>qualifiedFile(family,merge,bad));
    assert.throws(()=>make('rollback',{...plan,undo:bad},rows));
   }
-  for(const bad of [other.merge,merge+merge,merge.trim(),merge.replace('return','return; return')])
+  for(const bad of [other.merge,merge+merge,merge.trim(),carrier?merge.replace('/28','/27'):merge.replace('return','return; return')])
    assert.throws(()=>qualifiedFile(family,bad,undo));
   for(const patch of [{id:other.family},{merge:other.merge},{merge:merge+' '},{key:other.key},{object:'/Common/other'},
    {command:other.id},{command:merge},{module:'other'},{extra:'injected'}]){
@@ -66,7 +68,7 @@ for(const entry of file107Entries){
   }
  });
 
- for(const modules of ['asm,ltm','apm,ltm']){
+ for(const modules of profiles){
   test(family+' '+modules+' admission requires paired evidence and absence, then exact presence before retention',async()=>{
    const absent='STUDIO107 '+family+' '+modules+' ABSENT COMPLETE\n';
    const present=absent.replace('ABSENT','PRESENT');
@@ -74,8 +76,10 @@ for(const entry of file107Entries){
    assert.doesNotThrow(()=>readback(rows,present,undo));
    assert.throws(()=>readback(rows,present));
    assert.throws(()=>readback(rows,present,other.undo));
-   const invalid=text=>[text.trim(),text+text,text.replace('COMPLETE','PARTIAL'),text.replace(family,other.family),
-    text.replace(modules,'apm,asm,ltm'),text.replace(modules,'ltm'),text.replace(modules,'ltm,asm'),merge,''];
+   const invalid=text=>[text.trim(),text+text,text.replace('COMPLETE','PARTIAL'),merge,'',
+    ...file107Entries.filter(e=>e!==entry).map(e=>text.replace(family,e.family)),
+    ...['apm,asm,ltm','ltm','ltm,asm','asm,ltm','apm,ltm','cgnat,ltm','ltm,cgnat','cgnat,ltm,pem','asm,cgnat,ltm','cgnat']
+     .filter(value=>!profiles.includes(value)).map(value=>text.replace(modules,value))];
    for(const raw of [present,...invalid(absent)]){
     assert.throws(()=>pairedState(rows,raw,false));
     await assert.rejects(qualifyTransaction(raw,change,original));
@@ -108,6 +112,13 @@ for(const entry of file107Entries){
    assert.ok(code.includes("object='"+key+"'"));
    assert.ok(code.includes('wanted='+digest(merge)));
    assert.ok(code.includes('payload='+Buffer.from(merge).toString('base64')));
+   if(carrier){
+    const sibling=file107Entries.find(e=>e!==entry&&e.key===key);
+    assert.equal(sibling.undo,undo);
+    assert.ok(!code.includes('payload='+Buffer.from(sibling.merge).toString('base64')));
+    assert.ok(code.includes('cgnat_projection levels'));
+    assert.ok(code.includes('list ltm lsn-pool recursive'));
+   }
    assert.ok(code.includes('file107_preflight ||'));
    assert.ok(code.includes('file107_apply ||'));
    assert.ok(code.includes('POST_INVERSE'));
@@ -132,3 +143,20 @@ for(const entry of file107Entries){
    }
   });
 }
+
+test('the shared pool name and deletion do not transfer admission between CGNAT declarations',()=>{
+ const [lsn,napt]=['lsn','napt'].map(family=>file107Entries.find(e=>e.family===family));
+ assert.equal(lsn.key,napt.key);
+ assert.equal(lsn.undo,napt.undo);
+ for(const [entry,sibling] of [[lsn,napt],[napt,lsn]]){
+  const [row]=compileProposal(entry.id);
+  assert.throws(()=>qualifiedFile(entry.family,sibling.merge,entry.undo));
+  assert.throws(()=>compileProposal(entry.id+'\n'+sibling.id));
+  for(const patch of [{merge:sibling.merge},{id:sibling.family},{command:sibling.id},
+   {task:sibling.choices[0].task},{merge:sibling.merge,id:sibling.family,command:sibling.id}]){
+   const altered=[{...row,...patch}];
+   assert.throws(()=>pairedUndo(altered));
+   assert.throws(()=>requireExtendedQualification(altered));
+  }
+ }
+});

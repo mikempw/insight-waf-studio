@@ -401,7 +401,7 @@ export function prepare(edits,levels=new Map()){
   const form=ve107Proposal(edits);
   if(!form)return {changes:[],holds:['Choose one fixed configuration without edits or additional tasks. Keep the access policy and profile together, in that order.'],rollbackOrder:[]};
   const holds=ve107Levels(levels,form)?[]:['Check provisioning. '+(form.requirement??ve107Requirement)];
-  const reviewDependencies=form.merge?ve107Profile.filter(id=>id==='ltm'||levels.get(id)==='nominal'):ve107Profile;
+  const reviewDependencies=['lsn','napt'].includes(form.family)?['cgnat','ltm']:form.merge?ve107Profile.filter(id=>id==='ltm'||levels.get(id)==='nominal'):ve107Profile;
   const changes=[];
   for(const [i,{module,task,object,value}] of form.rows.entries()){
    const adapter={...contract(module,task),extension:true,mode:'fixed',reviewDependencies,

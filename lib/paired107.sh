@@ -16,6 +16,9 @@ paired_environment(){
    if(kind=="rule"||kind=="template"){
     if(n!=2||active["apm"]+active["asm"]!=1)exit 1
     print active["apm"]?"apm,ltm":"asm,ltm"
+   }else if(kind=="lsn"||kind=="napt"){
+    if(n!=2||!active["cgnat"])exit 1
+    print "cgnat,ltm"
    }else if(n!=3||!active["apm"]||!active["asm"])exit 1
   }'
 }
@@ -43,7 +46,7 @@ file107_peers() (
  local ltm saved107 templates107 network
  [[ $# = 1 ]] || exit 1
  case "$paired_kind" in
-  rule) templates107=none ;;
+  rule|lsn|napt) templates107=none ;;
   template)
    templates107=${template_scoped_base:-}
    [[ $templates107 =~ ^[a-f0-9]{64}$ ]] || exit 1 ;;
@@ -82,7 +85,7 @@ paired_other() (
     actual=$(cache_remainder) && [[ $actual = "$running" ]] || exit 1
    else owned || exit 1
    fi
-   if [[ $paired_kind = rule || $paired_kind = template ]];then
+   if [[ $paired_kind = rule || $paired_kind = template || $paired_kind = lsn || $paired_kind = napt ]];then
     file107_peers "$extras" || exit 1
    fi ;;
   *) exit 1 ;;
@@ -97,6 +100,8 @@ paired_inventory(){
  if [[ $paired_kind = rule || $paired_kind = template ]];then
   profile=$(paired_environment) || return 1
   [[ $profile = apm,ltm || $profile = asm,ltm ]] || return 1
+ elif [[ $paired_kind = lsn || $paired_kind = napt ]];then
+  profile=$(paired_environment) && [[ $profile = cgnat,ltm ]] || return 1
  fi
  printf 'STUDIO107 %s %s %s COMPLETE\n' "$paired_kind" "$profile" "$status"
 }

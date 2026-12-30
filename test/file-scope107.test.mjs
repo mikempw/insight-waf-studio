@@ -2,18 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {file107Entries,file107Form,file107Dispatch,file107Proposal} from '../public/file-scope107.mjs';
 import {rule107} from '../lib/rule107-inventory.mjs';
+import {cgnat107} from '../lib/cgnat107-inventory.mjs';
 import {fixedTemplate107,templatePlan107} from '../lib/template107.mjs';
 import {remedyCases} from './remedy107.mjs';
 import {pairedRows} from '../lib/paired107.mjs';
 
-const [rule,template]=file107Entries;
+const [rule,template,lsn,napt]=file107Entries;
 const files=Object.fromEntries(remedyCases().declarations);
 
-test('two fixed file identities cover three exact selections and never accept commands for lookup',()=>{
- assert.deepEqual(file107Entries.map(e=>e.id),['studio-file107-rule','studio-file107-template']);
- assert.deepEqual(file107Entries.map(e=>e.family),['rule','template']);
+test('four fixed file identities cover five exact selections and never accept commands for lookup',()=>{
+ assert.deepEqual(file107Entries.map(e=>e.id),['studio-file107-rule','studio-file107-template','studio-file107-lsn','studio-file107-napt']);
+ assert.deepEqual(file107Entries.map(e=>e.family),['rule','template','lsn','napt']);
  assert.deepEqual(file107Entries.flatMap(e=>e.choices.map(r=>[r.module,r.task])),
-  [['ltm','iRule'],['irules','Rule reference'],['app','Template']]);
+  [['ltm','iRule'],['irules','Rule reference'],['app','Template'],['cgnat','LSN pool'],['cgnat','Translation settings']]);
  assert.equal(file107Form('ltm','iRule'),file107Form('irules','Rule reference'));
  for(const entry of file107Entries){
   assert.match(entry.id,/^[a-z][a-z0-9-]+$/);
@@ -52,6 +53,18 @@ test('the files and inverses match the controller and exact validation-only inpu
  assert.match(template.scope,/detached.*No presentation/);
  assert.equal(file107Proposal(rule.choices),null);
  assert.equal(file107Proposal([rule.choices[0],template.choices[0]]),null);
+ for(const [entry,id] of [[lsn,'lsn-merge'],[napt,'napt-original']]){
+  const {key,merge,undo}=entry;
+  assert.deepEqual({key,merge,undo},cgnat107(entry.family));
+  assert.equal(merge,files[id]);
+  assert.notEqual(merge,files['napt-range']);
+  assert.equal(file107Proposal([{...entry.choices[0],merge}]),null);
+ }
+ assert.equal(lsn.key,napt.key);
+ assert.equal(lsn.undo,napt.undo);
+ assert.notEqual(lsn.merge,napt.merge);
+ assert.equal(file107Proposal([...lsn.choices,...napt.choices]),null);
+ assert.equal(pairedRows([lsn.id,napt.id]),null);
 });
 
 test('immutable entries reject edited, ambiguous or disguised file selections',()=>{
