@@ -19,6 +19,9 @@ paired_environment(){
    }else if(kind=="lsn"||kind=="napt"){
     if(n!=2||!active["cgnat"])exit 1
     print "cgnat,ltm"
+   }else if(kind=="link"){
+    if(n!=2||!active["gtm"]||active["lc"]||!seen["lc"])exit 1
+    print "gtm,ltm"
    }else if(kind=="fps"){
     if(n!=2||!active["fps"])exit 1
     print "fps,ltm"
@@ -50,6 +53,7 @@ file107_peers() (
  [[ $# = 1 ]] || exit 1
  case "$paired_kind" in
   rule|lsn|napt|fps|attach) templates107=none ;;
+  link) templates107=$link_original ;;
   template)
    templates107=${template_scoped_base:-}
    [[ $templates107 =~ ^[a-f0-9]{64}$ ]] || exit 1 ;;
@@ -71,6 +75,14 @@ paired_other() (
  if [[ $paired_kind = attach ]];then
   [[ "$running" = "$attach_running" ]] && attach_other "$1" "$extras"
   exit $?
+ fi
+ if [[ $paired_kind = link ]];then
+  levels && file107_peers "$extras" || exit 1
+  case "$1" in
+   original) [[ "$link_checkpoint" = "$link_original" ]] || exit 1 ;;
+   changed) [[ "$link_checkpoint" != "$link_original" ]] && link_project || exit 1 ;;
+   *) exit 1 ;;
+  esac
  fi
  scoped=$running
  case "$1" in
@@ -99,6 +111,11 @@ paired_other() (
    fi ;;
   *) exit 1 ;;
  esac
+ if [[ $paired_kind = link ]];then
+  # Check the complete saved file again after the targeted and root reads.
+  actual=$(link_saved) && [[ "$actual" = "$link_checkpoint" ]] || exit 1
+  scoped=$link_original
+ fi
  if [[ $paired_kind = fps ]];then
   local installed
   installed=$(fps_projection "$1"_scope) && [[ $installed =~ ^[a-f0-9]{64}$ ]] || exit 1
@@ -116,6 +133,8 @@ paired_inventory(){
   [[ $profile = apm,ltm || $profile = asm,ltm ]] || return 1
  elif [[ $paired_kind = lsn || $paired_kind = napt ]];then
   profile=$(paired_environment) && [[ $profile = cgnat,ltm ]] || return 1
+ elif [[ $paired_kind = link ]];then
+  profile=$(paired_environment) && [[ $profile = gtm,ltm ]] || return 1
  elif [[ $paired_kind = fps ]];then
   profile=$(paired_environment) && [[ $profile = fps,ltm ]] || return 1
  fi

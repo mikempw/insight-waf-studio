@@ -1,14 +1,14 @@
 # Detached LC link trial for row 30
 
-Use the attended test harness on disposable, isolated VE copies only. No Studio deployment path or customer proposal is added.
+The [two controller receipts](evidence/link-107-live.json) cover creation and removal of one detached data center and link on isolated copies of both VEs. To review that exact change in Studio 1.07, choose **LC → Link → Add fixed configuration**. Follow the [enrolled controller instructions](VE-QUALIFICATION-107.md#deploy-a-fixed-configuration-on-an-enrolled-ve). The attended harness below is for disposable, isolated VE copies only.
 
 ## Why this profile
 
-Both originals discarded the exact routing provision request and combined inverse cleanly in `evidence/capacity-107.json`. F5BIGIP1 subsequently reported ModuleNotLicensed after the three-module provisioning request even though its general readiness fields returned yes. A disposable-copy trial now requests GTM and LTM only. The two-command change and inverse must pass fresh validation on that copy. No result here grants LC entitlement.
+Both originals discarded the exact routing provision request and combined inverse cleanly in `evidence/capacity-107.json`. F5BIGIP1 subsequently reported ModuleNotLicensed after the three-module provisioning request even though its general readiness fields returned yes. The detached link trials used only GTM and LTM at nominal level with LC at level none. The two-command change and inverse must pass fresh validation on that copy. No result here grants LC entitlement.
 
 Both originals rejected the link by itself with `01070178:3` and accepted the fixed data-center-first merge in `evidence/remedy-107-exact.json`. The three attempted interactive create forms failed during staging. The paired file is byte-identical to the historical `test/rc41-link.json` example on ASM, LC and LTM.
 
-These records cover validation only. They cannot establish startup, entitlement, a working delete command, a committed rollback or router reachability.
+The earlier merge and command checks cover validation only. They cannot establish startup, entitlement, a working delete command, a committed rollback or router reachability.
 
 ## Attended sequence
 
@@ -18,4 +18,10 @@ These records cover validation only. They cannot establish startup, entitlement,
 4. Re-read the copy reference after management release. Require exact restoration. Use `verifyLinkReceipt(grantBytes,side,'link',files,proof)` and `matchesLinkReceipts(record)` from `test/link107-receipt.mjs`. The proof includes separate closure bytes and before and after observations of the same copy. No source commit, boot, grant or raw device identity can be inferred from a synthetic test.
 5. With a fresh reference and permit, use `routing-restore` to request the exact original allocation before the supervisor returns to the original disk. Verify each original disk independently. If an object readback or submission is uncertain, discard the disposable copy using the established recovery procedure. Never retry a blind delete.
 
-The readback parser proposes a strict two-object shape based on the accepted file. An unexpected generated field, a changed GTM save file or any sibling drift stops the guest. Analyze actual appliance output before changing the parser. This trial covers the detached link and data center only. It does not test gateway reachability, health monitoring, inbound load balancing, routing changes or delivery on a packaged controller.
+## GTM autosave and recovery
+
+GTM automatically writes `/config/bigip_gtm.conf`. Record the original file digest before the merge. After creation, require the data center and link in both the live and saved configuration, including the generated `bigip_link` monitor and the expected router address. The saved file must match the original bytes after removing exactly those two stanzas. A different monitor, another object or an unexpected change to the saved file stops the trial.
+
+Validate both deletes against the new state, then remove the link before its data center in one transaction. Allow up to 20 reads two seconds apart for each autosave. The original file must be restored byte for byte after rollback. Check the baseline again after 15 seconds. An early return to an empty live inventory alone cannot prove recovery.
+
+This trial covers the detached link and data center only. It does not test gateway reachability, health monitoring, inbound load balancing, routing changes or delivery on a packaged controller.

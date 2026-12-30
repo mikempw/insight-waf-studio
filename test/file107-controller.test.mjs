@@ -24,7 +24,7 @@ const enabled=family=>pairedFileFamilies.includes(family);
 test('only explicitly listed file families can opt into admission',()=>{
  assert.ok(Object.isFrozen(pairedFileFamilies));
  assert.equal(new Set(pairedFileFamilies).size,pairedFileFamilies.length);
- assert.ok(pairedFileFamilies.every(id=>['rule','template','lsn','napt','fps'].includes(id)));
+ assert.ok(pairedFileFamilies.every(id=>['rule','template','lsn','napt','fps','link'].includes(id)));
  assert.throws(()=>qualifiedFile('unknown','',''),/FILE107_UNQUALIFIED/);
 });
 
@@ -33,7 +33,9 @@ for(const entry of file107Entries){
  const other=file107Entries.find(candidate=>candidate.key!==key);
  const carrier=['lsn','napt'].includes(family);
  const fps=family==='fps';
- const profiles=fps?['fps,ltm']:carrier?['cgnat,ltm']:['asm,ltm','apm,ltm'];
+ const link=family==='link';
+ const reverse=link?undo.split('\n'):[undo];
+ const profiles=link?['gtm,ltm']:fps?['fps,ltm']:carrier?['cgnat,ltm']:['asm,ltm','apm,ltm'];
  const rows=compileProposal(change);
  const plan={format:2,change,undo,original,changed,untouched};
  test(family+' review binds only an exact ID, file and deletion, never a supplied body or multi-step request',()=>{
@@ -41,8 +43,8 @@ for(const entry of file107Entries){
   assert.equal(rows.length,1);
   assert.deepEqual(rows[0],{module:entry.choices[0].module,task:entry.choices[0].task,object:entry.choices[0].object,
    key,kind:key.slice(0,key.lastIndexOf(' ')),command:change,merge,extension:true,create:true,family:'paired107',id:family});
-  assert.deepEqual(pairedUndo(rows),[undo]);
-  assert.deepEqual(inverseLines(rows,undo),[undo]);
+  assert.deepEqual(pairedUndo(rows),reverse);
+  assert.deepEqual(inverseLines(rows,undo),reverse);
   for(const value of [key,undo,merge,merge.trim(),change+' ',change+'\n',change+'\n'+other.id,change+'\n'+change,
    change+';quit',change.replace('107','108'),change.toUpperCase(),{change},[change]])
    assert.throws(()=>planRequest('review',{change:value}));
@@ -58,7 +60,7 @@ for(const entry of file107Entries){
    assert.throws(()=>qualifiedFile(family,merge,bad));
    assert.throws(()=>make('rollback',{...plan,undo:bad},rows));
   }
-  for(const bad of [other.merge,merge+merge,merge.trim(),fps?merge.replace('description qa','description other'):carrier?merge.replace('/28','/27'):merge.replace('return','return; return')])
+  for(const bad of [other.merge,merge+merge,merge.trim(),link?merge.replace('.36','.37'):fps?merge.replace('description qa','description other'):carrier?merge.replace('/28','/27'):merge.replace('return','return; return')])
    assert.throws(()=>qualifiedFile(family,bad,undo));
   for(const patch of [{id:other.family},{merge:other.merge},{merge:merge+' '},{key:other.key},{object:'/Common/other'},
    {command:other.id},{command:merge},{module:'other'},{extra:'injected'}]){
@@ -80,7 +82,7 @@ for(const entry of file107Entries){
    const invalid=text=>[text.trim(),text+text,text.replace('COMPLETE','PARTIAL'),merge,'',
     ...file107Entries.filter(e=>e!==entry).map(e=>text.replace(family,e.family)),
     ...['apm,asm,ltm','ltm','ltm,asm','asm,ltm','apm,ltm','cgnat,ltm','ltm,cgnat','cgnat,ltm,pem','asm,cgnat,ltm','cgnat',
-     'fps,ltm','ltm,fps','fps','asm,fps,ltm','cgnat,fps,ltm']
+     'gtm,lc,ltm','ltm,lc,gtm','gtm,ltm','ltm,gtm','lc,ltm','asm,gtm,ltm','fps,ltm','ltm,fps','fps','asm,fps,ltm','cgnat,fps,ltm']
      .filter(value=>!profiles.includes(value)).map(value=>text.replace(modules,value))];
    for(const raw of [present,...invalid(absent)]){
     assert.throws(()=>pairedState(rows,raw,false));
@@ -121,6 +123,14 @@ for(const entry of file107Entries){
     assert.ok(code.includes('cgnat_projection levels'));
     assert.ok(code.includes('list ltm lsn-pool recursive'));
    }
+   if(link){
+    assert.ok(code.includes('link_read levels empty'));
+    assert.ok(code.includes('link_submit_guard "$@" && send_line'));
+    assert.ok(code.includes('templates107=$(link_saved) || return 1'));
+    assert.ok(code.includes('list gtm datacenter')&&code.includes('list gtm link'));
+    for(const bad of [...reverse,reverse.toReversed().join('\n')])
+     assert.throws(()=>inverseLines(rows,bad));
+   }
    if(fps){
     assert.ok(code.includes('fps_projection levels'));
     assert.ok(code.includes('list security anti-fraud profile recursive'));
@@ -136,7 +146,7 @@ for(const entry of file107Entries){
    if(action==='inspect')assert.doesNotMatch(code,/^(?:forward|reverse)=\(/m);
    else{
     assert.ok(code.includes("forward=('"+merge+"')"));
-    assert.ok(code.includes("reverse=('"+undo+"')"));
+    assert.ok(code.includes("reverse=('"+reverse.join("' '")+"')"));
     assert.ok(!code.includes("forward=('"+other.merge+"')"));
    }
   }

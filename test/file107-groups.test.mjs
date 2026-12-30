@@ -12,17 +12,18 @@ const expected=file107Entries.filter(entry=>pairedFileFamilies.includes(entry.fa
 const transcript='evidence/file-107-live.json';
 const carrier=family=>['lsn','napt'].includes(family);
 const hasCarrier=pairedFileFamilies.some(carrier);
+const hasLink=pairedFileFamilies.includes('link');
 const hasFps=pairedFileFamilies.includes('fps');
 test('only enabled file families with paired evidence count separately from the nine fixed selections',()=>{
  const files=pairedFiles107();
  assert.equal(files.status,expected.length?'VERIFIED':'DISABLED');
  assert.equal(files.verified,expected.length>0);
  assert.deepEqual(files.enabled,pairedFileFamilies);
- assert.deepEqual(files.profiles,[['asm','ltm'],['apm','ltm'],...(hasCarrier?[['cgnat','ltm']]:[]),...(hasFps?[['fps','ltm']]:[])]);
+ assert.deepEqual(files.profiles,[['asm','ltm'],['apm','ltm'],...(hasCarrier?[['cgnat','ltm']]:[]),...(hasFps?[['fps','ltm']]:[]),...(hasLink?[['gtm','ltm']]:[])]);
  assert.equal(files.level,'nominal');
  assert.deepEqual(files.groups,expected.map(({family,choices,merge,undo,scope})=>({
   family,tasks:choices.map(({module,task})=>({module,task})),merge,undo,scope,
-  ...(carrier(family)?{profiles:[['cgnat','ltm']]}:family==='fps'?{profiles:[['fps','ltm']]}:{})
+  ...(family==='link'?{profiles:[['gtm','ltm']]}:carrier(family)?{profiles:[['cgnat','ltm']]}:family==='fps'?{profiles:[['fps','ltm']]}:{})
  })));
  assert.equal(files.rowCount,expected.reduce((n,e)=>n+e.choices.length,0));
  assert.ok(!JSON.stringify(files).includes('studio-file107-'));
@@ -51,9 +52,10 @@ test('the operator manifest includes one paired file receipt only when required'
   syncBuiltinESMExports();`);
  assert.equal(out.status,0,out.stderr);
  const manifest=out.stdout.trim().split(/\r?\n/);
- for(const path of ['public/file-scope107.mjs','lib/file107-qualification.mjs','lib/file107-guest.mjs','lib/cgnat107-inventory.mjs','lib/fps107-inventory.mjs'])
+ for(const path of ['public/file-scope107.mjs','lib/file107-qualification.mjs','lib/file107-guest.mjs','lib/cgnat107-inventory.mjs','lib/fps107-inventory.mjs','lib/link107-inventory.mjs','lib/link107-qualification.mjs'])
   assert.equal(manifest.filter(file=>file===path).length,1,path);
  assert.equal(manifest.filter(file=>file===transcript).length,expected.length?1:0);
+ assert.equal(manifest.filter(file=>file==='evidence/link-107-live.json').length,hasLink?1:0);
  assert.equal(manifest.filter(file=>file==='evidence/fps-107-live.json').length,hasFps?1:0);
 });
 
@@ -62,7 +64,7 @@ const missing=String.raw`
  import {registerHooks,syncBuiltinESMExports} from 'node:module';
  const read=fs.readFileSync;
  fs.readFileSync=(input,...args)=>{
-  if(/\/evidence\/(file|carrier|cgnat|fps)-107-live\.json$/.test(input?.href)){
+  if(/\/evidence\/(file|carrier|cgnat|fps|link)-107-live\.json$/.test(input?.href)){
    process.stderr.write('missing file receipt\n');
    throw Error('Missing transcript');
   }
@@ -94,8 +96,8 @@ test('when file selections lack receipts, readiness holds while the seven comman
  assert.equal(out.stderr.match(/missing file receipt/g)?.length,2);
 });
 
-test('declaring CGNAT or FPS without a receipt holds readiness on the exact two-module profile',()=>{
- for(const family of ['lsn','napt','fps']){
+test('declaring CGNAT, FPS or a link without a receipt holds readiness on the exact profile',()=>{
+ for(const family of ['lsn','napt','fps','link']){
   const setup=missing.replace("['rule','template']",JSON.stringify([family]).replaceAll('"',"'"));
   const out=child('release-readiness',setup);
   assert.equal(out.status,1,out.stderr);
@@ -105,7 +107,7 @@ test('declaring CGNAT or FPS without a receipt holds readiness on the exact two-
   assert.ok(blockers.some(text=>text.includes('enabled fixed file selections')));
   assert.equal(tx.fixed107.verified,true);
   assert.deepEqual(tx.files107.enabled,[family]);
-  assert.deepEqual(tx.files107.profiles,[['asm','ltm'],['apm','ltm'],[family==='fps'?'fps':'cgnat','ltm']]);
+  assert.deepEqual(tx.files107.profiles,[['asm','ltm'],['apm','ltm'],family==='link'?['gtm','ltm']:[family==='fps'?'fps':'cgnat','ltm']]);
   assert.equal(tx.files107.status,'HOLD');
   assert.equal(tx.files107.verified,false);
   assert.deepEqual(tx.files107.groups,[]);
@@ -117,7 +119,7 @@ test('packaging fails before listing any files on missing receipts or inconsiste
   registerHooks({load(url,ctx,next){
    const result=next(url,ctx);
    if(!url.endsWith('/public/ve-scope107.mjs'))return result;
-   return {...result,source:String(result.source).replace("['asm','apm']","['asm']")};
+   return {...result,source:String(result.source).replace("||nominal(['apm','ltm'])","")};
   }});`;
  for(const setup of [missing,missing+conflict]){
   const out=child('operator-files',setup);

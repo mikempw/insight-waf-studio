@@ -156,7 +156,7 @@ if [[ $action = rollback ]]; then
  [[ $first = "$changed" && $rest = "$untouched" ]] && batch "${reverse[@]}" || exit 84
 else
  [[ $first = "$original" && $rest = "$untouched" ]] || { echo DRIFT; exit 85; }
- if [[ ${paired_kind:-} =~ ^(rule|template|lsn|napt|fps)$ ]];then
+ if [[ ${paired_kind:-} =~ ^(rule|template|lsn|napt|fps|link)$ ]];then
   file107_preflight || { echo FORWARD; exit 85; }
  elif ! batch "${forward[@]}";then echo FORWARD; exit 85
  elif [[ -n ${paired_kind:-} ]];then
@@ -177,6 +177,13 @@ restore(){
  pending=no
  check_scoped_phase changed || return 1
  commit "${reverse[@]}" || return 1
+ if [[ ${paired_kind:-} = link ]];then
+  link_recovered && same "$original" || return 1
+  expected=$original
+  check_scoped_phase original && guard_submission && sleep 15 &&
+   check_scoped_phase original && guard_submission
+  return $?
+ fi
  if [[ ${paired_kind:-} = attach ]];then
   # Reconstruct both original digests, preserving every sibling and saved
   # file. The raw snapshot is allowed to advance only after these checks.
@@ -207,7 +214,7 @@ read_verb && guard_submission || exit 87
 if [[ $action = review && $verb = CLOSE ]];then echo CLOSED; exit 0; fi
 if [[ $action = deploy && $verb = APPLY ]];then
  check_scoped_phase original || exit 87
- if [[ ${paired_kind:-} =~ ^(rule|template|lsn|napt|fps)$ ]];then
+ if [[ ${paired_kind:-} =~ ^(rule|template|lsn|napt|fps|link)$ ]];then
   file107_apply || exit 88
  else commit "${forward[@]}" || exit 88
  fi
@@ -219,6 +226,7 @@ if [[ $action = deploy && $verb = APPLY ]];then
   wait_monitors || readiness=MONITOR_FAILED
   if [[ -n ${interface_refs:-} ]]; then wait_interfaces || readiness=INVENTORY_FAILED; fi
  fi
+ if [[ ${paired_kind:-} = link ]];then link_persisted || exit 89;fi
  changed=$(snapshot) && [[ $changed != "$original" ]] && untouched_after || exit 89
  expected=$changed
  phase=changed
@@ -237,7 +245,7 @@ if [[ $action = deploy && $verb = APPLY ]];then
  fi
 fi
 [[ $verb = RESTORE && ( $action = rollback || $pending = yes ) ]] && restore || exit 94
-if [[ ${paired_kind:-} = attach ]];then
+if [[ ${paired_kind:-} = attach || ${paired_kind:-} = link ]];then
  echo DETACHED
  read_verb && [[ $verb = CONFIRM ]] && guard_submission && check_scoped_phase original && guard_submission || exit 95
 fi

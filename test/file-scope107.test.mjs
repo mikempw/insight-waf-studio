@@ -5,17 +5,18 @@ import {rule107} from '../lib/rule107-inventory.mjs';
 import {fps107} from '../lib/fps107-inventory.mjs';
 import {cgnat107} from '../lib/cgnat107-inventory.mjs';
 import {fixedTemplate107,templatePlan107} from '../lib/template107.mjs';
+import {link107} from './link107-inventory.mjs';
 import {remedyCases} from './remedy107.mjs';
 import {pairedRows} from '../lib/paired107.mjs';
 
-const [rule,template,lsn,napt,fps]=file107Entries;
+const [rule,template,lsn,napt,fps,link]=file107Entries;
 const files=Object.fromEntries(remedyCases().declarations);
 
-test('five fixed file identities cover six exact selections and never accept commands for lookup',()=>{
- assert.deepEqual(file107Entries.map(e=>e.id),['studio-file107-rule','studio-file107-template','studio-file107-lsn','studio-file107-napt','studio-file107-fps']);
- assert.deepEqual(file107Entries.map(e=>e.family),['rule','template','lsn','napt','fps']);
+test('six fixed file identities cover seven exact selections and never accept commands for lookup',()=>{
+ assert.deepEqual(file107Entries.map(e=>e.id),['studio-file107-rule','studio-file107-template','studio-file107-lsn','studio-file107-napt','studio-file107-fps','studio-file107-link']);
+ assert.deepEqual(file107Entries.map(e=>e.family),['rule','template','lsn','napt','fps','link']);
  assert.deepEqual(file107Entries.flatMap(e=>e.choices.map(r=>[r.module,r.task])),
-  [['ltm','iRule'],['irules','Rule reference'],['app','Template'],['cgnat','LSN pool'],['cgnat','Translation settings'],['fps','Protection profile']]);
+  [['ltm','iRule'],['irules','Rule reference'],['app','Template'],['cgnat','LSN pool'],['cgnat','Translation settings'],['fps','Protection profile'],['lc','Link']]);
  assert.equal(file107Form('ltm','iRule'),file107Form('irules','Rule reference'));
  for(const entry of file107Entries){
   assert.match(entry.id,/^[a-z][a-z0-9-]+$/);
@@ -68,6 +69,14 @@ test('the files and inverses match the controller and exact validation-only inpu
  assert.deepEqual(fps.choices,[{file107:true,module:'fps',task:'Protection profile',object:'/Common/qa_fraud',value:'qa'}]);
  assert.equal(file107Proposal([...fps.choices,...lsn.choices]),null);
  assert.equal(pairedRows([fps.id,napt.id]),null);
+ assert.deepEqual({create:link.merge,remove:link.undo,object:link.key},link107);
+ assert.equal(link.merge,files['link-pair']);
+ assert.notEqual(link.merge,files['link-alone']);
+ assert.deepEqual(link.choices,[{file107:true,module:'lc',task:'Link',object:'/Common/qa_link',value:'/Common/qa_dc'}]);
+ assert.deepEqual(link.undo.split('\n'),['delete gtm link /Common/qa_link','delete gtm datacenter /Common/qa_dc']);
+ assert.equal(file107Proposal([{...link.choices[0],value:'/Common/other'}]),null);
+ assert.equal(file107Proposal([...link.choices,...fps.choices]),null);
+ assert.equal(pairedRows([link.id,fps.id]),null);
  assert.equal(lsn.undo,napt.undo);
  assert.notEqual(lsn.merge,napt.merge);
  assert.equal(file107Proposal([...lsn.choices,...napt.choices]),null);

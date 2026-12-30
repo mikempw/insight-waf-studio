@@ -365,6 +365,8 @@ def walkthrough(args, token, additional, modules):
                     files.update({("cgnat", "LSN pool"), ("cgnat", "Translation settings")})
                 if args.fps_files:
                     files.add(("fps", "Protection profile"))
+                if args.link_files:
+                    files.add(("lc", "Link"))
                 fixed.update(files)
             attachment = ("irules", "Rule attachment")
             if args.attachment:
@@ -373,6 +375,12 @@ def walkthrough(args, token, additional, modules):
             for module, label, task, _ in tasks:
                 if (module, task) not in fixed:
                     continue
+                if (module, task) == ("lc", "Link"):
+                    flow.get_by_text("Load module inventory from list sys provision", exact=True).click()
+                    flow.get_by_placeholder("Paste list sys provision output only").fill(
+                        "sys provision gtm { level nominal }\nsys provision ltm { level nominal }\n"
+                        "sys provision lc { level none }\n")
+                    click(flow, "Read inventory")
                 flow.get_by_text(module.upper() + " · " + label, exact=True).click()
                 flow.locator("#flowContent select").first.select_option(label=task)
                 summary = flow.get_by_text("Fixed configuration tested on both VEs", exact=True)
@@ -380,7 +388,14 @@ def walkthrough(args, token, additional, modules):
                 example = summary.locator("..")
                 expect(example.locator("pre")).to_have_count(2)
                 change, undo = example.locator("pre").all_inner_texts()
-                if (module, task) in files:
+                if (module, task) == ("lc", "Link"):
+                    declaration = ("gtm datacenter /Common/qa_dc { description qa }\n"
+                                   "gtm link /Common/qa_link { datacenter /Common/qa_dc router-addresses { 192.0.2.36 } }\n")
+                    assert example.locator("pre").first.text_content() == declaration
+                    assert undo == "delete gtm link /Common/qa_link\ndelete gtm datacenter /Common/qa_dc"
+                    expect(example).to_contain_text("GTM automatically saves this change to bigip_gtm.conf")
+                    expect(example).to_contain_text("Rollback removes the link before the data center")
+                elif (module, task) in files:
                     kind = ("sys application template /Common/qa_template" if module == "app"
                             else "ltm lsn-pool /Common/qa_lsn" if module == "cgnat"
                             else "security anti-fraud profile /Common/qa_fraud" if module == "fps"
@@ -410,6 +425,11 @@ def walkthrough(args, token, additional, modules):
                     if module == "cgnat":
                         expect(flow).to_contain_text("only CGNAT and LTM")
                         assert ("translation-port-range 4000-5000" in change) == (task == "Translation settings")
+                    elif module == "lc":
+                        expect(flow).to_contain_text("only GTM and LTM at nominal level")
+                        expect(flow).to_contain_text("LC must be unprovisioned (level none)")
+                        assert flow.locator("#flowContent > pre").first.text_content() == declaration
+                        assert flow.locator("#flowContent > pre").last.text_content() == undo
                     elif module == "fps":
                         expect(flow).to_contain_text("only FPS and LTM at nominal level")
                         assert flow.locator("#flowContent > pre").first.text_content() == kind + " { description qa }\n"
@@ -428,7 +448,7 @@ def walkthrough(args, token, additional, modules):
                 page.once("dialog", lambda dialog: dialog.accept())
                 click(flow, "Clear plan")
                 page.click("#allModules")
-            expected = 7 + (2 if files else 0) + (2 if args.carrier_files else 0) + int(args.fps_files) + int(args.attachment)
+            expected = 7 + (2 if files else 0) + (2 if args.carrier_files else 0) + int(args.fps_files) + int(args.link_files) + int(args.attachment)
             assert set(proposals) == fixed and len(set(proposals.values())) == expected
             assert proposals[("afm", "DoS profile")] == proposals[("security", "DoS protection")]
             assert proposals[("apm", "Access policy")] == proposals[("apm", "Access profile")]
@@ -477,6 +497,7 @@ def main():
     parser.add_argument("package", help="Extracted package directory or local image tag")
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--check-linked-record", action="store_true", help="Require the 1.07 APM worked example and draft separation")
+    parser.add_argument("--link-files", action="store_true", help="Require the fixed data center and Link Controller link pair")
     parser.add_argument("--fps-files", action="store_true", help="Require the fixed detached FPS profile selection")
     parser.add_argument("--attachment", action="store_true", help="Require the fixed return-only iRule attachment")
     parser.add_argument("--carrier-files", action="store_true", help="Require both fixed CGNAT pool selections")
@@ -488,6 +509,8 @@ def main():
     args = parser.parse_args()
     if args.attachment and not args.ve107:
         parser.error("--attachment requires --ve107")
+    if args.link_files and not args.paired_files:
+        parser.error("--link-files requires --paired-files")
     if args.fps_files and not args.paired_files:
         parser.error("--fps-files requires --paired-files")
     if args.carrier_files and not args.paired_files:

@@ -3,7 +3,7 @@ import {comparisonFor,taskComparison} from './task-comparison.mjs';
 import {planActions} from './plan-actions.mjs';
 import {surveyReview,moduleRequirement,moduleGuidance} from './survey-review106.mjs';
 import {extendedOperation,extendedQualified,moduleScoped,moduleProfile} from './extended-operations.mjs';
-import {ve107Form,ve107Proposal,ve107Profile,ve107Requirement,ve107Levels,file107Module} from './ve-scope107.mjs';
+import {ve107Form,ve107Proposal,ve107Profile,ve107Requirement,ve107Levels,file107Profile} from './ve-scope107.mjs';
 import {declarationReview} from './declaration-review.mjs';
 import {recordedBatch,editorRows,profileRows,routeRows} from './recorded-batches.mjs';
 import {generatedRecovery,boundRecovery,combinedConstraint} from './rollback-evidence.mjs';
@@ -401,8 +401,8 @@ export function prepare(edits,levels=new Map()){
   const form=ve107Proposal(edits);
   if(!form)return {changes:[],holds:['Choose one fixed configuration without edits or additional tasks. Keep the access policy and profile together, in that order.'],rollbackOrder:[]};
   const holds=ve107Levels(levels,form)?[]:['Check provisioning. '+(form.requirement??ve107Requirement)];
-  const requiredModule=file107Module(form.family);
-  const reviewDependencies=requiredModule?[requiredModule,'ltm']:form.merge||form.family==='attach'?ve107Profile.filter(id=>id==='ltm'||levels.get(id)==='nominal'):ve107Profile;
+  const profile=file107Profile(form.family);
+  const reviewDependencies=profile??(form.merge||form.family==='attach'?ve107Profile.filter(id=>id==='ltm'||levels.get(id)==='nominal'):ve107Profile);
   const changes=[];
   for(const [i,{module,task,object,value}] of form.rows.entries()){
    const adapter={...contract(module,task),extension:true,mode:'fixed',reviewDependencies,

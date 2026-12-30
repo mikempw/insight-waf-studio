@@ -68,14 +68,16 @@ const fileSelections=[
  ['template',['app','Template']],
  ['lsn',['cgnat','LSN pool']],
  ['napt',['cgnat','Translation settings']],
- ['fps',['fps','Protection profile']]
+ ['fps',['fps','Protection profile']],
+ ['link',['lc','Link']]
 ];
 const profiles=[['asm','ltm'],['apm','ltm']];
+const linkProfiles=[['gtm','ltm']];
 const fpsProfiles=[['fps','ltm']];
 const carrierProfiles=[['cgnat','ltm']];
 const carrier=family=>['lsn','napt'].includes(family);
 function fileGroup(family,choices){
- const allowed=family==='fps'?fpsProfiles:carrier(family)?carrierProfiles:profiles;
+ const allowed=family==='link'?linkProfiles:family==='fps'?fpsProfiles:carrier(family)?carrierProfiles:profiles;
  const entry=file107Dispatch('studio-file107-'+family);
  check(entry.family===family&&same(entry.choices.map(identity),choices));
  const {id,merge,undo,scope}=entry;
@@ -88,9 +90,13 @@ function fileGroup(family,choices){
   const rows=compileProposal(form.id);
   check(rows.length===1&&rows[0].family==='paired107'&&rows[0].id===family&&rows[0].command===id&&
    same(identity(rows[0]),choices[0])&&rows[0].merge===merge&&rows[0].key===entry.key&&
-   same(inverseLines(rows,undo),[undo]));
+   same(inverseLines(rows,undo),family==='link'?undo.split('\n'):[undo]));
   for(const profile of allowed){
    const provisioned=new Map(profile.map(name=>[name,'nominal']));
+   if(family==='link'){
+    check(prepare(form.rows,provisioned).holds.length>0);
+    provisioned.set('lc','none');
+   }
    const {changes,holds,rollbackOrder}=prepare(form.rows,provisioned);
    const [row]=changes;
    check(!holds.length&&changes.length===1&&same(identity(row),choice)&&row.adapter.mode==='fixed'&&
@@ -101,8 +107,8 @@ function fileGroup(family,choices){
     check(pairedState(rows,state,held)===true);
    }
   }
-  const alternatives=[...profiles,...carrierProfiles,...fpsProfiles].filter(profile=>!allowed.includes(profile));
-  for(const conflicting of [active,['ltm'],['afm','asm','ltm'],['asm','fps','ltm'],...alternatives]){
+  const alternatives=[...profiles,...carrierProfiles,...fpsProfiles,...linkProfiles].filter(profile=>!allowed.includes(profile));
+  for(const conflicting of [active,['ltm'],['afm','asm','ltm'],['asm','fps','ltm'],['gtm','lc','ltm'],...alternatives]){
    check(prepare(form.rows,new Map(conflicting.map(name=>[name,'nominal']))).holds.length>0);
    let rejected=false;
    try{pairedState(rows,'STUDIO107 '+family+' '+conflicting.join(',')+' ABSENT COMPLETE\n',false)}
@@ -111,7 +117,7 @@ function fileGroup(family,choices){
   }
   check(requireExtendedQualification(rows)===true);
  }
- return {family,tasks:choices.map(([module,task])=>({module,task})),merge,undo,scope,...(family==='fps'||carrier(family)?{profiles:allowed.map(p=>[...p])}:{})};
+ return {family,tasks:choices.map(([module,task])=>({module,task})),merge,undo,scope,...(family==='link'||family==='fps'||carrier(family)?{profiles:allowed.map(p=>[...p])}:{})};
 }
 
 export function pairedFiles107(){
@@ -125,7 +131,7 @@ export function pairedFiles107(){
  const rowCount=groups.reduce((n,group)=>n+group.tasks.length,0);
  const complete=groups.length===enabled.length&&offered.length===rowCount;
  const status=!complete?'HOLD':enabled.length?'VERIFIED':'DISABLED';
- return {status,verified:status==='VERIFIED',enabled,profiles:[...profiles,...(enabled.some(carrier)?carrierProfiles:[]),...(enabled.includes('fps')?fpsProfiles:[])].map(p=>[...p]),level:'nominal',rowCount,groups,
+ return {status,verified:status==='VERIFIED',enabled,profiles:[...profiles,...(enabled.some(carrier)?carrierProfiles:[]),...(enabled.includes('fps')?fpsProfiles:[]),...(enabled.includes('link')?linkProfiles:[])].map(p=>[...p]),level:'nominal',rowCount,groups,
   limitation:'Only the exact detached files listed here are covered on standalone VE copies. Each requires an enrolled target check. Traffic, arbitrary merge files and packaged delivery are outside this evidence.'};
 }
 

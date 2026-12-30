@@ -1,8 +1,8 @@
 # Studio 1.07 VE status
 
-**Thirteen specific examples completed a committed change and rollback on both VEs.** They relate to sixteen of the [41 original open forms](VE-BACKLOG-106.md) because rows 7 and 8 select the same declaration, rows 15 and 16 issue the same command and rows 17 and 18 run as a linked pair. The other 25 forms still lack a paired result for the requested change. None of these results grants general production deployment.
+**Fourteen specific examples completed a committed change and rollback on both VEs.** They relate to seventeen of the [41 original open forms](VE-BACKLOG-106.md) because rows 7 and 8 select the same declaration, rows 15 and 16 issue the same command and rows 17 and 18 run as a linked pair. The other 24 forms still lack a paired result for the requested change. None of these results grants general production deployment.
 
-In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-107.md#deploy-a-fixed-configuration-on-an-enrolled-ve) on the sixteen paired rows. Changes to names, values, bindings or combinations still require separate qualification.
+In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-107.md#deploy-a-fixed-configuration-on-an-enrolled-ve) on the seventeen paired rows. Changes to names, values, bindings or combinations still require separate qualification.
 
 ## What counts
 
@@ -19,7 +19,9 @@ In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-1
 
 - [Two attended iRule attachments](evidence/attachment-107-live.json) covered an existing HTTP service. Each VE returned the expected response 16 times before attachment, 16 times with the rule and 16 times after detachment. Studio checked that the rule still existed before removing the test service.
 
-Of the **25 open rows**, two preview `bigip.conf` declarations (30, 32), two preview commands (2, 29) and 21 compare inputs locally. These previews remain outside deployment.
+- [Two detached link trials](evidence/link-107-live.json) created the data center and its link on GTM and LTM copies with LC unprovisioned. Studio checked the generated fields, validated the inverse on the changed state and confirmed restoration of the running configuration and GTM autosave after rollback.
+
+Of the **24 open rows**, one previews a `bigip.conf` declaration (32), two preview commands (2, 29) and 21 compare inputs locally. These previews remain outside deployment.
 
 The [first correction checks](evidence/remedy-107-controls.json) covered 34 cases per VE. The [expanded run](evidence/remedy-107-exact.json) repeated those 34 and added 12 declarations. Both VEs accepted the same 15 of 24 declarations for merge validation. No command passed the forward check in either run. [See the paired outcomes](VE-QUALIFICATION-107.md#paired-correction-checks) for the rejected and inconclusive cases. Neither run committed a change or demonstrated rollback.
 
@@ -50,7 +52,7 @@ Numbers and names follow the original backlog. Gaps in numbering preserve its re
 | 21 | swg | URL filter | **Paired** detached APM filter with a description on all three platforms. | Provision SWG and test categories, fallback and restoration of the assigned filter. |
 | 22 | swg | Access profile | The APM original rejected both standalone and linked profiles. | Confirm SWG allocation, associations and authentication. Restore the previous gateway binding. |
 | 29 | gtm | DNS listener | [Both GTM copies](evidence/listener-107-controls.json) validated the wizard command with its VLAN and rejected missing dependencies and a duplicate. Same-batch removal failed. | Validate removal on the committed state. Test UDP and TCP answers and cleanup. |
-| 30 | lc | Link | Both VEs rejected the standalone link with `01070178:3`. Including its data center first passed merge validation. | Confirm LC provisioning, gateway reachability, monitoring and dependency-ordered cleanup. |
+| 30 | lc | Link | **Paired** [data center and detached GTM link](LC-LAB-107.md). Both VEs rejected the standalone link with `01070178:3`. The fixed file creates its data center first. Rollback removes the link first. | Verify LC entitlement, gateway reachability, monitoring and routing failover separately. |
 | 31 | lc | Inbound load balancing | No measured multi-link selection. | Test selection, withdrawal and recovery. Restore the original routing. |
 | 32 | pem | Enforcement policy | Both VEs accepted the gate rule declaration. The commands failed staging and the six-module copy reported an unlicensed PEM feature. | Confirm entitlement and startup, then verify rule order, session behavior and removal. |
 | 33 | pem | Subscriber profile | The policy example did not exercise subscriber state. | Verify licensed identity lookup, unmatched sessions, expiry and association cleanup. |

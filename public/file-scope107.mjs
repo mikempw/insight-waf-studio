@@ -1,6 +1,6 @@
 // Selection metadata only. IDs are internal lookup tokens, never TMSH.
 // The controller must independently bind the file, target and inverse.
-export const pairedFileFamilies=Object.freeze(['rule','template','lsn','napt','fps']);
+export const pairedFileFamilies=Object.freeze(['rule','template','lsn','napt','fps','link']);
 
 function fixed(family,kind,object,value,labels,body,scope){
  const key=kind+' '+object;
@@ -27,7 +27,15 @@ export const file107Entries=Object.freeze([
   'One detached NAPT pool on an unused documentation subnet. Translation ports are 4000 through 5000 and the client connection limit is 100. No traffic is included.'),
  fixed('fps','security anti-fraud profile','/Common/qa_fraud','qa',
   [['fps','Protection profile']],'{ description qa }',
-  'One detached FPS profile with description qa. No listener attachment, alert delivery or traffic protection is included.')
+  'One detached FPS profile with description qa. No listener attachment, alert delivery or traffic protection is included.'),
+ Object.freeze({
+  family:'link',id:'studio-file107-link',key:'gtm link /Common/qa_link',
+  merge:'gtm datacenter /Common/qa_dc { description qa }\n'+
+   'gtm link /Common/qa_link { datacenter /Common/qa_dc router-addresses { 192.0.2.36 } }\n',
+  undo:'delete gtm link /Common/qa_link\ndelete gtm datacenter /Common/qa_dc',
+  scope:'Create the data center first, then the link. Start with no GTM links or data centers. GTM automatically saves this change to bigip_gtm.conf. Rollback removes the link before the data center. Gateway reachability, monitoring and traffic failover require separate tests.',
+  choices:Object.freeze([Object.freeze({file107:true,module:'lc',task:'Link',object:'/Common/qa_link',value:'/Common/qa_dc'})])
+ })
 ]);
 
 export function file107Form(module,task){

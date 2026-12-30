@@ -150,6 +150,7 @@ export function planActions(parent,api,change,current=()=>true,target=null,selec
  function show(r){
   const {receipt,status,delivery}=r;
   const file=file107Dispatch(r.change);
+  const link=file?.family==='link';
   if(delivery){
    const {mode,state,last}=delivery;
    const ready=state==='READY';
@@ -179,6 +180,7 @@ export function planActions(parent,api,change,current=()=>true,target=null,selec
    else if(fileToken(r.change))add('p','Unrecognized configuration file. Check the controller version.');
    else if(typeof r.change==='string'&&r.change){add('strong','Reviewed change');add('pre',r.change)}
    if(typeof r.undo==='string'&&r.undo){add('strong','Reviewed rollback');add('pre',r.undo)}
+   if(link)add('p','GTM can save the link and data center automatically. Compare bigip_gtm.conf with the recorded baseline.');
    add('p','Do not run these commands or retry a write. Preserve the journal and compare it with the running configuration and service health.');
    return;
   }
@@ -203,7 +205,9 @@ export function planActions(parent,api,change,current=()=>true,target=null,selec
    if(status==='REVIEWED'&&target&&target!==r.management){
     add('p','This controller is enrolled for a different BIG-IP. Return to Targets and check the management address.');
    }else if(status==='REVIEWED'&&r.change===change){
-    add('p',file?
+    add('p',link?
+     'MCPD validated the merge file. Studio must check both new objects and validate deletion of the link before its data center.':
+     file?
      'MCPD validated the merge file. The lab verified recovery separately. After creation, Studio must confirm the new state and validate the rollback command before retaining the change.':
      fixed?.separate?
      'MCPD validated creation. The lab verified recovery separately. After creation, Studio must confirm the new state and validate the rollback commands before retaining the change.':
@@ -211,11 +215,14 @@ export function planActions(parent,api,change,current=()=>true,target=null,selec
      'Studio checked the selected fields and their inverse. MCPD validated the change and combined rollback. The configured service probe passed.':
      'Strict Rust and WebAssembly checks passed. MCPD validated the change and combined rollback. The service is healthy.');
     for(const risk of r.risks)add('p',risk.reason);
-    add('p','Approval expires in five minutes. This changes the running configuration only. Confirm the target, maintenance window and '+(r.probeChanges?'expected service response change.':'expected service response.'));
+    const effect=link?'GTM automatically saves both objects to bigip_gtm.conf.':'This changes the running configuration only.';
+    add('p','Approval expires in five minutes. '+effect+' Confirm the target, maintenance window and '+(r.probeChanges?'expected service response change.':'expected service response.'));
     if(!delivery||delivery.state==='READY')action('Approve and deploy to '+r.management,'deploy',{receipt},
      {receipt,change,undo:r.undo,management:r.management,service:r.service});
    }else if(status==='RETAINED'){
-    add('p','Readback and service checks passed at deployment. The startup configuration is unchanged.');
+    add('p',link?
+     'GTM saved both objects in bigip_gtm.conf. Rollback must restore the original file and running configuration. The service check does not test the gateway.':
+     'Readback and service checks passed at deployment. The startup configuration is unchanged.');
     if(!delivery||delivery.state==='READY')action('Roll back on '+r.management,'rollback',{receipt});
    }
   }else if(status==='RECOVERED_FAILURE')add('p','Studio restored the original state and confirmed service recovery after a failed '+(r.reason==='SERVICE'?'service':'readback')+' check.');

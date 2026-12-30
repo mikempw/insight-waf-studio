@@ -4,7 +4,7 @@ This is a development record for the [original 41 VE forms](VE-BACKLOG-106.md). 
 
 ## What passed
 
-**16 of 41 forms now have paired results for thirteen distinct fixed changes.** The table below covers the first seven configurations. The [detached file tests](#detached-file-tests) cover the iRule and template. The [CGNAT trials](#cgnat-provisioning-and-recovery) cover the two pool declarations. The [FPS profile](#fps-profile) ran separately. The [status table](VE-STATUS-107.md) lists each remaining gap.
+**17 of 41 forms now have paired results for fourteen distinct fixed changes.** The table below covers the first seven configurations. The [detached file tests](#detached-file-tests) cover the iRule and template. The [CGNAT trials](#cgnat-provisioning-and-recovery) cover the two pool declarations. The [FPS profile](#fps-profile), [HTTP rule attachment](#existing-irule-attachment) and [detached GTM link](#detached-gtm-link) ran separately. The [status table](VE-STATUS-107.md) lists each remaining gap.
 
 The same worker build (`9822dc0`) produced [six paired protection receipts](evidence/protection-107-live.json) and the controller produced [four DNS receipts](evidence/cache-107-live.json). The later [six controller receipts](evidence/detached-107-live.json) add the empty application service, DoS profile and linked access pair. In total **22 committed transactions across seven specific examples** restored their baselines. See the [41-row tracker](VE-STATUS-107.md) for remaining work. No larger configuration, combined change or production adapter inherits their results.
 
@@ -18,7 +18,7 @@ The same worker build (`9822dc0`) produced [six paired protection receipts](evid
 | 17, 18 | One APM policy and profile transaction | Controller restored | Controller restored | Listener, sessions, external storage and packaged delivery |
 | 21 | Detached APM URL filter with the measured description | Linux, Windows, Docker restored | Linux, Windows, Docker restored | SWG provisioning, assignment and filtering |
 
-The [41-row regression](test/ve107-matrix.test.mjs) checks the generator, local comparisons and refusal behavior. The wizard offers a separate fixed choice on sixteen rows including five distinct file proposals. Of the remaining 25, **two preview configuration files, two preview TMSH commands and 21 compare inputs locally**. None of these 25 has paired evidence of committed deployment and rollback. The [original matrix](VE-BACKLOG-106.md) preserves the earlier classifications.
+The [41-row regression](test/ve107-matrix.test.mjs) checks the generator, local comparisons and refusal behavior. The wizard offers a separate fixed choice on seventeen rows including six distinct file proposals. Of the remaining 24, **one previews a configuration file, two preview TMSH commands and 21 compare inputs locally**. None of these 24 has paired evidence of committed deployment and rollback. The [original matrix](VE-BACKLOG-106.md) preserves the earlier classifications.
 
 ## Existing iRule attachment
 
@@ -38,9 +38,15 @@ After these trials both original disks were back in service, management access w
 
 At `7fa3954`, Chrome walked through 62 wizard tasks on disposable Windows, Linux and Docker controllers. It checked 12 fixed selections, nine distinct proposals, worker readiness, error handling, sign-out and cleanup. Docker used a local QA image layered on `9822dc0`. These browser tests did not deploy to a VE or certify a release image.
 
+## Detached GTM link
+
+[Two attended controller trials](evidence/link-107-live.json) covered one exact configuration on isolated standalone copies of F5BIGIP1 and F5BIGIP2. Each copy had only GTM and LTM at nominal level with LC unprovisioned. The fixed file creates `/Common/qa_dc` before `/Common/qa_link`. The editable link preview still assumes an existing data center.
+
+GTM saves this change automatically. Studio checked the running state and `/config/bigip_gtm.conf`, validated the inverse after creation and removed the link before its data center. Both trials restored their own running and saved baselines. [The recovery checks](LC-LAB-107.md#gtm-autosave-and-recovery) cover the two detached objects only. The trials did not exercise gateway reachability, monitoring, traffic failover, packaged delivery or a provisioned LC module.
+
 ## Deploy a fixed configuration on an enrolled VE
 
-Use standalone TMOS 17.5.1.6 build 0.0.25. For the detached protection profile, use only FPS and LTM nominal. For either CGNAT pool, use exactly CGNAT and LTM at nominal level. For the fixed attachment, detached iRule or application template, use only ASM and LTM or only APM and LTM at nominal level. For the seven command proposals in the table, use exactly APM, ASM and LTM at nominal level. The controller needs Temporal, a matching enrollment and a healthy HTTP service to check.
+Use standalone TMOS 17.5.1.6 build 0.0.25. For **LC → Link**, use only GTM and LTM nominal with LC explicitly at level none. Start with no GTM links or data centers. GTM writes the change to disk automatically. For the detached protection profile, use only FPS and LTM nominal. For either CGNAT pool, use exactly CGNAT and LTM at nominal level. For the fixed attachment, detached iRule or application template, use only ASM and LTM or only APM and LTM at nominal level. For the seven command proposals in the table, use exactly APM, ASM and LTM at nominal level. The controller needs Temporal, a matching enrollment and a healthy HTTP service to check.
 
 1. Start an empty **Configure a BIG-IP** plan. Select a task from the table, Rule attachment or a fixed file example and open **Fixed configuration tested on both VEs**.
 2. Check the object names and the recovery commands. Choose **Add fixed configuration**. Your editable draft stays separate. Either DoS label selects the same change. Either APM label adds both objects in dependency order.
@@ -188,7 +194,7 @@ The two runs yielded 160 observations across both VEs. Each VE saw 46 distinct c
 | 19 | The LDAP commands stopped at staging on ASM + LTM. APM + LTM returned `01071175:3` without an administrator DN and `01071176:3` after adding it. Both VEs returned `01071176:3` for a declaration with the DN alone. Adding a temporary on-device bind value and disabling pool use passed. No directory login was attempted. |
 | 20 | All five per-request type spellings stopped at staging. ASM + LTM reported an unexpected token and APM + LTM reported invalid syntax. |
 | 29 | The minimal DNS listener and the wizard listener with and without its VLAN were inconclusive. The earlier discarded transaction remains separate evidence. |
-| 30 | All three link commands stopped at staging. A link referencing an absent data center returned `01070178:3`. Defining the data center first passed. The wizard preview assumes that dependency already exists. |
+| 30 | All three link commands stopped at staging. A link referencing an absent data center returned `01070178:3`. Defining the data center first passed. The editable wizard preview assumes that dependency already exists. The separate [fixed proposal](#detached-gtm-link) includes it. |
 | 32, 34, 35, 39 | The PEM, CGNAT and FPS commands stopped at staging. Both VEs accepted the description-only and gate-rule PEM declarations, the members-only pool, the NAPT pool with port range `4000-5000` and both detached FPS descriptions. The NAPT range `4000:5000` was inconclusive. No merge check establishes a module entitlement or service behavior. |
 
 Rows 7, 8, 30, 32, 34, 35 and 39 now offer **Download declaration for offline review**. Inspect the prerequisites before using the file. Only the recorded inputs have appliance results. Rows 2, 9 and 29 retain command previews. All ten previews stay out of deployment.
@@ -218,7 +224,7 @@ The complete example rejects every request. Keep it off production listeners. Th
 - Both appliance exports for fixture 44 showed blocking mode despite a request for transparent mode. The editor blocks the exact merge and flags related edits. In the [two-stage offline check](test/waf107-split.test.mjs), detached creation passes. Attachment still has incomplete policy coverage even with a matching manual undo.
 - The provisioning review orders SWG and URLDB changes to prevent a conflicting intermediate state and checks the entitlement needed to restore the old allocation. Platform reviews also reject address conflicts, inappropriate sync or traffic groups and untested sign-in fallback. A role and partition change now restores as one assignment.
 
-These are local checks. None supplies the missing paired deployment receipts for the other 25 tasks.
+These are local checks. None supplies the missing paired deployment receipts for the other 24 tasks.
 
 ## Rechecking the offline model
 
