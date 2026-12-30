@@ -95,6 +95,10 @@ tmsh(){
     echo "        dns { }"
     echo "        $proto { }"
     echo "    }"
+    echo "    mask 255.255.255.255"
+    if [[ $fault = translation ]];then echo '    translate-address enabled';else echo '    translate-address disabled';fi
+    if [[ $fault != omitted ]];then echo '    translate-port disabled';fi
+    if [[ $fault = repeated ]];then echo '    translate-port disabled';fi
     echo "    vlans {"
     echo "        qa_client"
     echo "    }"
@@ -159,7 +163,7 @@ test('GTM autosave may move during the trial but must settle to exact original b
 });
 test('bad inventory, swapped bytes, unconfirmed writes, lost reservations and rejected inverses block the trial',{skip},()=>{
  for(const [fault,status] of [['occupied',101],['vlan',107],['wide',110],['wrong',113],['ambiguous',113],
-  ['address',114],['duplicate',114],['disabled',114],['readiness',114],['inverse',115],['reservation',117]])runShell(fault,status);
+  ['address',114],['translation',114],['omitted',114],['repeated',114],['duplicate',114],['disabled',114],['readiness',114],['inverse',115],['reservation',117]])runShell(fault,status);
 });
 
 // Verify the full controller framing without any SSH calls.

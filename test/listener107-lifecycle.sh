@@ -78,7 +78,7 @@ dns_read(){
    }
    if($0=="}"){
     if(block||!seen["address"]||!seen["ip-protocol"]||!seen["port"]||!seen["profiles"]||!seen["dns"]||!seen[proto]||
-       !seen["vlans"]||!seen["client"]||!seen["vlans-enabled"])fail()
+       !seen["vlans"]||!seen["client"]||!seen["translate-address"]||!seen["translate-port"]||!seen["vlans-enabled"])fail()
     open=0;next
    }
    if(!/^    /)fail()
@@ -94,6 +94,7 @@ dns_read(){
    if($1=="address"){if(NF!=2||$2!~/^198[.]18[.]77[.]6(%0)?$/)fail();next}
    if($1=="ip-protocol"){if(NF!=2||$2!=proto)fail();next}
    if($1=="port"){if(NF!=2||($2!="53"&&$2!="domain"))fail();next}
+   if($1=="translate-address"||$1=="translate-port"){if(NF!=2||$2!="disabled")fail();next}
    if($1=="vlans-enabled"||$1=="enabled"){if(NF!=1)fail();next}
    if($1=="mask"&&NF==2&&$2=="255.255.255.255")next
    if($1~/^(creation-time|last-modified-time)$/&&NF==2&&$2~/^[0-9:-]+$/)next
