@@ -36,7 +36,7 @@ At `7fa3954`, Chrome walked through 62 wizard tasks on disposable Windows, Linux
 
 Use standalone TMOS 17.5.1.6 build 0.0.25. For the detached protection profile, use only FPS and LTM nominal. For either CGNAT pool, use exactly CGNAT and LTM at nominal level. For the detached iRule or application template, use only ASM and LTM or only APM and LTM at nominal level. For the seven command proposals in the table, use exactly APM, ASM and LTM at nominal level. The controller needs Temporal, a matching enrollment and a healthy HTTP service to check.
 
-1. Start an empty **Configure a BIG-IP** plan. Select a task from the table, detached file tests or CGNAT or FPS examples and open **Fixed configuration tested on both VEs**.
+1. Start an empty **Configure a BIG-IP** plan. Select a task from the table or one of the fixed file examples and open **Fixed configuration tested on both VEs**.
 2. Check the object names and the recovery commands. Choose **Add fixed configuration**. Your editable draft stays separate. Either DoS label selects the same change. Either APM label adds both objects in dependency order.
 3. Continue to the enrolled target. Choose **Check on enrolled BIG-IP**. Review the live result, the expected change and the rollback. The fixed option cannot overwrite existing objects.
 4. Confirm the management address and choose **Approve and deploy** only for the displayed plan. Wait for **Running configuration changed**. For a test, choose **Roll back** on the same device and wait for **Configuration and service restored**.
@@ -104,6 +104,14 @@ The [attended results](evidence/fps-107-live.json) cover exactly one detached pr
 On the first copy, readiness flags turned positive while the TMSH prompt still requested a reboot. The saved allocation already contained FPS and LTM. After restart, the initial inventory guard stopped before submission because a property query emitted a deprecation notice. Studio now recognizes that exact leading line only on scoped FPS reads and checks the complete two-profile baseline.
 
 The first submitted merge produced a 55-line object, including generated paths, headers and cookie names. The original description-only readback check stopped. No deletion was retried. Restarting the disposable copy from its unchanged saved files restored the previous state. The corrected guard checks field order, literal values, nesting and generated value syntax. It requires identical bodies from the local, namespace and root reads, and byte-for-byte agreement outside the new stanza. The paired results cover fresh runs with that check.
+
+### Evidence and recovery
+
+The first VE ran the attended MCP workflow at `a54114a`, the second at `b4142ed`. Both required a restart on the disposable copy after the new allocation was saved. The two installed profiles have the same names on both VEs, but their contents differ. A trial accepts only its own measured baseline. Controller review accepts the two recorded variants and binds the selected one to the unchanged configuration through deployment and rollback. Any other baseline requires a new measurement.
+
+Both original disks were reconnected and their temporary clones and snapshots removed. Both VEs returned to Active with a successful full configuration load. F5BIGIP1 matched its starting running and saved configuration. On F5BIGIP2 the saved files matched. The raw running digest differed after the original disk restarted. The separate comparison isolated that difference to the protected passphrase representation in SSL key objects. Key metadata, certificates, profiles and the rest of the configuration matched. This comparison does not establish key equivalence. The committed profile trials required exact raw matches on both copies.
+
+At `494d39e`, 445 Windows and 930 Linux regression tests passed with no skips. Chrome exercised all 62 tasks, 36 typed forms, 15 fixed selections and 12 distinct proposals on disposable Windows, Linux and Docker controllers. Those browser tests performed no device writes. Live MCP deployment and rollback ran separately through the Linux lab controller.
 
 ## CGNAT provisioning and recovery
 
