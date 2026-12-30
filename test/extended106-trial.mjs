@@ -80,7 +80,8 @@ export function recoveryProgram(ref){
 }
 import {stageVectors,stageDiagnostics,stageScope} from './stage106-cases.mjs';
 const stages=stageVectors();
-const detail='STAGE_(ECHO|READ|PROMPT|SYNTAX|SYNTAX_UNEXPECTED|SYNTAX_INVALID|AMBIGUOUS|ERROR|OTHER)';
+const detail='(STAGE_(ECHO|READ|PROMPT|SYNTAX|SYNTAX_UNEXPECTED|SYNTAX_INVALID|AMBIGUOUS|ERROR|OTHER)|'+
+ 'SUBMIT_(WARNING|UNAVAILABLE|SYNTAX|UNSUPPORTED|SCRIPT|ERROR|FAILURE|OTHER|WHITESPACE))';
 export function stageProgram(ref){
  check(arguments.length===1&&['asm,ltm','apm,ltm'].includes(ref?.modules)&&!ref.disposableCopy);
  check(stageScope()==='7d5ed4f5ae4c54cc4485675dd59547197af25f7b60991e97d99e60b022be037e');

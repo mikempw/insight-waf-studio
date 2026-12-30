@@ -42,7 +42,25 @@ export function stageDiagnostics(probe){
         esac
         decision=INCONCLUSIVE
         break`)
+  // Preserve the narrow success and single-rejection rules. For an
+  // unclassified validate-only response return only a closed category.
+  .replace("    fi\n    fi\n    send_line 'delete cli transaction'",`      if [[ "$decision" = INCONCLUSIVE ]]; then
+      case "$response" in
+        *[Ww][Aa][Rr][Nn][Ii][Nn][Gg]*) failure=SUBMIT_WARNING ;;
+        *[Nn]ot\\ provisioned*|*[Nn]ot\\ licensed*) failure=SUBMIT_UNAVAILABLE ;;
+        *[Ss]yntax*) failure=SUBMIT_SYNTAX ;;
+        *[Nn]ot\\ supported*|*[Uu]nsupported*) failure=SUBMIT_UNSUPPORTED ;;
+        *[Ss]cript*|*[Tt][Cc][Ll]*) failure=SUBMIT_SCRIPT ;;
+        *[Ee]rror*) failure=SUBMIT_ERROR ;;
+        *[Ff]ail*) failure=SUBMIT_FAILURE ;;
+        *[![:space:]]*) failure=SUBMIT_OTHER ;;
+        *) failure=SUBMIT_WHITESPACE ;;
+      esac
+      fi
+    fi
+    fi
+    send_line 'delete cli transaction'`)
   .replace('  echo "$decision"','  echo "${failure:-$decision}"');
- if(!classified.includes('failure=STAGE_OTHER')||!classified.includes('echo STAGE_READ'))throw Error('CLASSIFICATION');
+ if(!classified.includes('failure=SUBMIT_OTHER')||!classified.includes('failure=STAGE_OTHER')||!classified.includes('echo STAGE_READ'))throw Error('CLASSIFICATION');
  return probe.slice(0,probe.indexOf('interactive_check()'))+classified+probe.slice(probe.indexOf('# This diagnostic'));
 }

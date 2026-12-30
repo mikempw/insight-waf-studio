@@ -116,6 +116,19 @@ fake(){
  const repeated=spawnSync(bash,['--noprofile','--norc'],{input:[fake,classified,...tests].join('\n'),encoding:'utf8',timeout:20000});
  assert.equal(repeated.status,0,repeated.stderr+repeated.stdout);
  assert.deepEqual(repeated.stdout.trim().split(/\r?\n/),rows.flatMap(()=>['STAGE_SYNTAX','STAGE_OTHER','REJECTED 01020036:3','CLEAN']));
+ const categories=[
+  ['Warning: private 01020036:3: warning','WARNING'],['not licensed','UNAVAILABLE'],
+  ['Syntax Error','SYNTAX'],['not supported','UNSUPPORTED'],['Tcl text','SCRIPT'],
+  ['Error','ERROR'],['failed','FAILURE'],['private','OTHER'],['   ','WHITESPACE']
+ ];
+ const prompt=fake.replace("if [[ \"$fault\" = reject ]]; then message='01020036:3: validation only'; fi",'message=$example');
+ assert.notEqual(prompt,fake);
+ const [,f,u]=rows.at(-1);
+ const examples=categories.map(([msg])=>"example='"+msg+"'\ninteractive_check \"$forward\" || exit 1");
+ const diagnostic=spawnSync(bash,['--noprofile','--norc'],{
+  input:[prompt,classified,"forward='"+f+"'","inverse='"+u+"'",...examples].join('\n'),encoding:'utf8',timeout:20000});
+ assert.equal(diagnostic.status,0,diagnostic.stderr);
+ assert.deepEqual(diagnostic.stdout.trim().split(/\r?\n/),categories.map(([,id])=>'SUBMIT_'+id));
 });
 
 test('staging diagnostics only probe the pinned fixed cases on the original profiles',()=>{
