@@ -31,6 +31,7 @@ const root=userInfo().homedir+'/.local/state/insight-studio';
 export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
   'listener107-survey.mjs','rc29-dns-lab.mjs','listener107-lifecycle.mjs','listener107-lifecycle.sh','listener107-dns.mjs',
+  'waf107-bind.mjs','waf107-bind.sh',
   'waf107-merge.mjs','waf107-merge.sh','waf107-mode.mjs','waf107-split.mjs',
   '../offline/src/interactive.sh','../public/offline-worker.js','ltm-service.mjs','ltm-inputs.mjs',
   'attachment107-grant.mjs','attachment107-inventory.mjs','../lib/attachment107-inventory.mjs','attachment107-http.mjs','attachment107-lifecycle.mjs',
@@ -181,6 +182,28 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   check(current()&&seq===2+2*listenerVectors().length&&result.scope===fixture&&result.cleanup===true&&
    result.status==='DISCARDED'&&result.validationOnly===true&&result.rollbackVerified===false&&
    result.trafficVerified===false&&result.productionApproved===false&&result.deploymentEnabled===false);
+  record(key+'-result',result);
+  return result;
+ }
+ if(step==='waf-split'){
+  check(scope==='workflow94'&&side==='1'&&current()&&grant.expires>Date.now()+1050000);
+  const {wafBindTarget,wafBindFixture,wafBindTrial}=await import('./waf107-bind.mjs');
+  const fixture=wafBindFixture(),ref=wafBindTarget(grant,side,step),key=step+side;
+  record(key+'-intent',{side,step,fixture:grant.wizardFixture});
+  const guards=[];
+  const result=await isolatedModule(links[index],index,ref,'guard',async(guest,client,confirm)=>
+   wafBindTrial(guest,async action=>{
+    check(current());await confirm();check(current());
+    guards.push(action);
+    record(key+'-guard-'+guards.length,{action,fixture});
+    return true;
+   },ref));
+  check(current()&&same(guards,['BEGIN','CREATE','ATTACH','DETACH','REMOVE','RESTORED '+(result.reconciled?'yes':'no')])&&
+   result.scope===fixture&&result.status==='RESTORED'&&result.cleanup===true&&result.disposableCopy===true&&
+   result.policyUnchanged===true&&same(result.enforcementModes,Array(3).fill('transparent'))&&
+   same(result.postStateInverses,['CLEAN','CLEAN'])&&result.strictService==='REVIEW'&&
+   result.offlineRollbackVerified===false&&result.trafficVerified===false&&
+   result.productionApproved===false&&result.deploymentEnabled===false);
   record(key+'-result',result);
   return result;
  }
