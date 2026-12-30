@@ -45,6 +45,19 @@ export function combinedTarget(grant,side,step,fixtures){
  check(!Object.hasOwn(grant,'moduleWorker'));
  return target(grant,side,step,combinedScope(side,step,grant.moduleTrial,fixtures),trialProfile);
 }
+// Validate isolated copies on their original profiles. These two merge
+// fixtures never reprovision either VE or accept a caller-supplied file.
+export function fileScope107(side,step,ref,fixture){
+ check(['1','2'].includes(side)&&['rule-lifecycle','template-lifecycle'].includes(step)&&digest(fixture)&&
+  ref?.modules===['asm,ltm','apm,ltm'][+side-1]&&ref.disposableCopy===true);
+ return hash(JSON.stringify(['107/file-copy',side,step,ref,fixture]));
+}
+export function fileTarget107(grant,side,step,fixture){
+ check(!Object.hasOwn(grant,'moduleWorker'));
+ const ref=target(grant,side,step,fileScope107(side,step,grant.moduleTrial,fixture),grant.moduleTrial.modules);
+ check(ref.saved===grant.references[+side-1].saved);
+ return ref;
+}
 function target(grant,side,step,fixture,after=qualifiedProfile){
  const index=+side-1;
  const {references,moduleTrial:ref}=grant;

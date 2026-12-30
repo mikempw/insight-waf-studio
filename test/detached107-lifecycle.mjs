@@ -9,7 +9,9 @@ import {createInterface} from 'node:readline';
 import {isDeepStrictEqual as same} from 'node:util';
 import {hash,submitProgram} from '../lib/live-verify.mjs';
 import {openGuest} from '../lib/plan-runtime.mjs';
-import {combinedSurveyProgram,vectors} from './module106-survey.mjs';
+import {rule107,ruleInventory} from '../lib/rule107-inventory.mjs';
+import {fixedTemplate107,templateInventory} from '../lib/template107.mjs';
+import {originalProgram,combinedSurveyProgram,vectors} from './module106-survey.mjs';
 import {accessVectors} from './access107.mjs';
 import {linkedInventory} from './linked107-inventory.mjs';
 import {detachedInventory} from './detached107-inventory.mjs';
@@ -20,11 +22,21 @@ const check=(ok,code='DETACHED_LIFECYCLE_SCOPE')=>{if(!ok)throw Error(code)};
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8').replaceAll('\r\n','\n');
 const guestBody=read('detached107-lifecycle.sh');
 const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
+const fileBody=read('file107-merge.sh');
+const isFile=family=>family==='rule'||family==='template';
 const used=new Set();
 let busy=false;
 // Detached namespace observations only. This profile has ASM but no
 // dedicated dos provisioning. No templates or service bindings are tested.
 function fixture(family){
+ if(isFile(family)){
+  const rule=family==='rule';
+  const object=rule?rule107.key:'sys application template /Common/qa_template';
+  const create=rule?rule107.merge:fixedTemplate107;
+  check(create.startsWith(object+' {')&&create.endsWith('}\n'));
+  return {object,create,remove:'delete '+object,combined:'MERGE_ONLY',
+   inventory:rule?ruleInventory():templateInventory()};
+ }
  check(['app','dos','linked'].includes(family)&&trialProfile==='apm,asm,ltm');
  if(family==='linked'){
   const policy='apm policy access-policy /Common/qa_access',profile='apm profile access /Common/qa_ap';
@@ -51,6 +63,8 @@ function fixture(family){
 export function detachedLifecycleScope(family){
  check(arguments.length===1);
  const {create,remove,combined,inventory}=fixture(family);
+ if(isFile(family))return hash(JSON.stringify(['107/merge-lifecycle',family,create,remove,
+  hash(inventory),hash(fileBody),hash(guestBody)]));
  return hash(JSON.stringify(['107/detached-lifecycle',trialProfile,family,create,remove,combined,
   hash(inventory),hash(guestBody)]));
 }
@@ -60,12 +74,14 @@ function part(program,first,last){
  return program.slice(start,end);
 }
 export function detachedLifecycleProgram(ref,family){
- check(arguments.length===2&&ref?.disposableCopy===true&&ref.modules===trialProfile&&
+ check(arguments.length===2&&ref?.disposableCopy===true&&
+  ref.modules===(isFile(family)?(ref.name==='F5BIGIP1'?'asm,ltm':'apm,ltm'):trialProfile)&&
   ['F5BIGIP1','F5BIGIP2'].includes(ref.name)&&same(Object.keys(ref).sort(),
    ['boot','config','disposableCopy','modules','name','point','running','saved','target'])&&
   [ref.boot,ref.config,ref.point,ref.running,ref.saved,ref.target].every(hex));
  const {create,remove,object,combined,inventory}=fixture(family);
- const levels=part(combinedSurveyProgram(ref),'\nlevels(){','\nunchanged(){');
+ const {boot,running,saved,modules}=ref;
+ const levels=part(isFile(family)?originalProgram({boot,running,saved,modules}):combinedSurveyProgram(ref),'\nlevels(){','\nunchanged(){');
  // Drain failover output. An early grep -q match can close a pipe while
  // tmsh is still writing and turn a successful guard into SIGPIPE.
  const lock=read('../lib/live-guard.sh').replace(/commit_current\(\)\{[\s\S]*?\n\}\n/,'')
@@ -75,7 +91,7 @@ export function detachedLifecycleProgram(ref,family){
   .replace('coproc LAB { /bin/script','coproc LAB { timeout -k 2 35 /bin/script')
   .replace('stty cols 2048; tmsh -q','stty cols 2048; timeout --foreground -k 1 30 tmsh -q');
  const count=family==='linked'?2:1;
- const [first,second='']=create.split('\n'),[del,delSecond='']=remove.split('\n');
+ const [first,second='']=isFile(family)?[hash(create)]:create.split('\n'),[del,delSecond='']=remove.split('\n');
  const commit=submitProgram().replace('(( $# == 1 ))','(( $# == '+count+' ))').replace('commit_priority() (','commit_detached() (')
   .replace('guard_submission && send_line','guard_submission "$@" && send_line');
  check(lock.includes('guard_snapshot(){')&&!lock.includes('commit_current')&&
@@ -83,10 +99,14 @@ export function detachedLifecycleProgram(ref,family){
   validate.includes('timeout -k 2 35')&&validate.includes('timeout --foreground')&&
   commit.includes('commit_detached() (\n  (( $# == '+count+' ))')&&
   commit.includes('guard_submission "$@" && send_line \'submit cli transaction\''));
+ const body=isFile(family)?
+  part(guestBody,'unset LC_ALL','forward=(')+'payload='+Buffer.from(create).toString('base64')+'\n'+fileBody+
+  guestBody.slice(guestBody.indexOf('expected=$(snapshot) && retained')):guestBody;
+ check(!isFile(family)||body.includes('echo RESTORED'));
  return ['set -o pipefail','exec 3<&0 4>&1 </dev/null','boot='+ref.boot,'running='+ref.running,
   'saved='+ref.saved,"create='"+first+"'","remove='"+del+"'","object='"+object+"'",
   "next_create='"+second+"'","next_remove='"+delSecond+"'",
-  "combined='"+combined+"'",lock,validate,commit,levels,inventory,guestBody].join('\n');
+  "combined='"+combined+"'",lock,validate,commit,levels,inventory,body].join('\n');
 }
 
 function transport(guest,ref){
@@ -154,7 +174,7 @@ export async function detachedLifecycle(guest,confirm,reference,family){
   }
   const {create,remove,combined}=fixture(family);
   return {result:'OBSERVED',status:'RESTORED',family,scope,version:'17.5.1.6',build:'0.0.25',
-   modules:trialProfile,disposableCopy:true,proposal:hash(create),inverse:hash(remove),events,
+   modules:ref.modules,disposableCopy:true,proposal:hash(create),inverse:hash(remove),events,
    missingDelete,combined,postStateInverse:'CLEAN',cleanup:true,trafficVerified:false,
    productionApproved:false,deploymentEnabled:false};
  }catch(error){
