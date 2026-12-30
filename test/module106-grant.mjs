@@ -74,6 +74,17 @@ export function fraudTarget(grant,side,step,fixture){
  check(!Object.hasOwn(grant,'moduleWorker'));
  return target(grant,side,step,fraudScope(side,step,grant.moduleTrial,fixture),'fps,ltm');
 }
+export function requestCopyScope(side,step,ref,fixture){
+ check(arguments.length===4&&['1','2'].includes(side)&&step==='request-lifecycle'&&
+  ref?.name==='F5BIGIP'+side&&ref.modules==='apm,ltm'&&ref.disposableCopy===true&&digest(fixture));
+ return hash(JSON.stringify(['107/request-copy',side,step,ref,fixture]));
+}
+export function requestCopyTarget(grant,side,step,fixture){
+ check(arguments.length===4&&!Object.hasOwn(grant,'moduleWorker'));
+ const ref=target(grant,side,step,requestCopyScope(side,step,grant.moduleTrial,fixture),'apm,ltm');
+ if(side==='2')check(ref.saved===grant.references[1].saved);
+ return ref;
+}
 export function routingScope(side,step,ref,fixture){
  check(arguments.length===4&&['1','2'].includes(side)&&['routing-provision','routing-restore','link-lifecycle','listener-survey','listener-lifecycle'].includes(step)&&
   ref?.name==='F5BIGIP'+side&&ref.disposableCopy===true&&digest(fixture));

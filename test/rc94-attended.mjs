@@ -13,7 +13,7 @@ import {deploymentJournal} from '../lib/rc88-deployment-journal.mjs';
 import {connect,isolated,isolatedCopy,isolatedModule,observe} from './rc94-isolated.mjs';
 import {qaScope,exercise106} from './qa106.mjs';
 import {combinedGroups,combinedWave,combinedWorkerTarget,combinedBatches} from './combined107-exercise.mjs';
-import {moduleWave,moduleTarget,moduleWorkerTarget,combinedTarget,fileTarget107,carrierTarget,fraudTarget,routingTarget} from './module106-grant.mjs';
+import {moduleWave,moduleTarget,moduleWorkerTarget,combinedTarget,fileTarget107,carrierTarget,fraudTarget,routingTarget,requestCopyTarget} from './module106-grant.mjs';
 import {cutScope} from './cut106.mjs';
 import {negativeScope} from './negative106.mjs';
 import {driftScope} from './drift106.mjs';
@@ -40,6 +40,7 @@ export function trialCode(){
   'attended-matrix.mjs','ve-corpus.mjs','../offline/src/probe.sh','attended-wizard.mjs','attended-service-recovery.mjs','attended-self.mjs','attended-http.mjs','attended-idle.mjs','interface-recovery.mjs','wizard-ltm-qualification.mjs','wizard-profile-qualification.mjs','wizard-network-qualification.mjs',
   '../lib/cache107-inventory.mjs','../lib/detached107-inventory.mjs','../lib/linked107-inventory.mjs','../lib/validation-probe107.mjs','../lib/paired107.mjs','../lib/paired107.sh','../lib/qualification107.mjs','../lib/protection-qualification107.mjs','../evidence/cache-107-live.json','../evidence/detached-107-live.json','../evidence/protection-107-live.json','../public/ve-scope107.mjs','../public/plan-actions.mjs',
   '../lib/rule107-inventory.mjs','../lib/cgnat107-inventory.mjs','../lib/fps107-inventory.mjs','fraud107-save.mjs','../lib/template107.mjs','file107-merge.sh',
+  'request107-lifecycle.mjs','../evidence/request-107-merge.json',
   'link107-inventory.mjs','routing107-save.mjs','../evidence/capacity-107.json','../evidence/remedy-107-exact.json',
   'profile107.mjs','carrier107-save.mjs','linked107-inventory.mjs','detached107-inventory.mjs','detached107-lifecycle.mjs','detached107-lifecycle.sh',
   'bot107-diagnostic.mjs','bot107-diagnostic.py','cache107-lifecycle.mjs','cache107-lifecycle.sh','cache107.mjs','access107.mjs','module106-provision.mjs','module106-survey.mjs','module106-grant.mjs','module106-exercise.mjs','combined107-exercise.mjs',
@@ -274,14 +275,14 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record(key+'-result',result);
   return result;
  }
- if(['cache-lifecycle','resolver-lifecycle','app-lifecycle','dos-lifecycle','linked-lifecycle','rule-lifecycle','template-lifecycle','lsn-lifecycle','napt-lifecycle','fps-lifecycle','link-lifecycle'].includes(step)){
+ if(['cache-lifecycle','resolver-lifecycle','app-lifecycle','dos-lifecycle','linked-lifecycle','rule-lifecycle','template-lifecycle','lsn-lifecycle','napt-lifecycle','fps-lifecycle','link-lifecycle','request-lifecycle'].includes(step)){
   const family=step.slice(0,-'-lifecycle'.length);
   const dns=family==='cache'||family==='resolver';
   const runner=dns?await import('./cache107-lifecycle.mjs'):await import('./detached107-lifecycle.mjs');
   const lifecycle=dns?runner.cacheLifecycle:runner.detachedLifecycle;
   const fixture=family==='fps'?runner.detachedLifecycleScope(family,grant.moduleTrial.name):
    (dns?runner.cacheLifecycleScope:runner.detachedLifecycleScope)(family);
-  const ref=(family==='link'?routingTarget:family==='lsn'||family==='napt'?carrierTarget:family==='fps'?fraudTarget:
+  const ref=(family==='request'?requestCopyTarget:family==='link'?routingTarget:family==='lsn'||family==='napt'?carrierTarget:family==='fps'?fraudTarget:
    family==='rule'||family==='template'?fileTarget107:combinedTarget)(grant,side,step,fixture);
   check(scope==='workflow94'&&current()&&grant.expires>Date.now()+660000);
   const key=step+side;
@@ -297,6 +298,9 @@ export async function exercise(scope,host,sockets,anchor,step,side){
    };
    return lifecycle(guest,reserved,ref,family);
   });
+  if(family==='request')check(count===4&&result.modules==='apm,ltm'&&result.attached===false&&result.sessionVerified===false&&
+   result.missingAgent==='REJECTED 01020036:3'&&Array.isArray(result.missingObjects)&&result.missingObjects.length===4&&
+   result.missingObjects[0]===result.missingDelete&&result.missingObjects.every(x=>/^REJECTED 01[0-9a-fA-F]{6}:3$/.test(x)));
   if(family==='link')check(count===4&&result.modules==='gtm,ltm'&&
    /^REJECTED 01[0-9a-fA-F]{6}:3$/.test(result.missingDatacenter));
   check(current()&&result.result==='OBSERVED'&&result.status==='RESTORED'&&result.family===family&&
