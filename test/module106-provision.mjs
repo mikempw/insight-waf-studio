@@ -21,12 +21,23 @@ const consumed=new Set();
 const batch=lines=>"('"+lines.join("' '")+"')";
 const command=(name,level)=>'modify sys provision '+name+' level '+level;
 
+// Only the isolated, disposable VE profile. No PEM or SWG dependency.
+// Reversal restores the original slot-specific allocation in reverse order.
+export const carrierProfile='cgnat,ltm';
+const carrier=mode=>mode==='carrier-provision'||mode==='carrier-restore';
 function scope(ref,combined=false){
  check(ref?.disposableCopy===true&&
-  ((ref.name==='F5BIGIP1'&&ref.modules==='asm,ltm')||(ref.name==='F5BIGIP2'&&ref.modules==='apm,ltm'))&&
+  ['F5BIGIP1','F5BIGIP2'].includes(ref.name)&&
+  ref.modules===(combined==='carrier-restore'?carrierProfile:ref.name==='F5BIGIP1'?'asm,ltm':'apm,ltm')&&
   [ref.target,ref.running,ref.saved,ref.boot,ref.config,ref.point].every(hex));
  const current=ref.modules.split(',');
  const levels=families.map(m=>m+' '+(current.includes(m)?'nominal':'none')).join('\n');
+ if(carrier(combined)){
+  const previous=ref.name==='F5BIGIP1'?'asm':'apm';
+  const add=[command(previous,'none'),command('cgnat','nominal')];
+  const undo=[command('cgnat','none'),command(previous,'nominal')];
+  return combined==='carrier-restore'?{levels,forward:undo,inverse:add}:{levels,forward:add,inverse:undo};
+ }
  if(combined){
   const [,forward,inverse]=provisioningVectors(ref.modules).find(([id])=>id==='access');
   return {forward,inverse,levels};
@@ -44,6 +55,17 @@ export function provisionProgram(ref){
 export function combinedProgram(ref){
  check(arguments.length===1);
  return program(ref,true);
+}
+export function carrierProgram(ref,step){
+ check(arguments.length===2&&carrier(step));
+ return program(ref,step);
+}
+export function carrierFixture(ref,step){
+ return hash(carrierProgram(ref,step));
+}
+export async function provisionCarrier(guest,confirm,reference,step){
+ check(arguments.length===4&&carrier(step)&&typeof confirm==='function'&&process.platform==='linux');
+ return apply(guest,confirm,reference,step);
 }
 function program(ref,combined){
  const {forward,inverse,levels}=scope(ref,combined);
@@ -156,7 +178,9 @@ async function apply(guest,confirm,reference,combined){
   const [code]=await closed;
   if(code!==0)console.error('Module copy exit',code,submitted?'after dispatch':'before dispatch');
  }
- return {result:'REQUESTED',version:'17.5.1.6',build:'0.0.25',prior:ref.modules,requested:combined?trialProfile:requested,
+ return {result:'REQUESTED',version:'17.5.1.6',build:'0.0.25',prior:ref.modules,
+  requested:carrier(combined)?(combined==='carrier-provision'?carrierProfile:
+   ref.name==='F5BIGIP1'?'asm,ltm':'apm,ltm'):combined?trialProfile:requested,
   forward:hash(forward.join('\n')),inverse:hash(inverse.join('\n')),validatedAndDiscarded:3,
   provisioningVerified:false,rollbackVerified:false,productionApproved:false,deploymentEnabled:false};
 }

@@ -13,7 +13,7 @@ import {deploymentJournal} from '../lib/rc88-deployment-journal.mjs';
 import {connect,isolated,isolatedCopy,isolatedModule,observe} from './rc94-isolated.mjs';
 import {qaScope,exercise106} from './qa106.mjs';
 import {combinedGroups,combinedWave,combinedWorkerTarget,combinedBatches} from './combined107-exercise.mjs';
-import {moduleWave,moduleTarget,moduleWorkerTarget,combinedTarget,fileTarget107} from './module106-grant.mjs';
+import {moduleWave,moduleTarget,moduleWorkerTarget,combinedTarget,fileTarget107,carrierTarget} from './module106-grant.mjs';
 import {cutScope} from './cut106.mjs';
 import {negativeScope} from './negative106.mjs';
 import {driftScope} from './drift106.mjs';
@@ -164,6 +164,7 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record(key+'-result',result);
   return result;
  }
+ const carrier=step==='carrier-provision'||step==='carrier-restore';
  const combined=step==='combined-provision'||step==='combined-survey';
  if(Object.hasOwn(grant,'moduleTrial')||step==='module-survey'||step==='module-provision'||combined){
   const probes=await import('./module106-survey.mjs');
@@ -171,13 +172,14 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   const surveyScope=combined?probes.combinedSurveyScope:probes.surveyScope;
   const survey=combined?probes.combinedSurvey:probes.survey;
   const provision=combined?actions.provisionCombined:actions.provision;
-  const ref=(combined?combinedTarget:moduleTarget)(grant,side,step,surveyScope());
+  const ref=carrier?carrierTarget(grant,side,step,actions.carrierFixture(grant.moduleTrial,step)):
+   (combined?combinedTarget:moduleTarget)(grant,side,step,surveyScope());
   check(scope==='workflow94'&&current()&&grant.expires>Date.now()+660000);
-  const apply=step==='module-provision'||step==='combined-provision';
+  const apply=carrier||step==='module-provision'||step==='combined-provision';
   record(step+side+'-intent',{step,side,fixture:grant.wizardFixture});
   const result=await isolatedModule(links[index],index,ref,apply?'provision':'guard',async(guest,client,confirm)=>{
    const reserved=async()=>{check(current());await confirm();check(current());return true};
-   return apply?provision(guest,reserved,ref):survey(guest,reserved,ref);
+   return carrier?actions.provisionCarrier(guest,reserved,ref,step):apply?provision(guest,reserved,ref):survey(guest,reserved,ref);
   });
   check(current()&&result.productionApproved===false);
   if(apply)check(result.result==='REQUESTED'&&result.deploymentEnabled===false&&
