@@ -186,6 +186,56 @@ test('one fixed CGNAT selection cannot authorize its sibling despite the same de
  }
 });
 
+test('deployment response must match approval while journal recovery remains independent',async t=>{
+ const el=dom(t);
+ const carrier=rows.filter(({choice})=>choice.module==='cgnat');
+ const journalReceipt='2'.repeat(64);
+ for(const {entry,choice} of carrier){
+  const sibling=carrier.find(other=>other.entry!==entry).entry;
+  const form=enabled.ve107Form(choice.module,choice.task);
+  const reviewed={status:'REVIEWED',management:target,service:'192.0.2.30',risks:[],receipt,change:entry.id,undo:entry.undo};
+  const journal={...reviewed,status:'RETAINED',change:sibling.id,receipt:journalReceipt};
+  for(const patch of [{change:sibling.id},{management:'192.0.2.22'},{service:'192.0.2.31'},
+    {receipt:journalReceipt},{undo:entry.undo+' '},{status:'REVIEWED'},{status:'RECOVERED_FAILURE',change:sibling.id}]){
+   const parent=el('main'),calls=[];
+   const buttons=()=>visit(parent).filter(n=>n.tag==='button');
+   const text=()=>visit(parent).map(n=>n.textContent);
+   enabled.planActions(parent,async(path,args)=>{
+    calls.push([path,args]);
+    if(path==='deployment/review')return reviewed;
+    if(path==='deployment/deploy')return {...reviewed,status:'RETAINED',...patch};
+    if(path==='deployment/status')return journal;
+    return {status:'RESTORED',management:target};
+   },entry.id,()=>true,null,form);
+   await buttons()[0].onclick();
+   await buttons()[0].onclick();
+   assert.ok(text().includes('Deployment outcome unknown'));
+   assert.ok(!text().includes('Running configuration changed'));
+   assert.deepEqual(buttons().map(b=>b.textContent),['Check deployment status']);
+   await buttons()[0].onclick();
+   assert.ok(text().includes(sibling.merge)&&!text().includes(entry.merge));
+   assert.deepEqual(buttons().map(b=>b.textContent),['Roll back on '+target]);
+   await buttons()[0].onclick();
+   assert.deepEqual(calls,[['deployment/review',{change:entry.id}],['deployment/deploy',{receipt}],
+    ['deployment/status',{}],['deployment/rollback',{receipt:journalReceipt}]]);
+  }
+ }
+});
+
+test('a matching automatic restoration needs no retained proposal or rollback receipt',async t=>{
+ const el=dom(t),parent=el('main');
+ const {entry,choice}=rows.find(({choice})=>choice.module==='cgnat');
+ const device={management:target,service:'192.0.2.30'};
+ enabled.planActions(parent,async path=>path==='deployment/review'
+  ?{...device,status:'REVIEWED',risks:[],receipt,change:entry.id,undo:entry.undo}
+  :{...device,status:'RECOVERED_FAILURE',reason:'SERVICE'},entry.id,()=>true,target,enabled.ve107Form(choice.module,choice.task));
+ const buttons=()=>visit(parent).filter(n=>n.tag==='button');
+ await buttons()[0].onclick();
+ await buttons()[0].onclick();
+ assert.ok(visit(parent).some(n=>n.textContent==='Deployment failed and was rolled back'));
+ assert.equal(buttons().length,0);
+});
+
 test('an unpaired pool cannot be reviewed by reusing a selection from a separate wizard',async t=>{
  const el=dom(t);
  const held=await fixture(['rule','template']);

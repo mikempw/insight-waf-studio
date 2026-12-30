@@ -5,6 +5,16 @@ import {file107Dispatch} from './file-scope107.mjs';
 
 const fileToken=value=>typeof value==='string'&&value.trimStart().startsWith('studio-file107-');
 
+// Two fixed proposals can share an inverse. Bind the response to the
+// approved proposal itself. A later status read has its own journal entry.
+function matchesDeployment(result,review){
+ if(!result||!review||result.management!==review.management||result.service!==review.service)return false;
+ // Automatic recovery normally omits the proposal and rollback receipt.
+ const recovered=result.status==='RECOVERED_FAILURE';
+ return (result.status==='RETAINED'||recovered)&&['change','undo','receipt'].every(key=>
+  (recovered&&!Object.hasOwn(result,key))||result[key]===review[key]);
+}
+
 const reasons={
  TEMPORAL_UNAVAILABLE:'Check the Temporal worker in Deployment status. No new write can start while it is unavailable.',
  DELIVERY_UNCONFIRMED:'The workflow did not return a confirmed result. Inspect the controller journal and BIG-IP before taking further action.',
@@ -55,7 +65,7 @@ export function planActions(parent,api,change,current=()=>true,target=null,selec
   const e=document.createElement(tag);
   e.textContent=text;panel.append(e);return e;
  };
- function action(label,op,args){
+ function action(label,op,args,review=null){
   const button=add('button',label);button.type='button';
   if(op==='deploy'||op==='rollback')button.className='primary';
   button.onclick=async()=>{
@@ -68,6 +78,12 @@ export function planActions(parent,api,change,current=()=>true,target=null,selec
     const result=await api('deployment/'+op,args);
     if(!panel.isConnected||!current())return;
     panel.replaceChildren();
+    if(op==='deploy'&&!matchesDeployment(result,review)){
+     add('h3','Deployment outcome unknown');
+     add('p','The deployment response does not match the approved plan. Do not retry the change. Check the deployment journal before taking further action.');
+     action('Check deployment status','status',{});
+     return;
+    }
     show(result);
    }catch(e){
     panel.replaceChildren();
@@ -195,7 +211,8 @@ export function planActions(parent,api,change,current=()=>true,target=null,selec
      'Strict Rust and WebAssembly checks passed. MCPD validated the change and combined rollback. The service is healthy.');
     for(const risk of r.risks)add('p',risk.reason);
     add('p','Approval expires in five minutes. This changes the running configuration only. Confirm the target, maintenance window and '+(r.probeChanges?'expected service response change.':'expected service response.'));
-    if(!delivery||delivery.state==='READY')action('Approve and deploy to '+r.management,'deploy',{receipt});
+    if(!delivery||delivery.state==='READY')action('Approve and deploy to '+r.management,'deploy',{receipt},
+     {receipt,change,undo:r.undo,management:r.management,service:r.service});
    }else if(status==='RETAINED'){
     add('p','Readback and service checks passed at deployment. The startup configuration is unchanged.');
     if(!delivery||delivery.state==='READY')action('Roll back on '+r.management,'rollback',{receipt});
