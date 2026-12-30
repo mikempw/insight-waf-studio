@@ -85,6 +85,23 @@ export function requestCopyTarget(grant,side,step,fixture){
  if(side==='2')check(ref.saved===grant.references[1].saved);
  return ref;
 }
+// Row 20 may use an APM/LTM copy of the ASM-based first VE only.
+// Reversing the profile is a separate observed, isolated operation.
+export function apmScope(side,step,ref,fixture){
+ check(arguments.length===4&&side==='1'&&['apm-provision','apm-restore'].includes(step)&&
+  ref?.name==='F5BIGIP1'&&ref.disposableCopy===true&&digest(fixture)&&
+  ref.modules===(step==='apm-provision'?'asm,ltm':'apm,ltm'));
+ return hash(JSON.stringify(['107/apm-provision-copy',side,step,ref,fixture]));
+}
+export function apmTarget(grant,side,step,fixture){
+ check(arguments.length===4&&!['moduleWorker','apmIssued','apmRequest','asmIssued','asmRequest'].some(k=>Object.hasOwn(grant,k)));
+ const ref=target(grant,side,step,apmScope(side,step,grant.moduleTrial,fixture),'apm,ltm');
+ const [a,b]=grant.references;
+ check(b.name==='F5BIGIP2'&&b.modules==='apm,ltm'&&!Object.hasOwn(b,'disposableCopy')&&
+  ['target','boot','point','config'].every(k=>digest(a[k])&&digest(b[k])&&a[k]!==b[k])&&
+  (step==='apm-provision'||ref.running!==a.running));
+ return ref;
+}
 export function asmScope(side,step,ref,fixture){
  check(arguments.length===4&&side==='2'&&['asm-provision','asm-restore'].includes(step)&&
   ref?.name==='F5BIGIP2'&&ref.disposableCopy===true&&digest(fixture)&&
@@ -119,7 +136,7 @@ function target(grant,side,step,fixture,after=qualifiedProfile){
  const {boot,config,point,running,saved}=ref;
  check(original.name==='F5BIGIP'+side&&original.modules===['asm,ltm','apm,ltm'][index]&&
   original.disposableCopy===undefined&&[boot,config,point,running,saved].every(digest));
- const provisioning=['module-provision','combined-provision','carrier-provision','fraud-provision','routing-provision','asm-provision'].includes(step);
+ const provisioning=['module-provision','combined-provision','carrier-provision','fraud-provision','routing-provision','asm-provision','apm-provision'].includes(step);
  const modules=provisioning?original.modules:after;
  check(same(ref,{name:original.name,target:original.target,modules,disposableCopy:true,boot,config,point,running,saved}));
  for(const r of references)check(r.boot!==boot&&r.config!==config&&r.point!==point);

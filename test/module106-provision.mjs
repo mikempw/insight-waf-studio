@@ -16,6 +16,8 @@ const check=(ok,code='MODULE_COPY_SCOPE')=>{if(!ok)throw Error(code)};
 const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 import {trialProfile,provisioningVectors} from './profile107.mjs';
 import {routingCommands,routingProfile} from './link107-inventory.mjs';
+const apm=mode=>mode==='apm-provision'||mode==='apm-restore';
+export const apmProfile='apm,ltm';
 const asm=mode=>mode==='asm-provision'||mode==='asm-restore';
 export const asmProfile='asm,ltm';
 const routing=mode=>mode==='routing-provision'||mode==='routing-restore';
@@ -39,13 +41,25 @@ export function asmCommands(side,step){
  const inverse=[command('asm','none'),command('apm','nominal')];
  return step==='asm-provision'?{forward,inverse}:{forward:inverse,inverse:forward};
 }
+// Fixed reverse profile for an isolated F5BIGIP1 copy. Do not use the
+// other slot's credentials, references or provisioning grant.
+export function apmCommands(side,step){
+ check(arguments.length===2&&side==='1'&&apm(step));
+ const forward=[command('asm','none'),command('apm','nominal')];
+ const inverse=[command('apm','none'),command('asm','nominal')];
+ return step==='apm-provision'?{forward,inverse}:{forward:inverse,inverse:forward};
+}
 function scope(ref,combined=false){
  check(ref?.disposableCopy===true&&
   ['F5BIGIP1','F5BIGIP2'].includes(ref.name)&&
-  ref.modules===(combined==='asm-restore'?asmProfile:combined==='routing-restore'?routingProfile:combined==='carrier-restore'?carrierProfile:combined==='fraud-restore'?fraudProfile:ref.name==='F5BIGIP1'?'asm,ltm':'apm,ltm')&&
+  ref.modules===(combined==='apm-restore'?apmProfile:combined==='asm-restore'?asmProfile:combined==='routing-restore'?routingProfile:combined==='carrier-restore'?carrierProfile:combined==='fraud-restore'?fraudProfile:ref.name==='F5BIGIP1'?'asm,ltm':'apm,ltm')&&
   [ref.target,ref.running,ref.saved,ref.boot,ref.config,ref.point].every(hex));
  const current=ref.modules.split(',');
  const levels=families.map(m=>m+' '+(current.includes(m)?'nominal':'none')).join('\n');
+ if(apm(combined)){
+  check(ref.name==='F5BIGIP1'&&same(Object.keys(ref).sort(),['boot','config','disposableCopy','modules','name','point','running','saved','target']));
+  return {levels,...apmCommands('1',combined)};
+ }
  if(asm(combined)){
   check(ref.name==='F5BIGIP2'&&same(Object.keys(ref).sort(),['boot','config','disposableCopy','modules','name','point','running','saved','target']));
   return {levels,...asmCommands('2',combined)};
@@ -96,6 +110,18 @@ export function fraudFixture(ref,step){
 }
 export async function provisionFraud(guest,confirm,reference,step){
  check(arguments.length===4&&fraud(step)&&typeof confirm==='function'&&process.platform==='linux');
+ return apply(guest,confirm,reference,step);
+}
+export function apmProgram(ref,step){
+ check(arguments.length===2&&apm(step));
+ return program(ref,step);
+}
+export function apmFixture(ref,step){
+ check(arguments.length===2);
+ return hash(apmProgram(ref,step));
+}
+export async function provisionApm(guest,confirm,reference,step){
+ check(arguments.length===4&&apm(step)&&typeof confirm==='function'&&process.platform==='linux');
  return apply(guest,confirm,reference,step);
 }
 export function asmProgram(ref,step){
@@ -236,7 +262,8 @@ async function apply(guest,confirm,reference,combined){
   if(code!==0)console.error('Module copy exit',code,submitted?'after dispatch':'before dispatch');
  }
  return {result:'REQUESTED',version:'17.5.1.6',build:'0.0.25',prior:ref.modules,
-  requested:asm(combined)?(combined==='asm-provision'?asmProfile:'apm,ltm'):
+  requested:apm(combined)?(combined==='apm-provision'?apmProfile:'asm,ltm'):
+   asm(combined)?(combined==='asm-provision'?asmProfile:'apm,ltm'):
    routing(combined)?(combined==='routing-provision'?routingProfile:ref.name==='F5BIGIP1'?'asm,ltm':'apm,ltm'):
    carrier(combined)||fraud(combined)?(combined==='carrier-provision'?carrierProfile:combined==='fraud-provision'?fraudProfile:
    ref.name==='F5BIGIP1'?'asm,ltm':'apm,ltm'):combined?trialProfile:requested,
