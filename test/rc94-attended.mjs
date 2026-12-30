@@ -37,7 +37,7 @@ export function trialCode(){
   'bot107-diagnostic.mjs','bot107-diagnostic.py','cache107-lifecycle.mjs','cache107-lifecycle.sh','cache107.mjs','access107.mjs','module106-provision.mjs','module106-survey.mjs','module106-grant.mjs','module106-exercise.mjs','combined107-exercise.mjs',
   '../lib/gtm-model106.mjs','../lib/gtm-inventory106.sh','../lib/afm-model106.mjs','../lib/afm-inventory106.sh',
   '../lib/profiles-model106.mjs','../lib/profiles-inventory106.sh','../lib/carrier107.mjs','../lib/carrier107.sh','../lib/protection107.mjs','../lib/protection107.sh',
-  'rc94-isolate.py','extended106-trial.mjs','stage106-cases.mjs','irule106-diagnostics.mjs','../lib/fixed-rule106.mjs','module106-diagnostics.mjs','fixture106-recovery.mjs','cut106.mjs','cut106-child.mjs','cut106-container.mjs','qa106-fixtures.mjs',
+  'rc94-isolate.py','remedy107.mjs','remedy107-access.mjs','remedy107-carrier.mjs','remedy107-rules.mjs','extended106-trial.mjs','stage106-cases.mjs','irule106-diagnostics.mjs','../lib/fixed-rule106.mjs','module106-diagnostics.mjs','fixture106-recovery.mjs','cut106.mjs','cut106-child.mjs','cut106-container.mjs','qa106-fixtures.mjs',
   'negative106.mjs','negative106-child.mjs','negative106-container.mjs','rc91-transient-trial.mjs',
   'drift106.mjs','drift106-child.mjs','drift106-container.mjs','ui106-child.mjs','ui106-browser.mjs','ui-live106.py',
   'qa106.mjs','qa106-child.mjs','qa106-container.mjs','scope106.mjs',
@@ -245,10 +245,12 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   record('guard-result',result);
   return result;
  }
- if(step==='original-survey'||step==='dns-survey'||step==='reduced-survey'||step==='capacity-survey'||step==='extended-survey'||step==='recovery-survey'||step==='stage-survey'){
+ if(step==='remedy-survey'||step==='original-survey'||step==='dns-survey'||step==='reduced-survey'||step==='capacity-survey'||step==='extended-survey'||step==='recovery-survey'||step==='stage-survey'){
   const probes=await import('./extended106-trial.mjs');
   const capacity=await import('./module106-survey.mjs');
-  const {surveyScope,survey}=step==='original-survey'?
+  const remedies=await import('./remedy107.mjs');
+  const {surveyScope,survey}=step==='remedy-survey'?
+   {surveyScope:remedies.remedyScope,survey:remedies.remedySurvey}:step==='original-survey'?
    {surveyScope:capacity.originalScope,survey:capacity.originalSurvey}:step==='dns-survey'?
    {surveyScope:capacity.dnsScope,survey:capacity.dnsSurvey}:step==='reduced-survey'?
    {surveyScope:capacity.reducedScope,survey:capacity.reducedSurvey}:step==='capacity-survey'?
