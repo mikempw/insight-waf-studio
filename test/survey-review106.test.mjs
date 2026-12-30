@@ -113,6 +113,21 @@ test('both VEs distinguish syntax errors from a quoted iRule with inconclusive v
  }
 });
 
+test('attachment guidance requires the empty rule list restored by the preview',()=>{
+ const op=extendedOperation('irules','Rule attachment');
+ const sample=b.find(row=>row.module===op.module&&row.task===op.task);
+ const {outcome,remedy}=surveyReview(op.module,op.task);
+ assert.match(outcome,/did not test attachment to an existing virtual server/);
+ assert.match(remedy,/existing return-only HTTP_REQUEST rule/);
+ assert.match(remedy,/TCP and HTTP profiles and no rules attached/);
+ assert.match(remedy,/keeps the original rule/);
+ assert.equal(op.inverse(op,sample.before),'modify ltm virtual /Common/qa_vip rules none');
+ assert.throws(()=>op.inverse(op,sample.after));
+ assert.throws(()=>op.inverse(op,sample.before.replace('/Common/http { }','')));
+ assert.throws(()=>op.inverse(op,sample.before.replace('HTTP_REQUEST','CLIENT_ACCEPTED')));
+ assert.equal(extendedQualified(op.module,op.task),false);
+});
+
 test('discarded and inconclusive controls cannot stand in for a live recovery receipt',()=>{
  verify(initial,'nameserver',['CLEAN','INCONCLUSIVE']);
  for(const id of ['dns-first','dns-pair','traffic-group','device-group'])verify(corrections,id,clean);

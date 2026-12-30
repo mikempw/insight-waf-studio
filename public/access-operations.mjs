@@ -3,7 +3,8 @@
 const lsn='ltm lsn-pool',filter='apm url-filter',pem='pem policy',fps='security anti-fraud profile';
 const check=(ok,message)=>{if(!ok)throw Error(message)};
 const name=s=>typeof s==='string'&&/^[A-Za-z][A-Za-z0-9_-]{0,62}$/.test(s)&&!/^(all|none|default)$/i.test(s);
-const path=s=>typeof s==='string'&&s.startsWith('/Common/')&&name(s.slice(8));
+const identifier=s=>name(s)&&!/^(recursive|glob|regex)$/i.test(s);
+const path=s=>typeof s==='string'&&s.startsWith('/Common/')&&identifier(s.slice(8));
 const normalize=s=>s.replace(/^Common\//,'/Common/');
 function subnet(s){
  if(typeof s!=='string'||s.length>18||!s.endsWith('/28'))return false;
@@ -81,6 +82,7 @@ function creation({module,task,kind,objectLabel,valueLabel,object,value,requires
   check(row&&(row.module===undefined||row.module===module)&&(row.task===undefined||row.task===task),
    'Choose the matching module and task.');
   check(path(row.object),'Choose a new /Common/ object with a name beginning with a letter, up to 63 letters, digits, hyphens or underscores.');
+  if(kind===pem)check(identifier(row.value),'Choose a non-reserved gate rule name.');
   check(valid(row.value),valid===subnet?'Enter a unicast IPv4 network aligned to /28, such as 192.0.2.0/28.':
    valid===path?'Choose the /Common/ policy created in this pair.':
    valid!==name?'Use the fixed access-policy type.':

@@ -5,7 +5,7 @@ const analytics='ltm profile analytics',logging='security log profile';
 const rule='ltm rule',virtual='ltm virtual',parent='/Common/analytics';
 const check=(ok,reason)=>{if(!ok)throw Error(reason)};
 const label=s=>typeof s==='string'&&/^[A-Za-z][A-Za-z0-9_-]{0,62}$/.test(s)&&!/^(all|none|default)$/i.test(s);
-const path=s=>typeof s==='string'&&s.startsWith('/Common/')&&label(s.slice(8));
+const path=s=>typeof s==='string'&&s.startsWith('/Common/')&&label(s.slice(8))&&!/\/(recursive|glob|regex)$/i.test(s);
 const checkPath=s=>check(path(s),'Use a /Common/ name starting with a letter and up to 63 letters, digits, hyphens or underscores.');
 
 // Read balanced top-level stanzas only. A nested name, a description or a
@@ -58,7 +58,14 @@ function inventory(base,requires){
   'Confirm nominal '+name+' provisioning in the target inventory.');
  return entries;
 }
-const lookup=(base,kind,name)=>base.get(kind+' '+name);
+function lookup(base,kind,name){
+ const key=kind+' '+name,folded=key.toLowerCase();
+ // Apply the same collision rule used for creation to both readbacks
+ // and existing listener references. Never resolve a case variant.
+ for(const candidate of base.keys())if(candidate!==key&&candidate.toLowerCase()===folded)
+  throw Error('Check the spelling and case of the referenced object. The inventory is ambiguous.');
+ return base.get(key);
+}
 function knownRule(base,name){
  const body=lookup(base,rule,name);
  return body!==undefined&&/^when[ \t]+HTTP_REQUEST[ \t]+\{\s*return\s*\}$/.test(body);
@@ -91,7 +98,7 @@ function operation(spec,format,extract,undo,verify){
   inventory:Object.freeze(spec.kind===virtual?[virtual,rule]:[spec.kind]),
   inverse(row,base,prior=[]){
    row=validate(row);
-   check(Array.isArray(prior)&&prior.length<=32&&!prior.some(r=>r.object===row.object&&
+   check(Array.isArray(prior)&&prior.length<=32&&!prior.some(r=>typeof r.object==='string'&&r.object.toLowerCase()===row.object.toLowerCase()&&
     operations.some(op=>op.kind===spec.kind&&op.module===r.module&&op.task===r.task)),
     'Do not edit the same object twice in a transaction.');
    return undo(row,inventory(base,spec.requires));

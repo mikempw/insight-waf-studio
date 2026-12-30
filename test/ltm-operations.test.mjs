@@ -78,6 +78,10 @@ test('canonical round trips never consume scripts, ambiguous paths or extra comm
  assert.throws(()=>avr.compile({...avr,object:'/Common/analytics'}));
  assert.throws(()=>avr.compile({...avr,value:'/Common/other'}));
  assert.throws(()=>rule.compile({...rule,value:'CLIENT_ACCEPTED'}));
+ for(const name of ['/Common/recursive','/Common/glob','/Common/Regex']){
+  assert.throws(()=>rule.compile({...rule,object:name}));
+  assert.throws(()=>attach.compile({...attach,value:name}));
+ }
 });
 
 test('a create requires a fresh object, provisioned dependencies and exact top-level readback',()=>{
@@ -103,6 +107,7 @@ test('a create requires a fresh object, provisioned dependencies and exact top-l
   }
  }
  assert.throws(()=>rule.inverse(rule,levels,[alias]));
+ assert.throws(()=>rule.inverse(rule,levels,[{...alias,object:'/Common/QA_rule'}]));
  assert.throws(()=>avr.inverse(avr,levels));
  assert.equal(avr.readback(avr,levels+declarations.get(avr)),false);
  assert.equal(avr.readback(avr,levels+parent+declarations.get(avr).replace('Common/analytics','Common/custom')),false);
@@ -120,6 +125,7 @@ test('attachment requires a pre-existing return-only rule and a plain TCP and HT
  assert.equal(attach.readback(attach,after,before),true);
  assert.equal(attach.readback(attach,after),false);
  for(const stale of [before.replace(existing,''),before.replace(listener,''),before+existing,
+   before+existing.replace('qa_rule','QA_rule'),before+listener.replace('qa_vip','QA_vip'),
    before.replace('HTTP_REQUEST','HTTP_RESPONSE'),before.replace('return','return 1'),
    before.replace('Common/tcp','Common/fastL4'),before.replace('Common/http','Common/tcp'),
    before.replace('ip-protocol tcp','ip-protocol udp'),after,after.replace('Common/qa_rule\n','Common/other\n')]){
@@ -127,6 +133,7 @@ test('attachment requires a pre-existing return-only rule and a plain TCP and HT
   assert.equal(attach.readback(attach,after,stale),false);
  }
  for(const drift of [before,after.replace('Common/qa_rule\n','Common/other\n'),
+   after+existing.replace('qa_rule','QA_rule'),after+listener.replace('qa_vip','QA_vip'),
    after.replace(attachment,attachment.repeat(2)),after.replace('Common/qa_rule\n','Common/qa_rule Common/other\n'),
    after.replace('Common/origin','Common/replaced'),after.replace('automap','none'),after.replace('192.0.2.10','192.0.2.11'),
    after.replace('Common/client','Common/other'),after.replace('return','return 0'),after.replace('2026-10-12','bad')]){

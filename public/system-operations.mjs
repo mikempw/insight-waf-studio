@@ -167,11 +167,11 @@ function setting(module,task,kind,valueLabel,value,valid,template,reverse,allowe
     const forward=verifyCommand(row);
     // Two arguments check syntax only. At dispatch the controller must
     // supply its trusted preimage and recheck the reviewed baseline.
-    if(kind===dns){
-     if(arguments.length===2)return command===prefix+'name-servers none'||
-      (command!==forward&&parse(command)!==null);
-     return undo(row,preimage(row,before).original)===command;
-    }
+    // Even a constant inverse needs a usable preimage. In particular,
+    // restoring default export fields cannot remove a first-use stanza.
+    if(arguments.length!==2)return undo(row,preimage(row,before).original)===command;
+    if(kind===dns)return command===prefix+'name-servers none'||
+     (command!==forward&&parse(command)!==null);
     return undo(row)===command;
    }catch{return false}
   },

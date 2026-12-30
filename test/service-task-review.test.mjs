@@ -53,6 +53,15 @@ test('account recovery and partition scope must survive a role change',()=>{
  assert.match(review(user).restore.join(' '),/role to guest/);
 });
 
+test('role and partition changes preserve one assignment in both directions',()=>{
+ const report=review(user,{partitions:['Apps','Reports'],after:{partition:'Reports',role:'operator'}});
+ assert.equal(report.status,'REVIEW');
+ assert.equal(report.changes.length,1);
+ assert.match(report.changes[0],/guest on Apps to operator on Reports/);
+ assert.match(report.restore[0],/operator on Reports.*guest on Apps/);
+ assert.doesNotMatch(report.restore.join(' '),/operator on Apps|guest on Reports/);
+});
+
 test('provider choices follow inspected types and require mapped recovery and destination roles',()=>{
  assert.equal(inspected.proposalVerified,false);
  const source=inspected.topics['auth source'];
@@ -66,6 +75,17 @@ test('provider choices follow inspected types and require mapped recovery and de
  assert.match(review(provider,{after:{type:'ldap',fallback:false}}).warnings.join(' '),/fallback is disabled/);
  assert.throws(()=>review(provider,{after:{type:'unsupported',fallback:true}}));
  assert.throws(()=>review(provider,{after:{type:'ldap',fallback:'true'}}));
+});
+
+test('remote provider switches need a tested local fallback for either direction',()=>{
+ const remote=['ldap','radius'],available=['local',...remote];
+ for(const fallback of [true,false]){
+  const plan={available,mapped:remote,tested:remote,
+   before:{type:'ldap',fallback},after:{type:'radius',fallback:!fallback}};
+  blocked(provider,plan,/local fallback.*sign-in/);
+  blocked(provider,{...plan,available:remote},/local fallback.*absent/);
+  assert.equal(review(provider,{...plan,tested:available}).status,'REVIEW');
+ }
 });
 
 test('workspace and plugin review always retain the persisted-after-discard hold',()=>{

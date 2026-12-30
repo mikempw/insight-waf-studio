@@ -75,7 +75,12 @@ const user=reviewTask('auth','User role',{
   if(!p.partitions.includes(row.partition)||!p.roles.includes(row.role))r.blockers.push('Resolve the original and proposed roles and partitions in the inventory.');
   if(/^all-partitions$/i.test(row.partition)||/^admin$/i.test(row.role))r.blockers.push('Review global administrator access separately.');
  }
- compare(p,r,{partition:'Partition',role:'Role'});
+ // A separate partition change could temporarily grant the wrong role.
+ if(p.before.partition!==p.after.partition&&p.before.role!==p.after.role){
+  const grant=row=>row.role+' on '+row.partition;
+  r.changes.push('Change one assignment from '+grant(p.before)+' to '+grant(p.after)+'.');
+  r.restore.push('Replace '+grant(p.after)+' with '+grant(p.before)+' in one assignment change.');
+ }else compare(p,r,{partition:'Partition',role:'Role'});
  r.warnings.push('Role names come from the supplied inventory. Verify effective permissions and session revocation separately.');
  r.restore.push('Preserve the full partition assignment and confirm that the original access works after a new sign-in.');
 });
@@ -95,7 +100,10 @@ const provider=reviewTask('auth','Authentication provider',{
   if(!p.available.includes(row.type)||!p.tested.includes(row.type))r.blockers.push('Confirm availability and sign-in tests for '+row.type+'.');
   if(row.type!=='local'&&!p.mapped.includes(row.type))r.blockers.push('Resolve remote role mappings for '+row.type+'.');
   if(row.type!=='local'&&!row.fallback)r.warnings.push('Local fallback is disabled for '+row.type+'. Rehearse provider loss with console access.');
-  if(row.fallback&&!p.available.includes('local'))r.blockers.push('The requested local fallback is absent from the inventory.');
+ }
+ if(p.before.fallback||p.after.fallback){
+  if(!p.available.includes('local'))r.blockers.push('The requested local fallback is absent from the inventory.');
+  else if(!p.tested.includes('local'))r.blockers.push('Confirm a local fallback sign-in before changing or restoring the provider.');
  }
  compare(p,r,{type:'Authentication source',fallback:'Fallback'});
  r.warnings.push('Only source choice and fallback are compared. No authentication request was made.');

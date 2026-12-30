@@ -135,10 +135,20 @@ test('disallow missing parents, cache aliasing, destination collisions and unint
  assert.throws(()=>profile.compile({...profile,value:'/Common/unknown'}));
  assert.throws(()=>cache.inverse(cache,base+examples[2].replace('studio_resolver','studio_cache')));
  assert.throws(()=>resolver.inverse(resolver,base,[{...row(cache),object:resolver.object}]));
+ assert.throws(()=>resolver.inverse(resolver,base,[{...row(cache),object:'/Common/STUDIO_resolver'}]));
+ assert.throws(()=>cache.inverse(cache,base+examples[2].replace('studio_resolver','STUDIO_cache')));
+ for(const name of ['/Common/recursive','/Common/glob','/Common/Regex']){
+  assert.throws(()=>listener.compile({...listener,object:name}));
+  assert.throws(()=>listener.compile({...listener,value:name}));
+  assert.throws(()=>wide.compile({...wide,value:name}));
+ }
  for(const name of ['studio_client','dns','udp']){
   assert.throws(()=>listener.inverse(listener,base.replace('Common/'+name,'Common/other')));
  }
  for(const token of ['ltm virtual Common/other { destination Common/192.0.2.53:domain }',
+  'ltm virtual Common/other { destination /Common/192.0.2.53%0:53 }',
+  'gtm listener Common/other { address 192.0.2.53%0 port domain }',
+  'ltm virtual Common/STUDIO_dns_udp { destination Common/192.0.2.1:443 }',
   'gtm listener Common/other { address 192.0.2.53 }']){
   assert.throws(()=>listener.inverse(listener,base+token));
  }

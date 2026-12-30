@@ -48,13 +48,25 @@ const provisioning=task('sys','Provisioning',{
   new Set(entries).size===entries.length&&entries.every(m=>modules.includes(m)),'Use distinct VE module IDs.');
  check([p.availableMiB,p.requiredMiB].every(v=>v===null||number(v)),'Use whole MiB or null for unknown capacity.');
  const next={...p.current,...p.requested};
- for(const [id,level] of Object.entries(p.requested)){
+ const requests=Object.entries(p.requested);
+ const exclusive=['swg','urldb'];
+ if(p.requested.apm==='none'&&p.current.apm!=='none'&&!Object.hasOwn(p.current,'swg'))
+  blockers.push('Read the original SWG level before removing APM. An absent stanza does not establish none.');
+ if(exclusive.some(id=>Object.hasOwn(p.requested,id))){
+  if(!exclusive.every(id=>Object.hasOwn(p.current,id)))
+   blockers.push('Read the original SWG and URLDB levels before switching. An absent stanza does not establish none.');
+  // Remove SWG before APM or URLDB changes. Enable it last so reversing
+  // this order also preserves the APM dependency and mutual exclusion.
+  const order=([id,level])=>level==='none'?(id==='swg'?0:1):(id==='swg'?3:2);
+  requests.sort((a,b)=>order(a)-order(b));
+ }
+ for(const [id,level] of requests){
   const before=p.current[id];
   if(before===undefined){blockers.push('Read the original '+id+' level. An absent stanza does not establish none.');continue}
   if(level===before)continue;
   changes.push(id+' from '+before+' to '+level);
   restore.unshift('Restore '+id+' to '+before+' and check its original stanza.');
-  if(level!=='none'&&!p.licensed.includes(id))blockers.push('Confirm the '+id+' entitlement before provisioning.');
+  if(!p.licensed.includes(id))blockers.push('Confirm the '+id+' entitlement before '+(level==='none'?'removal so recovery can restore the module.':'provisioning.'));
   if(level==='dedicated'||before==='dedicated')blockers.push('Dedicated allocation changes require a separate resource review.');
  }
  if(!changes.length)blockers.push('No confirmed level change. Omit redundant provisioning.');
@@ -63,8 +75,10 @@ const provisioning=task('sys','Provisioning',{
    blockers.push('Resolve existing '+id+' consumers before changing module availability.');
  }
  if(!next.ltm||next.ltm==='none')blockers.push('This VE review requires LTM to remain provisioned.');
- if(next.swg&&next.swg!=='none'&&(!next.apm||next.apm==='none'))blockers.push('Check the APM dependency before enabling SWG.');
- if(['swg','urldb'].every(id=>next[id]&&next[id]!=='none'))
+ const states=[p.current,next];
+ if(states.some(s=>s.swg&&s.swg!=='none'&&(!s.apm||s.apm==='none')))
+  blockers.push('Check the APM dependency for SWG in the original and proposed allocations.');
+ if(states.some(s=>exclusive.every(id=>s[id]&&s[id]!=='none')))
   blockers.push('TMOS 17.5.1.6 rejected simultaneous SWG and URLDB provisioning (01071ad3). Review the allocation.');
  if(!p.availableMiB||!p.requiredMiB)blockers.push('Supply the target filesystem capacity and the required allocation in MiB.');
  else if(p.availableMiB<p.requiredMiB)blockers.push('The reported filesystem capacity is short by '+(p.requiredMiB-p.availableMiB)+' MiB.');
@@ -107,6 +121,8 @@ const management=task('sys','Management settings',{
  const client=ip(p.controller);
  const old=managementPath(p.current,client,'Original',blockers);
  const next=managementPath(p.proposed,client,'Proposed',blockers);
+ if(next===p.current.gateway)blockers.push('Keep the original gateway available. Choose a different management address.');
+ if(p.proposed.gateway===old)blockers.push('Keep the original management address available for recovery. Choose a different gateway.');
  check(Array.isArray(p.reserved)&&p.reserved.length<=256,'List up to 256 reserved IPv4 addresses.');
  for(const address of p.reserved)ip(address);
  if(p.reserved.includes(next)||!p.addressChecked)blockers.push('Confirm the proposed address is unoccupied and outside the reserved list.');
@@ -138,6 +154,8 @@ const sync=task('cm','Config sync',{
  check(['sync-only','sync-failover'].includes(p.groupType)&&[p.sourceState,p.targetState].every(state=>
   ['clean','pending','conflict','unknown'].includes(state)),'Use a supported device group and explicit peer change states.');
  if(!p.manual)blockers.push('This direction check is limited to manual sync groups.');
+ if(/^\/Common\/(device_trust_group|datasync-global-dg)$/i.test(p.group))
+  blockers.push('Select a manual configuration group. A protected system group cannot be reviewed for this transfer.');
  if(!p.sourceAuthoritative||p.sourceState!=='pending')blockers.push('Identify a single authoritative source with pending changes.');
  if(p.targetState!=='clean')blockers.push('Compare and reconcile the target changes before synchronizing.');
  if(!p.bothSaved)blockers.push('Compare running and saved state on both peers before sync.');
@@ -160,6 +178,8 @@ const failover=task('cm','Failover',{
   (p.maxFailedRequests===null||number(p.maxFailedRequests)),'Specify peer roles, mirror status and an optional failure budget.');
  if(!p.inSync||p.sourceRole!=='active'||p.targetRole!=='standby')
   blockers.push('Require an in-sync pair with the source active and the target on standby.');
+ if(p.group.toLowerCase()==='/common/traffic-group-local-only')
+  blockers.push('Select a floating traffic group. Local-only traffic stays on its device.');
  if(p.mirroring==='unavailable'||p.requireContinuity&&p.mirroring!=='connected')
   blockers.push('Confirm connected mirror channels before relying on session continuity.');
  if(p.mirroring==='off')warnings.push('Unmirrored clients may need to reconnect when traffic moves.');

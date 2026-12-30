@@ -22,8 +22,8 @@ for(const [module,task] of [['ltm','iRule'],['irules','Rule reference']]){
  note(module,task,inline,
   'Review the fixed rule as a declaration. Check rule syntax, event context and dependencies in a lab before testing removal.');
 }
-note('irules','Rule attachment','The inline rule stopped during staging. The survey did not test this attachment.',
- 'Confirm an existing rule and an HTTP virtual server. Preserve the ordered rule list and compare traffic before attachment and after restoration.');
+note('irules','Rule attachment','The survey did not test attachment to an existing virtual server. The earlier merge example created a new listener with a rule.',
+ 'Use an existing return-only HTTP_REQUEST rule and a TCP virtual server with the default TCP and HTTP profiles and no rules attached. Check that rollback clears the attachment, keeps the original rule and restores the original traffic behavior.');
 
 const paired='A separate APM test accepted the linked pair but MCPD rejected the combined reversal with 01070295:3.';
 note('apm','Access policy','MCPD rejected the standalone policy on the APM VE with 01071c08:3. '+paired,
