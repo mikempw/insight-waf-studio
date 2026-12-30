@@ -58,7 +58,7 @@ Numbers and names follow the original backlog. Gaps in numbering preserve its re
 | 39 | fps | Protection profile | Both VEs accepted the two description-only profile declarations. The commands failed staging. | Confirm FPS allocation, detached rollback, listener behavior and exclusions. |
 | 40 | fps | Alert settings | No measured delivery to an alert receiver. | Verify redacted delivery, quiet clean traffic and restoration of the receiver. |
 | 42 | avr | Reporting settings | An inherited profile was tested separately. | Measure sampling, retention and delivered counts. Restore the prior settings. |
-| 43 | sys | Provisioning | Both VEs started CGNAT and LTM on copies. Returning CGNAT to none left an extra provisioning stanza on F5BIGIP1. SWG capacity and PEM licensing remain open. | Verify resources, startup, service health and restoration for each requested switch. |
+| 43 | sys | Provisioning | Both VEs started CGNAT and LTM on copies. Returning CGNAT to none left an extra provisioning stanza on both copies. See the [inverse results](evidence/carrier-107-provision.json). SWG capacity and PEM licensing remain open. | Verify resources, startup, service health and restoration for each requested switch. |
 | 44 | sys | Management settings | Temporary isolation exercised management access. | Test a static address and route change with console recovery and reconnection. |
 | 45 | auth | User role | Inventory reads only. | Change a disposable identity, verify allowed and denied operations, then revoke access. |
 | 46 | auth | Authentication provider | Provider discovery only. | Check fallback login, provider failure, role mapping and restoration of the old provider. |

@@ -13,12 +13,15 @@ test('row 43 identifies paired copy profiles without counting object recovery as
  assert.deepEqual(report.profiles.map(p=>p.slots.map(s=>[s.slot,s.modules,s.objectTrials])),[
   [[1,'afm,asm,avr,gtm,ltm',9],[2,'afm,asm,avr,gtm,ltm',9]],
   [[1,'apm,asm,ltm',7],[2,'apm,asm,ltm',7]],
-  [[1,'asm,ltm',2],[2,'apm,ltm',2]]
+  [[1,'asm,ltm',2],[2,'apm,ltm',2]],
+  [[1,'cgnat,ltm',2],[2,'cgnat,ltm',2]]
  ]);
  assert.deepEqual(report.surveyedModuleCoverage,{
-  observedOnBoth:['afm','apm','asm','avr','gtm','ltm'],
-  missingPairedObservation:['cgnat','dos','fps','lc','pem','sslo','swg']
+  observedOnBoth:['afm','apm','asm','avr','cgnat','gtm','ltm'],
+  missingPairedObservation:['dos','fps','lc','pem','sslo','swg']
  });
+ assert.deepEqual(report.carrier.map(r=>[r.status,r.active,r.levelsRecovered,r.runningMatched,r.savedMatched]),[
+  ['RESTORE_DRIFT',true,true,false,false],['RESTORE_DRIFT',true,true,false,true]]);
  for(const r of report.originalReturn106){
   assert.ok(r.originalBooted&&r.ready&&r.configurationLoaded&&r.savedMatched);
   assert.equal(r.runningMatched,false);
@@ -40,7 +43,7 @@ test('forward plus inverse validation cannot establish startup or entitlement on
  });
 });
 
-test('current provisioning tools only submit forward, even when they validate all three controls',()=>{
+test('legacy module and combined profile tools only submit forward, even when they validate all three controls',()=>{
  const hash='c'.repeat(64);
  for(const [index,modules] of originals.entries()){
   const ref={name:'F5BIGIP'+(index+1),modules,target:hash,running:hash,saved:hash,boot:hash,config:hash,point:hash,disposableCopy:true};
@@ -65,6 +68,8 @@ test('the report holds on missing, edited or swapped receipts and accepts CRLF c
   assert.throws(()=>assessProvisioning107({...files,[name]:files[name]+' '}),/PROVISIONING_107_EVIDENCE/);
  }
  for(const [key,mutate] of [
+  ['carrier-107-live',r=>r.trials.pop()],
+  ['carrier-107-provision',r=>r.trials[1].report.rollbackVerified=true],
   ['module-106-live',r=>r.trials[0].slot=2],
   ['file-107-live',r=>r.trials.pop()],
   ['ui-107-live',r=>r.trials[0].baselineMatched=false],

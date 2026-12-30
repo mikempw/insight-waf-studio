@@ -6,6 +6,8 @@ import {isDeepStrictEqual as same} from 'node:util';
 import {originals,candidates,alternatives,capacityScope,reducedScope,reducedVectors} from './profile107.mjs';
 
 const pins={
+ 'carrier-107-live':'5fb4c611d59045ac6a534dc971a3447f4a6282427ce2a007dd1ee05ad3feec57',
+ 'carrier-107-provision':'a7783bd7ab0ac4968ced68117b8c74cb5433dc2e65d596e3b1ff6f2bc62c5a67',
  'module-106-live':'48f9b3f66feaca5b6d1d7381ba5f681aa969813473ad56362997e99baa9416fc',
  'module-106-restore':'39df399143931e49bbe85c8f6edf87b609864a4329bd11b3a2e8226e1a7f281b',
  'file-107-live':'9bf7856901b24abafdab273c843191ad3c7ea636b06f1d7b7c5d7fd854f37243',
@@ -50,7 +52,8 @@ export function assessProvisioning107(raw){
  const profiles=[
   ['module-106-live','afm,asm,avr,gtm,ltm'],
   ['ui-107-live','apm,asm,ltm'],
-  ['file-107-live',null]
+  ['file-107-live',null],
+  ['carrier-107-live','cgnat,ltm']
  ].map(([source,modules])=>{
   const {trials}=records[source];
   const slots=originals.map((original,i)=>{
@@ -85,7 +88,17 @@ export function assessProvisioning107(raw){
   blocked.request.forward===hash(forward.join('\n'))&&blocked.request.inverse===hash(inverse.join('\n'))&&
   blocked.request.status==='REQUESTED'&&!blocked.request.provisioningVerified&&!blocked.request.rollbackVerified&&
   blocked.verdict==='BLOCKED_BEFORE_VALIDATION'&&blocked.objectVerdicts===0);
- return {version:'1.07',row:43,status:'HOLD',profiles,originalReturn106:returns,
+ const carrier=records['carrier-107-provision'].trials.map(({report:r},i)=>{
+  check(r.slot===i+1&&r.row===43&&r.disposableCopy&&r.profile==='cgnat,ltm'&&
+   r.provision.prior===originals[i]&&r.restore.requested===originals[i]&&r.restore.forward===r.provision.inverse&&
+   r.provisioningVerified&&r.startup.promptActive&&r.startup.profileMatched&&r.startup.healthy&&
+   r.recovery.profileMatched&&r.recovery.healthy&&r.recovery.promptActive&&!r.recovery.runningMatched&&
+   r.status==='RESTORE_DRIFT'&&!r.rollbackVerified&&!r.trafficVerified&&!r.productionApproved&&!r.deploymentEnabled);
+  return {slot:r.slot,profile:r.profile,active:r.startup.promptActive,levelsRecovered:r.recovery.profileMatched,
+   runningMatched:r.recovery.runningMatched,savedMatched:r.recovery.savedMatched,status:r.status};
+ });
+ check(carrier.length===2);
+ return {version:'1.07',row:43,status:'HOLD',profiles,carrier,originalReturn106:returns,
   surveyedModuleCoverage:{observedOnBoth,missingPairedObservation:surveyed.filter(m=>!observedOnBoth.includes(m))},
   discarded:originals.map((modules,i)=>({
    slot:i+1,modules,accepted:discarded.filter(row=>row.checks[i]==='CLEAN').length,
@@ -93,9 +106,8 @@ export function assessProvisioning107(raw){
   })),
   startupFailure:{slot:blocked.slot,requested:blocked.request.requested,feature:blocked.reportedFeature,
    code:blocked.logCode,verdict:blocked.verdict,originalDiskRestored:Object.values(blocked.restoration).every(v=>v===true)},
-  missing:['Paired provisioning commits bound to each original module allocation and pre-change baseline.',
-   'Licensed module startup, service health and exact active levels on both copies.',
-   'Committed inverse on each copy with the original levels, running and saved configuration and service restored.'],
+  missing:['Restore the exact pre-change configuration on both copies after first-use CGNAT provisioning.',
+   'Verify application traffic across the module change and recovery. Other allocations require their own trials.'],
   provisioningVerified:false,rollbackVerified:false,productionApproved:false,deploymentEnabled:false};
 }
 

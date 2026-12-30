@@ -1,0 +1,127 @@
+{
+  "version": "1.07",
+  "scope": "Same-copy provisioning after detached pool removal",
+  "trials": [
+    {
+      "bound": [
+        "28a6084b6d8a0a2e707e14402b0f92f0e46008cb",
+        "28a6084b6d8a0a2e707e14402b0f92f0e46008cb"
+      ],
+      "report": {
+        "version": "1.07",
+        "row": 43,
+        "slot": 1,
+        "disposableCopy": true,
+        "profile": "cgnat,ltm",
+        "status": "RESTORE_DRIFT",
+        "provision": {
+          "grant": "9eaed30e8dce9ef1366fd2b3b2b296205a6db91e38476d9bf9a00769cb924de8",
+          "status": "REQUESTED",
+          "prior": "asm,ltm",
+          "requested": "cgnat,ltm",
+          "forward": "b8bd31371f83ae9a77a66a4cf1507bd4e6ae8b0a327ff8de1fd90fafc0432108",
+          "inverse": "86dadbb0e9684dde07aebcf1d539853576db0cb6225fa36b15ec49a69ef4799a",
+          "validatedAndDiscarded": 3,
+          "reboot": {
+            "status": "REQUESTED",
+            "requiredAfterMs": 74183,
+            "requestedAfterMs": 131522
+          }
+        },
+        "provisioningVerified": true,
+        "rollbackVerified": false,
+        "trafficVerified": false,
+        "productionApproved": false,
+        "deploymentEnabled": false,
+        "startup": {
+          "elapsedMs": 600199,
+          "profileMatched": true,
+          "bootChanged": true,
+          "afterRebootMs": 468677,
+          "promptActive": true,
+          "rebootRequired": false,
+          "runningChanged": true,
+          "healthy": true,
+          "pendingHealth": []
+        },
+        "restore": {
+          "grant": "a2c6fc231dccefa43beee0d1c7cbb1ef958244a4310bcccb0ae48f196ded49b3",
+          "status": "REQUESTED",
+          "prior": "cgnat,ltm",
+          "requested": "asm,ltm",
+          "forward": "86dadbb0e9684dde07aebcf1d539853576db0cb6225fa36b15ec49a69ef4799a",
+          "inverse": "b8bd31371f83ae9a77a66a4cf1507bd4e6ae8b0a327ff8de1fd90fafc0432108",
+          "validatedAndDiscarded": 3
+        },
+        "recovery": {
+          "elapsedMs": 151356,
+          "profileMatched": true,
+          "promptActive": true,
+          "rebootRequired": false,
+          "runningChanged": true,
+          "healthy": true,
+          "pendingHealth": [],
+          "runningMatched": false,
+          "savedMatched": false
+        }
+      }
+    },
+    {
+      "bound": [
+        "e34f706ba4cda850be7295be2d62379f9e1a1152",
+        "e34f706ba4cda850be7295be2d62379f9e1a1152"
+      ],
+      "report": {
+        "version": "1.07",
+        "row": 43,
+        "slot": 2,
+        "disposableCopy": true,
+        "profile": "cgnat,ltm",
+        "status": "RESTORE_DRIFT",
+        "provision": {
+          "grant": "56eb75848cfd3352535dd37eda17c7b3e9ec50d0e7db713e7953fe0084cc26db",
+          "status": "REQUESTED",
+          "prior": "apm,ltm",
+          "requested": "cgnat,ltm",
+          "forward": "f858a740515d42abe7be724fd58f94aa1d4734f01b9f58d3d97678fe8278e2ab",
+          "inverse": "f67aae0ad2ff4da705886b5852d18c43d2a707a2773605c4880e3b094b41e801",
+          "validatedAndDiscarded": 3
+        },
+        "provisioningVerified": true,
+        "rollbackVerified": false,
+        "trafficVerified": false,
+        "productionApproved": false,
+        "deploymentEnabled": false,
+        "startup": {
+          "elapsedMs": 153158,
+          "profileMatched": true,
+          "promptActive": true,
+          "rebootRequired": false,
+          "runningChanged": true,
+          "healthy": true,
+          "pendingHealth": []
+        },
+        "restore": {
+          "grant": "50d1eaf9a2afb64ceeb2b47060f0e5e68f51c4643c9c8063fa945c7cb8088380",
+          "status": "REQUESTED",
+          "prior": "cgnat,ltm",
+          "requested": "apm,ltm",
+          "forward": "f67aae0ad2ff4da705886b5852d18c43d2a707a2773605c4880e3b094b41e801",
+          "inverse": "f858a740515d42abe7be724fd58f94aa1d4734f01b9f58d3d97678fe8278e2ab",
+          "validatedAndDiscarded": 3
+        },
+        "recovery": {
+          "elapsedMs": 93211,
+          "profileMatched": true,
+          "promptActive": true,
+          "rebootRequired": false,
+          "runningChanged": true,
+          "healthy": true,
+          "pendingHealth": [],
+          "runningMatched": false,
+          "savedMatched": true
+        }
+      }
+    }
+  ]
+}
