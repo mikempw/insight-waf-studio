@@ -19,10 +19,14 @@ for(const side of ['1','2'])for(const restore of [true,false]){
   const prior={references,scope:'workflow94',code:hash('code'),moduleTrial:from,binding:{pair:references.map(r=>[r.target,hash(r.name)])},
    schema:1,service:'qa_origin/priority/5-15-5',disposableCopies:false,deploymentEnabled:false,issued:1000,expires:901000,
    wizardFixture:carrierScope(side,step,from,carrierFixture(from,step))};
+  const digest=(a,b)=>hash('modify sys provision '+a.modules.split(',')[0]+' level none\nmodify sys provision '+b.modules.split(',')[0]+' level nominal');
   const raw=Buffer.from(JSON.stringify(prior)),receipt={at:5000,value:{result:'REQUESTED',prior:from.modules,requested:to.modules,
-   validatedAndDiscarded:3,productionApproved:false,deploymentEnabled:false}};
+   version:'17.5.1.6',build:'0.0.25',forward:digest(from,to),inverse:digest(to,from),
+   provisioningVerified:false,rollbackVerified:false,validatedAndDiscarded:3,productionApproved:false,deploymentEnabled:false}};
   const grant={...prior,issued:5100,moduleTrial:to,carrierRequest:hash(raw),wizardFixture:saveScope(side,to,hash(raw))};
   assert.deepEqual(saveTarget(grant,side,raw,Buffer.from(raw),receipt),to);
+  for(const patch of [{forward:hash('bad')},{inverse:hash('bad')},{build:'other'},{rollbackVerified:true},{extra:1}])
+   assert.throws(()=>saveTarget(grant,side,raw,raw,{...receipt,value:{...receipt.value,...patch}}));
   assert.throws(()=>saveProgram(original));
   const script=saveProgram(to);
   assert.equal(script.match(/tmsh -q save sys config/g).length,1);
