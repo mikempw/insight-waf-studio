@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import detail from '../evidence/stage-107-controls.json' with {type:'json'};
 import stages from '../evidence/stage-106-controls.json' with {type:'json'};
 import initial from '../evidence/extended-106-initial.json' with {type:'json'};
 import corrections from '../evidence/extended-106-corrections.json' with {type:'json'};
@@ -102,14 +103,15 @@ test('staging failure is not an MCPD verdict and nearby controls cannot cover di
  assert.deepEqual(visibility.profiles.map(p=>p.namespaces['gtm pool a']),['HIDDEN','HIDDEN']);
 });
 
-test('both VEs distinguish syntax errors from a quoted iRule with inconclusive validation',()=>{
+test('both VEs distinguish syntax errors from a quoted iRule with a validation failure message',()=>{
  for(const id of ['lsn-members','lsn','pem','fps','irule','irule-body','irule-compact']){
   verify(stages,id,['STAGE_SYNTAX_UNEXPECTED','SKIPPED']);
  }
  verify(stages,'irule-quoted',['INCONCLUSIVE','SKIPPED']);
+ for(const id of ['irule-quoted','template'])verify(detail,id,['SUBMIT_FAILURE','SKIPPED']);
  assert.match(outcome('cgnat','LSN pool'),/unexpected token during staging/);
  for(const pair of [['irules','Rule reference'],['ltm','iRule']]){
-  assert.match(outcome(...pair),/three inline.*quoted body.*inconclusive/);
+  assert.match(outcome(...pair),/three inline.*quoted body.*failure messages without a confirmed MCPD code/);
  }
 });
 

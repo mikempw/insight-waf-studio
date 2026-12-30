@@ -17,7 +17,7 @@ note('ltm-dns','Resolver',combined,
 note('app','Application service',combined,
  'On both VE copies, a separate delete at the generated path restored the empty service and folder to their original absent state. Check ownership and dependencies. Populated templates require a separate test.');
 
-const inline='TMSH on both VEs reported a syntax error during staging for three inline iRule spellings. The quoted body reached validation with an inconclusive response. There is no definitive MCPD verdict.';
+const inline='TMSH on both VEs reported a syntax error during staging for three inline iRule spellings. The quoted body reached validation on both VEs. Both returned failure messages without a confirmed MCPD code. No definitive MCPD verdict was recorded.';
 for(const [module,task] of [['ltm','iRule'],['irules','Rule reference']]){
  note(module,task,inline,
   'Review the fixed rule as a declaration. Check rule syntax, event context and dependencies in a lab before testing removal.');

@@ -102,13 +102,13 @@ test('workspace and plugin review always retain the persisted-after-discard hold
  assert.throws(()=>review(plugin,{consumers:['/Common/x;quit']}));
 });
 
-test('template version bounds, required inputs, prior inventory and inconclusive VE results are separate',()=>{
+test('template version bounds, required inputs, prior inventory and VE validation failures are separate',()=>{
  assert.equal(controls.results.length,2);
  for(const row of controls.results){
   assert.equal(row.validationOnly,true);
   assert.deepEqual(row.checks.find(c=>c.id==='template'),{id:'template',forward:'INCONCLUSIVE',combined:'SKIPPED'});
  }
- assert.match(review(template).warnings.join(' '),/inconclusive/);
+ assert.match(review(template).warnings.join(' '),/failure messages.*description-only template.*No single MCPD code/);
  blocked(template,{tmos:'17.5.1.7'},/version range/);
  blocked(template,{availableModules:[]},/module ltm/);
  blocked(template,{variableNames:['pool']},/variable name listener/);

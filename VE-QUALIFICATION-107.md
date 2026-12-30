@@ -107,6 +107,10 @@ For each of the [six later trials](test/detached107-live.test.mjs), MCPD rejecte
 - **DoS.** The initial readback missed generated metadata. The revised check requires the observed ownership and timestamp relationships. Both appliances rejected the combined proposal with `01070295:3` and restored the detached description-only example by separate removal.
 - **APM.** The initial check expected two objects. The full listing contained those two plus two agents, six customization groups and three policy items. The [updated inventory check](test/linked107-inventory.mjs) requires the exact generated content and twelve matching timestamp fields. It preserves every unrelated byte and the full transaction guard. Both VEs rejected the combined proposal with `01070295:3` and accepted the separate profile-first reversal. The wizard still holds arbitrary pairs.
 
+## Validation-only repeat on the original disks
+
+At `eab7cd5`, each VE ran the same 14 [fixed controls](test/stage106-cases.mjs) under management isolation. The [28 observations](evidence/stage-107-controls.json) reproduce the prior staging, clean and rejection results. Four previously inconclusive responses contained failure text at validation, for the quoted iRule and the description-only application template on each VE. The diagnostic emits a category only. It could not establish a single MCPD error code or determine the cause. No combined inverse was attempted for those inputs. All transactions were discarded, both management connections were restored and all 28 baseline entries matched the preflight read.
+
 ## Corrections for open tasks
 
 - The telemetry preview now checks the supplied original settings before accepting an inverse. Default field values cannot prove that rollback will remove a previously absent stanza.
@@ -123,6 +127,6 @@ The Rust regression checks that the pinned offline engine fails the direct LDAP 
 Recheck the remaining focused cases with Node and Rust from the repository root.
 
 ```sh
-node --test test/ui107-live.test.mjs test/ui107-receipt.test.mjs test/ve107-status.test.mjs test/detached107-live.test.mjs test/ve107-matrix.test.mjs test/access-task-review.test.mjs test/cache107-lifecycle.test.mjs test/cache107-live.test.mjs test/original107-comparison.test.mjs test/protection-qualification107.test.mjs test/module106-survey.test.mjs
+node --test test/stage107-live.test.mjs test/ui107-live.test.mjs test/ui107-receipt.test.mjs test/ve107-status.test.mjs test/detached107-live.test.mjs test/ve107-matrix.test.mjs test/access-task-review.test.mjs test/cache107-lifecycle.test.mjs test/cache107-live.test.mjs test/original107-comparison.test.mjs test/protection-qualification107.test.mjs test/module106-survey.test.mjs
 cargo test --manifest-path offline/Cargo.toml --locked --offline --test ldap107
 ```

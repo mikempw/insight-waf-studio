@@ -11,6 +11,8 @@ In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-1
 - The [six additional controller transactions](evidence/detached-107-live.json) covered the detached DoS profile (`1b044d7`, `756c4aa`), empty application service (`8bcedb5`, `f882040`) and linked APM pair (`f882040`). This gives **22 committed transactions with verified rollback** before the browser rerun. The [receipt checks](test/detached107-receipt.mjs) count a two-command APM transaction once.
 - These runs used isolated copies with APM, ASM and LTM on TMOS 17.5.1.6 build 0.0.25. **Paired** below means the exact example was restored on both copies. A discarded check made no lasting change. A staging failure gave no MCPD verdict. The [qualification notes](VE-QUALIFICATION-107.md) cover interrupted runs and profile limits.
 
+Of the 32 open rows, 10 can generate a command preview and 22 compare inputs locally. The [paired validation-only repeat](evidence/stage-107-controls.json) clarified the responses for rows 5, 7 and 8. All transactions were discarded.
+
 ## Task tracker
 
 Numbers and names follow the original backlog. Gaps in numbering preserve its references.
@@ -20,9 +22,9 @@ Numbers and names follow the original backlog. Gaps in numbering preserve its re
 | 2 | analytics | Telemetry export | Both VEs accepted the discarded transaction and inverse. | Restore an initially absent stanza exactly. Verify delivery starts and stops. |
 | 3 | ltm-dns | Cache | **Paired** transparent cache creation and separate removal. | Test packaged delivery, profile attachment, hits and expiry. |
 | 4 | ltm-dns | Resolver | **Paired** resolver creation and separate removal with default route domain. | Test packaged delivery, forwarding, DNS answers and upstream loss. |
-| 5 | app | Template | Description-only validation was inconclusive on both VEs. | Install a versioned template, compare generated objects and verify uninstall. |
+| 5 | app | Template | Both VEs returned a failure message during description-only validation. No single MCPD code was confirmed. | Install a versioned template, compare generated objects and verify uninstall. |
 | 6 | app | Application service | **Paired** empty service and generated folder removed via the nested service name. | Test populated templates and packaged delivery. |
-| 7 | ltm | iRule | Three spellings failed staging. The quoted body was inconclusive. | Validate the exact HTTP event, read back its body and verify deletion. |
+| 7 | ltm | iRule | Three spellings failed staging. The quoted body produced a failure message during validation on both VEs. | Validate the exact HTTP event, read back its body and verify deletion. |
 | 8 | irules | Rule reference | Shares the creation command with row 7. | Verify partition lookup, collision handling and removal of the intended rule only. |
 | 9 | irules | Rule attachment | Earlier controls created a listener with a rule. | Attach an existing rule to an initially empty HTTP listener. Verify HTTP behavior, detach and confirm the original rule remains. |
 | 10 | asm | WAF policy | Both ASM trials checked policy identity and mode. | Publish a populated policy, verify active content and traffic, then restore the original revision. |

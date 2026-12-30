@@ -178,7 +178,7 @@ const template=reviewTask('app','Template',{
  if(p.before.objects.some(o=>!p.after.objects.includes(o)))r.warnings.push('Review consumers of generated objects removed by this revision.');
  compare(p,r,{revision:'Template revision',minimum:'Minimum TMOS',maximum:'Maximum TMOS',modules:'Required modules',
   variables:'Variable names',objects:'Managed objects'});
- r.warnings.push('Only metadata was compared. Both VE template create controls were inconclusive. No template was executed.');
+ r.warnings.push('Only metadata was compared. Both VEs returned failure messages when validating a description-only template. No single MCPD code was confirmed. Test the complete template and its generated objects before use.');
  r.restore.push('Recover the previous template, service variables and all owned objects. Compare the entire generated configuration.');
 });
 
