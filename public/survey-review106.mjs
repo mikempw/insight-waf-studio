@@ -38,8 +38,8 @@ note('gtm','Data center',staged,
  'Confirm DNS provisioning and access to GTM data centers. Verify the site starts absent, remains empty and can be removed without changing another site.');
 note('gtm','Wide IP','Neither lab profile exposed GTM A pools. The survey did not test this Wide IP.',
  'Confirm DNS provisioning and the referenced A pool. Check pool order, answer selection, fallback and restored answers.');
-note('gtm','DNS listener','Neither survey profile included GTM. The listener has no paired survey result for deployment. Separate file checks with and without a VLAN were inconclusive on both VEs.',
- 'Confirm the VLAN, address and DNS and UDP profiles. Test queries on the intended VLAN and verify both listener removal and restored answers.');
+note('gtm','DNS listener','Both GTM and LTM copies accepted the listener command with its VLAN during validation. Both rejected a missing VLAN (01070335:3), missing DNS profile (01020036:3) and duplicate listener (01020066:3). The combined creation and removal did not pass.',
+ 'Confirm the VLAN, address and DNS and UDP profiles. Validate the inverse on the committed state in an isolated sandbox. Test queries over UDP and TCP before and after removing the listeners.');
 note('lc','Link',staged,
  'Both VEs rejected the file without its data center (01070178:3) and accepted the pair. This preview includes only the link. Confirm the data center exists, then check router ownership, withdrawal and restoration.');
 

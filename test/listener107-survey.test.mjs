@@ -252,3 +252,24 @@ test('the exact 15-module projection rejects missing, duplicate or extra levels'
   listing.replace(/^.*\n/,''),listing+'sys provision swg { level none }\n',listing+'sys provision test { level none }\n'])
   assert.equal(parse(invalid).status,1);
 });
+
+test('the 44 recorded GTM controls bind each negative case and withhold rollback',async()=>{
+ const {default:record}=await import('../evidence/listener-107-controls.json',{with:{type:'json'}});
+ assert.equal(record.version,'1.07');
+ assert.deepEqual(record.trials.map(t=>t.slot),[1,2]);
+ assert.notEqual(record.trials[0].grant,record.trials[1].grant);
+ let end=0;
+ const rejected={'missing-vlan':'01070335:3','missing-dns-profile':'01020036:3',duplicate:'01020066:3'};
+ for(const row of record.trials){
+  assert.equal(row.guards.length,messages.length+2);
+  for(const n of [row.started,...row.guards,row.finished]){
+   assert.ok(Number.isSafeInteger(n)&&n>end);end=n;
+  }
+  for(const key of ['managementRestored','baselineMatched','grantClosed'])assert.equal(row[key],true);
+  assert.deepEqual(row.result,{version:'17.5.1.6',build:'0.0.25',modules:'gtm,ltm',scope:listenerFixture(),
+   result:'OBSERVED',status:'DISCARDED',disposableCopy:true,validationOnly:true,cleanup:true,rollbackVerified:false,
+   trafficVerified:false,productionApproved:false,deploymentEnabled:false,
+   checks:vectors.map(({id})=>({id,forward:rejected[id]?'REJECTED '+rejected[id]:'CLEAN',
+    combined:['lab-network','lab-fallback'].includes(id)?'CLEAN':'SUBMIT_FAILURE'}))});
+ }
+});
