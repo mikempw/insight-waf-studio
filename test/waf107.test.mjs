@@ -8,6 +8,7 @@ import {splitWaf107} from './waf107-split.mjs';
 import {explicitCreate,explicitDelete} from './attended-waf-explicit.mjs';
 import {matchesWafFixturePair} from '../lib/waf-fixture106.mjs';
 import {taskComparison} from '../public/task-comparison.mjs';
+import {documentOf} from '../public/document.mjs';
 import {verifyWafRelease,wafReleaseExample,replayWafLifecycle,reviews} from '../public/waf-task-review.mjs';
 
 const [policy,attachment,signature]=reviews.map(r=>r.task);
@@ -23,6 +24,8 @@ function blocked(task,mutate){
  const report=verifyWafRelease(task,example);
  assert.equal(report.status,'BLOCK',String(mutate));
  assert.equal(report.localReleaseMatched,false);
+ assert.deepEqual(report.restore,[]);
+ assert.deepEqual(report.restoreDiff,[]);
  assert.ok(report.blockers.length);
  limits(report);
 }
@@ -85,6 +88,59 @@ test('attachment requires an active explicit binding, published listener policy 
   state.enforcementMode='blocking';state.blockingMode='enabled';
  }
  assert.match(verifyWafRelease(attachment,merge).blockers.join(' '),/Fixture 44.*detached policy/);
+});
+
+test('the recorded mode discrepancy cannot be hidden by supplying consistently blocking observations',()=>{
+ const raw=['first','second'].map(slot=>text('evidence/waf-lifecycle-'+slot+'.json'));
+ assert.equal(matchesWafFixturePair(raw),true);
+ const input=wafReleaseExample(attachment);
+ input.change.after='/Common/qa_guard';
+ for(const phase of ['original','applied','rollbackFrom','restored']){
+  input[phase].policy='qa_guard';
+  if(input[phase].listener.wafPolicy)input[phase].listener.wafPolicy=input.change.after;
+ }
+ assert.equal(verifyWafRelease(attachment,input).localReleaseMatched,true);
+ const run=patch=>verifyWafRelease(attachment,input,documentOf(JSON.stringify({
+  policy:{name:'qa_guard',partition:'Common',fullPath:input.change.after,enforcementMode:'blocking',
+   extension:'draft-private-field',...patch}
+ })));
+ for(const receipt of raw.map(s=>JSON.parse(s))){
+  const {requested,observed}=receipt.rejectedForDeployment;
+  assert.equal(requested,'disabled');
+  assert.equal(input.applied.blockingMode,observed);
+  const mismatch=run({enforcementMode:'transparent'});
+  assert.equal(mismatch.status,'BLOCK');
+  assert.equal(mismatch.draftCompared,true);
+  assert.match(mismatch.blockers.join(' '),/draft requests transparent.*export shows blocking.*fixture 44/);
+  assert.deepEqual(mismatch.restore,[]);
+  assert.deepEqual(mismatch.restoreDiff,[]);
+  assert.ok(!JSON.stringify(mismatch).includes('draft-private-field'));
+  limits(mismatch);
+ }
+ for(const patch of [{name:'other'},{partition:'Other'},{fullPath:'/Other/qa_guard'},{enforcementMode:null}])
+  assert.equal(run(patch).status,'BLOCK');
+ for(const name of ['qa_guard',input.change.after]){
+  const comparison=run({name});
+  assert.equal(comparison.status,'REVIEW');
+  assert.equal(comparison.draftCompared,true);
+  limits(comparison);
+ }
+});
+
+test('a supplied signature result cannot silently override the active inline draft',()=>{
+ const input=wafReleaseExample(signature);
+ const run=patch=>verifyWafRelease(signature,input,documentOf(JSON.stringify({policy:{
+  name:input.change.policy,enforcementMode:'blocking',signatures:[
+   {signatureId:input.change.signatureId,performStaging:false,enabled:true,...patch}]
+ }})));
+ assert.equal(run({}).status,'REVIEW');
+ for(const patch of [{performStaging:true},{performStaging:undefined},{enabled:false},{block:false}]){
+  const result=run(patch);
+  assert.equal(result.status,'BLOCK');
+  assert.match(result.blockers.join(' '),/inline override/);
+  assert.deepEqual(result.restore,[]);
+  limits(result);
+ }
 });
 
 test('installed signature, revision, membership and effective flags remain distinct from inline overrides',()=>{

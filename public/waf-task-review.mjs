@@ -116,7 +116,29 @@ export function wafReleaseExample(task){
   restored:structuredClone(original)};
 }
 
-export function verifyWafRelease(task,input){
+// The proposed draft supplies intent independently of the observations. The
+// two device readings can agree with each other and still violate that intent.
+function checkDraft(task,doc,expectedName,applied,change,requireMatch){
+ const {policy:p}=documentOf(doc.raw);
+ const full='/Common/'+expectedName;
+ requireMatch((p.name===expectedName||p.name===full)&&
+  (!Object.hasOwn(p,'partition')||p.partition==='Common')&&
+  (!Object.hasOwn(p,'fullPath')||p.fullPath===full),
+  'The proposed draft and observed policy identity differ. Check the name, partition and full path.');
+ requireMatch(modes.includes(p.enforcementMode)&&p.enforcementMode===applied.enforcementMode&&
+  modeFlag(p.enforcementMode)===applied.blockingMode,
+  task===attachment&&p.enforcementMode==='transparent'&&applied.enforcementMode==='blocking'?
+   'The draft requests transparent mode but the supplied export shows blocking. Both VEs recorded this mismatch for fixture 44. Stop and check the policy before attaching it.':
+   'The proposed draft must specify the same enforcement mode as the applied JSON export and TMSH blocking mode.');
+ if(task===signature){
+  const entry=findSignature(p,signatureID(change.signatureId));
+  requireMatch(Object.hasOwn(entry,change.setting)&&
+   settings.every(k=>!Object.hasOwn(entry,k)||entry[k]===applied.rule[k]),
+   'The selected inline override or another explicit signature flag differs from the applied rule. Check the draft and staging state.');
+ }
+}
+
+export function verifyWafRelease(task,input,draft){
  const attach=task===attachment;
  fields(input,['version','build','modules','change','original','applied','rollbackFrom','restored',
   ...(attach?[]:['imported','rollbackImported'])]);
@@ -155,6 +177,7 @@ export function verifyWafRelease(task,input){
     phase+' requires blocking mode and a blocking attack signature violation.');
   }
  }
+ if(draft!==undefined)checkDraft(task,draft,expectedName,applied,change,requireMatch);
  const expected=project(task,original,change,change.after);
  requireMatch(equal(original,project(task,original,change,change.before)),
   'The original value differs from the proposal. Refresh the starting policy or association.');
@@ -177,8 +200,13 @@ export function verifyWafRelease(task,input){
  requireMatch(equal(restored,original)&&equal(project(task,rollbackFrom,change,change.before),original),
   'Recovery must reverse only the requested change and restore every supplied original field.');
  warnings.push('Local comparison of supplied fields only. Check the full policy, installed inventory and allowed and blocked traffic on a matching sandbox.');
+ if(blockers.length){
+  report.restore=[];
+  report.restoreDiff=[];
+  warnings.push('Do not apply an inverse from this comparison. Reconcile the live policy, binding and recovery state first.');
+ }
  return {...report,status:blockers.length?'BLOCK':'REVIEW',localReleaseMatched:blockers.length===0,
-  localRestoreCompared:true,...limits};
+  draftCompared:draft!==undefined,localRestoreCompared:true,...limits};
 }
 
 // Replay only the fixed, empty-baseline commands from the two recorded
@@ -318,7 +346,7 @@ export function reviewWafDraft(task,input,doc){
  return {report:{...report,localRestoreCompared:true},candidate};
 }
 
-function releasePanel({task,el,content}){
+function releasePanel({task,el,content,work}){
  const panel=el('details'),input=el('textarea'),entry=el('label','Sanitized release observations (JSON)');
  const compare=el('button','Check release and recovery'),report=el('div');
  panel.className='planVerify';
@@ -332,7 +360,11 @@ function releasePanel({task,el,content}){
   report.replaceChildren();
   try{
    check(input.value.length<=65536,'Use at most 65,536 characters.');
-   const result=verifyWafRelease(task,parse(input.value));
+   const current=work.state().doc;
+   const result=verifyWafRelease(task,parse(input.value),current??undefined);
+   report.append(el('p',result.draftCompared?
+    'Compared the active draft as the proposed policy. Only the selected fields were checked.':
+    'No active policy draft. Only the supplied observations were compared.'));
    const headline=el('strong',result.localReleaseMatched?'Supplied fields match through recovery. Review required.':'Resolve the release blockers');
    if(!result.localReleaseMatched)headline.className='bad';
    report.append(headline,...[...result.blockers,...result.warnings,...result.restore].map(line=>el('p',line)));
@@ -373,6 +405,7 @@ function releasePanel({task,el,content}){
   panel.append(el('p','Replay fixed lab commands separately. This cannot verify your policy, signature settings, traffic or live rollback.'),replayButton,result);
  }
  content.append(panel);
+ return ()=>report.replaceChildren();
 }
 
 // Optional wizard panel. Supply canEdit from the existing replay/workspace
@@ -382,7 +415,7 @@ export function renderWafReview({content,el,$,work,dialog,task,download,canEdit,
  const panel=el('details'),inputs=el('div'),output=el('div');
  panel.append(el('summary','Review the active policy draft'),inputs,output);
  content.append(panel);
- releasePanel({task,el,content});
+ const clearRelease=releasePanel({task,el,content,work});
  const button=(label,fn)=>{
   const b=el('button',label);
   b.type='button';
@@ -447,6 +480,7 @@ export function renderWafReview({content,el,$,work,dialog,task,download,canEdit,
    check(canEdit()===true,'Finish the active replay before changing the draft.');
    revision++;
    work.commit(candidate,'overview',[]);
+   clearRelease();
    output.replaceChildren(el('p','Changed the local draft. Use Undo in Policy workspace to restore it.'));
    if(openEditor){dialog?.close();openEditor()}
   }));
