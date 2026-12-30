@@ -190,7 +190,7 @@ link_persisted(){
    link_checkpoint=$current
    return 0
   fi
-  sleep 2
+  sleep 2 || return 1
  done
  return 1
 }
@@ -203,7 +203,7 @@ link_recovered(){
    return 0
   fi
   [[ "$current" == "$link_checkpoint" ]] || return 1
-  sleep 2
+  sleep 2 || return 1
  done
  return 1
 }`;

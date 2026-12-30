@@ -20,11 +20,11 @@ gtm_settled(){
  for i in {1..12};do
   state EMPTY || return 1
   if gtm_equal;then
-   sleep 15
+   sleep 15 || return 1
    state EMPTY && gtm_equal
    return
   fi
-  sleep 3
+  sleep 3 || return 1
  done
  return 1
 }
@@ -147,7 +147,7 @@ batch "${forward[0]}" "${forward[1]}" && batch "${forward[0]}" "${forward[1]}" "
 batch "${forward[2]}" "${forward[3]}" && batch "${forward[2]}" "${forward[3]}" "${undo[2]}" "${undo[3]}" && state EMPTY || exit 104
 sample BEFORE && state EMPTY || exit 105
 apply_pair NETWORK EMPTY "${forward[0]}" "${forward[1]}" || exit 106
-sleep 5
+sleep 5 || exit 107
 capture NET || exit 107
 network=$expected
 batch "${undo[4]}" "${undo[5]}" && state NET || exit 108
