@@ -13,7 +13,7 @@ if(!pairedGroups107().verified)throw Error('Check the seven fixed VE proposals, 
 const fileCheck=pairedFiles107();
 if(fileCheck.status==='HOLD')throw Error('Check the fixed file selections, VE profiles and paired rollback evidence before packaging');
 const files=`
- VE-QUALIFICATION-107.md VE-STATUS-107.md lib/cgnat107-inventory.mjs lib/rule107-inventory.mjs lib/fixed-rule106.mjs lib/template107.mjs lib/file107-guest.mjs lib/file107-qualification.mjs lib/cache107-inventory.mjs lib/detached107-inventory.mjs lib/linked107-inventory.mjs lib/validation-probe107.mjs lib/paired107.mjs lib/paired107.sh lib/qualification107.mjs lib/protection-qualification107.mjs evidence/ui-107-live.json evidence/cache-107-live.json evidence/detached-107-live.json evidence/protection-107-live.json
+ VE-QUALIFICATION-107.md VE-STATUS-107.md lib/fps107-inventory.mjs lib/cgnat107-inventory.mjs lib/rule107-inventory.mjs lib/fixed-rule106.mjs lib/template107.mjs lib/file107-guest.mjs lib/file107-qualification.mjs lib/cache107-inventory.mjs lib/detached107-inventory.mjs lib/linked107-inventory.mjs lib/validation-probe107.mjs lib/paired107.mjs lib/paired107.sh lib/qualification107.mjs lib/protection-qualification107.mjs evidence/ui-107-live.json evidence/cache-107-live.json evidence/detached-107-live.json evidence/protection-107-live.json
  TASK-LIMITS-106.md VE-BACKLOG-106.md evidence/idle-106-http.json evidence/module-106-live.json evidence/module-106-http.json evidence/module-106-restore.json evidence/module-106-survey.json evidence/recovery-106-names.json evidence/stage-106-controls.json evidence/stage-107-controls.json evidence/remedy-107-controls.json evidence/remedy-107-exact.json evidence/additional-106-live.json evidence/extended-106-live.json evidence/extended-106-initial.json evidence/extended-106-corrections.json
 OPERATOR-1.0.md STUDIO-DEPLOYMENT.md APPLICATIONS.md MCP.md MCP-QUALIFICATION.md studio.mjs studio-mcp.mjs Dockerfile.controller
  lib/controller-store.mjs lib/plan-runtime.mjs evidence/portable-controller.json evidence/mcp-controller.json
@@ -37,6 +37,7 @@ files.push(binaryName,sqlName,'HANDOFF-1.06.md','STUDIO-OFFLINE.md',...reports);
 if(fileCheck.verified){
  if(fileCheck.enabled.some(id=>['rule','template'].includes(id)))files.push('evidence/file-107-live.json');
  if(fileCheck.enabled.some(id=>['lsn','napt'].includes(id)))files.push('evidence/carrier-107-live.json');
+ if(fileCheck.enabled.includes('fps'))files.push('evidence/fps-107-live.json');
 }
 files.push('runtime/postgres/COPYRIGHT','runtime/postgres/LICENSE.md');
 for(const entry of readdirSync('runtime/postgres/native',{recursive:true,withFileTypes:true})){

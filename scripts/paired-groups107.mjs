@@ -67,13 +67,15 @@ const fileSelections=[
  ['rule',['ltm','iRule'],['irules','Rule reference']],
  ['template',['app','Template']],
  ['lsn',['cgnat','LSN pool']],
- ['napt',['cgnat','Translation settings']]
+ ['napt',['cgnat','Translation settings']],
+ ['fps',['fps','Protection profile']]
 ];
 const profiles=[['asm','ltm'],['apm','ltm']];
+const fpsProfiles=[['fps','ltm']];
 const carrierProfiles=[['cgnat','ltm']];
 const carrier=family=>['lsn','napt'].includes(family);
 function fileGroup(family,choices){
- const allowed=carrier(family)?carrierProfiles:profiles;
+ const allowed=family==='fps'?fpsProfiles:carrier(family)?carrierProfiles:profiles;
  const entry=file107Dispatch('studio-file107-'+family);
  check(entry.family===family&&same(entry.choices.map(identity),choices));
  const {id,merge,undo,scope}=entry;
@@ -99,7 +101,8 @@ function fileGroup(family,choices){
     check(pairedState(rows,state,held)===true);
    }
   }
-  for(const conflicting of [active,['ltm'],['afm','asm','ltm'],...(carrier(family)?profiles:carrierProfiles)]){
+  const alternatives=[...profiles,...carrierProfiles,...fpsProfiles].filter(profile=>!allowed.includes(profile));
+  for(const conflicting of [active,['ltm'],['afm','asm','ltm'],['asm','fps','ltm'],...alternatives]){
    check(prepare(form.rows,new Map(conflicting.map(name=>[name,'nominal']))).holds.length>0);
    let rejected=false;
    try{pairedState(rows,'STUDIO107 '+family+' '+conflicting.join(',')+' ABSENT COMPLETE\n',false)}
@@ -108,7 +111,7 @@ function fileGroup(family,choices){
   }
   check(requireExtendedQualification(rows)===true);
  }
- return {family,tasks:choices.map(([module,task])=>({module,task})),merge,undo,scope,...(carrier(family)?{profiles:allowed.map(p=>[...p])}:{})};
+ return {family,tasks:choices.map(([module,task])=>({module,task})),merge,undo,scope,...(family==='fps'||carrier(family)?{profiles:allowed.map(p=>[...p])}:{})};
 }
 
 export function pairedFiles107(){
@@ -122,6 +125,6 @@ export function pairedFiles107(){
  const rowCount=groups.reduce((n,group)=>n+group.tasks.length,0);
  const complete=groups.length===enabled.length&&offered.length===rowCount;
  const status=!complete?'HOLD':enabled.length?'VERIFIED':'DISABLED';
- return {status,verified:status==='VERIFIED',enabled,profiles:[...profiles,...(enabled.some(carrier)?carrierProfiles:[])].map(p=>[...p]),level:'nominal',rowCount,groups,
+ return {status,verified:status==='VERIFIED',enabled,profiles:[...profiles,...(enabled.some(carrier)?carrierProfiles:[]),...(enabled.includes('fps')?fpsProfiles:[])].map(p=>[...p]),level:'nominal',rowCount,groups,
   limitation:'Only the exact detached files listed here are covered on standalone VE copies. Each requires an enrolled target check. Traffic, arbitrary merge files and packaged delivery are outside this evidence.'};
 }

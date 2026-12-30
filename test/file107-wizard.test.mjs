@@ -22,7 +22,7 @@ async function fixture(families){
   return {...await load('change-wizard'),...await load('plan-actions'),...await load('ve-scope107')};
  }finally{loader.deregister()}
 }
-const families107=['rule','template','lsn','napt'];
+const families107=['rule','template','lsn','napt','fps'];
 const enabled=await fixture(families107);
 const rows=file107Entries.flatMap(entry=>entry.choices.map(choice=>({entry,choice})));
 
@@ -55,11 +55,12 @@ test('only exact single fixed selections with compatible inventory reach review,
  for(const {entry,choice} of rows){
   const form=enabled.ve107Form(choice.module,choice.task);
   const carrier=['lsn','napt'].includes(entry.family);
-  const base=new Map([['ltm','nominal'],['asm','none'],['apm','none'],['cgnat','none']]);
-  for(const profile of ['asm','apm','cgnat']){
+  const allowed=carrier?['cgnat']:entry.family==='fps'?['fps']:['asm','apm'];
+  const base=new Map([['ltm','nominal'],['asm','none'],['apm','none'],['cgnat','none'],['fps','none']]);
+  for(const profile of ['asm','apm','cgnat','fps']){
    const levels=new Map(base).set(profile,'nominal');
    const plan=enabled.prepare([choice],levels);
-   if((profile==='cgnat')!==carrier){
+   if(!allowed.includes(profile)){
     assert.equal(enabled.ve107Levels(levels,form),false);
     assert.ok(plan.holds.length);
     continue;
@@ -75,10 +76,11 @@ test('only exact single fixed selections with compatible inventory reach review,
    assert.deepEqual(change.adapter.reviewDependencies,[profile,'ltm']);
    assert.ok(change.adapter.extension&&!change.adapter.apply);
    assert.equal(JSON.stringify(plan).includes(entry.id),false);
-   assert.match(change.requirement,carrier?/standalone.*only CGNAT and LTM at nominal/:
+   assert.match(change.requirement,entry.family==='fps'?/standalone.*only FPS and LTM at nominal/:
+    carrier?/standalone.*only CGNAT and LTM at nominal/:
     /standalone.*only ASM and LTM or only APM and LTM at nominal/);
    for(const [name,value] of [['ltm','minimum'],[profile,'none'],[profile,'dedicated'],[profile,'minimum'],
-    ...['afm','apm','asm','cgnat','pem'].filter(id=>id!==profile).map(id=>[id,'nominal'])]){
+    ...['afm','apm','asm','cgnat','fps','pem'].filter(id=>id!==profile).map(id=>[id,'nominal'])]){
     const invalid=new Map(levels).set(name,value);
     assert.equal(enabled.ve107Levels(invalid,form),false);
     assert.ok(enabled.prepare([choice],invalid).holds.length);
@@ -111,7 +113,7 @@ function dom(t){
 const target='192.0.2.21',receipt='1'.repeat(64);
 const visit=node=>[node,...(node.children||[]).flatMap(visit)];
 
-test('all five synthetic wizard routes display the file and inverse and submit only the lookup ID for review',async t=>{
+test('all six synthetic wizard routes display the file and inverse and submit only the lookup ID for review',async t=>{
  const el=dom(t);
  for(const {entry,choice} of rows){
   const nodes=new Map(),calls=[];
@@ -236,14 +238,14 @@ test('a matching automatic restoration needs no retained proposal or rollback re
  assert.equal(buttons().length,0);
 });
 
-test('an unpaired pool cannot be reviewed by reusing a selection from a separate wizard',async t=>{
+test('an unpaired pool or FPS profile cannot be reviewed by reusing a selection from a separate wizard',async t=>{
  const el=dom(t);
  const held=await fixture(['rule','template']);
- for(const {entry,choice} of rows.filter(({choice})=>choice.module==='cgnat')){
+ for(const {entry,choice} of rows.filter(({choice})=>['cgnat','fps'].includes(choice.module))){
   const parent=el('main'),form=enabled.ve107Form(choice.module,choice.task);
   held.planActions(parent,()=>assert.fail('unpaired selection contacted the controller'),entry.id,()=>true,target,form);
   assert.deepEqual(visit(parent).filter(n=>n.tag==='button').map(n=>n.textContent),['Check deployment status']);
-  const plan=held.prepare([choice],new Map([['ltm','nominal'],['cgnat','nominal']]));
+  const plan=held.prepare([choice],new Map([['ltm','nominal'],[choice.module,'nominal']]));
   assert.ok(plan.holds.length);
   assert.deepEqual(plan.changes,[]);
  }

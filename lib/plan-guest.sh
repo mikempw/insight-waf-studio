@@ -146,7 +146,7 @@ if [[ $action = rollback ]]; then
  [[ $first = "$changed" && $rest = "$untouched" ]] && batch "${reverse[@]}" || exit 84
 else
  [[ $first = "$original" && $rest = "$untouched" ]] || { echo DRIFT; exit 85; }
- if [[ ${paired_kind:-} =~ ^(rule|template|lsn|napt)$ ]];then
+ if [[ ${paired_kind:-} =~ ^(rule|template|lsn|napt|fps)$ ]];then
   file107_preflight || { echo FORWARD; exit 85; }
  elif ! batch "${forward[@]}";then echo FORWARD; exit 85
  elif [[ -n ${paired_kind:-} ]];then
@@ -187,7 +187,7 @@ read_verb && guard_submission || exit 87
 if [[ $action = review && $verb = CLOSE ]];then echo CLOSED; exit 0; fi
 if [[ $action = deploy && $verb = APPLY ]];then
  check_scoped_phase original || exit 87
- if [[ ${paired_kind:-} =~ ^(rule|template|lsn|napt)$ ]];then
+ if [[ ${paired_kind:-} =~ ^(rule|template|lsn|napt|fps)$ ]];then
   file107_apply || exit 88
  else commit "${forward[@]}" || exit 88
  fi

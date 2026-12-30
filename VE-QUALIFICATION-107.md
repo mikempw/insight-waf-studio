@@ -4,7 +4,7 @@ This is a development record for the [original 41 VE forms](VE-BACKLOG-106.md). 
 
 ## What passed
 
-**14 of 41 forms now have paired results for eleven distinct fixed changes.** The table below covers the first seven configurations. The [detached file tests](#detached-file-tests) cover the iRule and template. The [CGNAT trials](#cgnat-provisioning-and-recovery) cover the two pool declarations. The [status table](VE-STATUS-107.md) lists each remaining gap.
+**15 of 41 forms now have paired results for twelve distinct fixed changes.** The table below covers the first seven configurations. The [detached file tests](#detached-file-tests) cover the iRule and template. The [CGNAT trials](#cgnat-provisioning-and-recovery) cover the two pool declarations. The [FPS profile](#fps-profile) ran separately. The [status table](VE-STATUS-107.md) lists each remaining gap.
 
 The same worker build (`9822dc0`) produced [six paired protection receipts](evidence/protection-107-live.json) and the controller produced [four DNS receipts](evidence/cache-107-live.json). The later [six controller receipts](evidence/detached-107-live.json) add the empty application service, DoS profile and linked access pair. In total **22 committed transactions across seven specific examples** restored their baselines. See the [41-row tracker](VE-STATUS-107.md) for remaining work. No larger configuration, combined change or production adapter inherits their results.
 
@@ -18,7 +18,7 @@ The same worker build (`9822dc0`) produced [six paired protection receipts](evid
 | 17, 18 | One APM policy and profile transaction | Controller restored | Controller restored | Listener, sessions, external storage and packaged delivery |
 | 21 | Detached APM URL filter with the measured description | Linux, Windows, Docker restored | Linux, Windows, Docker restored | SWG provisioning, assignment and filtering |
 
-The [41-row regression](test/ve107-matrix.test.mjs) checks the generator, local comparisons and refusal behavior. The wizard offers a separate fixed choice on fourteen rows including four distinct file proposals. Of the remaining 27, **three preview configuration files, three preview TMSH commands and 21 compare inputs locally**. None of these 27 has paired evidence of committed deployment and rollback. The [original matrix](VE-BACKLOG-106.md) preserves the earlier classifications.
+The [41-row regression](test/ve107-matrix.test.mjs) checks the generator, local comparisons and refusal behavior. The wizard offers a separate fixed choice on fifteen rows including five distinct file proposals. Of the remaining 26, **two preview configuration files, three preview TMSH commands and 21 compare inputs locally**. None of these 26 has paired evidence of committed deployment and rollback. The [original matrix](VE-BACKLOG-106.md) preserves the earlier classifications.
 
 ## Detached file tests
 
@@ -34,9 +34,9 @@ At `7fa3954`, Chrome walked through 62 wizard tasks on disposable Windows, Linux
 
 ## Deploy a fixed configuration on an enrolled VE
 
-Use standalone TMOS 17.5.1.6 build 0.0.25. For either CGNAT pool, use exactly CGNAT and LTM at nominal level. For the detached iRule or application template, use only ASM and LTM or only APM and LTM at nominal level. For the seven command proposals in the table, use exactly APM, ASM and LTM at nominal level. The controller needs Temporal, a matching enrollment and a healthy HTTP service to check.
+Use standalone TMOS 17.5.1.6 build 0.0.25. For the detached protection profile, use only FPS and LTM nominal. For either CGNAT pool, use exactly CGNAT and LTM at nominal level. For the detached iRule or application template, use only ASM and LTM or only APM and LTM at nominal level. For the seven command proposals in the table, use exactly APM, ASM and LTM at nominal level. The controller needs Temporal, a matching enrollment and a healthy HTTP service to check.
 
-1. Start an empty **Configure a BIG-IP** plan. Select a task from the table, detached file tests or CGNAT examples and open **Fixed configuration tested on both VEs**.
+1. Start an empty **Configure a BIG-IP** plan. Select a task from the table, detached file tests or CGNAT or FPS examples and open **Fixed configuration tested on both VEs**.
 2. Check the object names and the recovery commands. Choose **Add fixed configuration**. Your editable draft stays separate. Either DoS label selects the same change. Either APM label adds both objects in dependency order.
 3. Continue to the enrolled target. Choose **Check on enrolled BIG-IP**. Review the live result, the expected change and the rollback. The fixed option cannot overwrite existing objects.
 4. Confirm the management address and choose **Approve and deploy** only for the displayed plan. Wait for **Running configuration changed**. For a test, choose **Roll back** on the same device and wait for **Configuration and service restored**.
@@ -94,6 +94,16 @@ node --test test/profile107.test.mjs test/access107.test.mjs test/cache107.test.
 ```
 
 The [original qualification guide](MCP-QUALIFICATION.md) describes the historical scope. For new live evidence keep the two enrolled targets, command bytes, original state, separate operating environments and isolated worker receipts distinct. Verify the inverse against the actual post-change state, service continuity, original configuration and cleanup. A failed precondition or a missing acknowledgement remains unresolved until the state has been inspected.
+
+## FPS profile
+
+Choose **FPS**, then **Protection profile** and select the fixed example on an enrolled standalone VE with only FPS and LTM nominal. Leave /Common/qa_fraud absent. Studio does not change provisioning for you. Editing the description or adding another task leaves the tested scope.
+
+The [attended results](evidence/fps-107-live.json) cover exactly one detached profile. Both copies rejected deletion of the absent object with 01020036:3. Studio verified the file, submitted the merge, validated the inverse against the resulting profile and deleted it. After management access returned, independent captures matched the original running and saved state of each copy. These results do not cover listener attachment, alert delivery, web traffic or client packaging.
+
+On the first copy, readiness flags turned positive while the TMSH prompt still requested a reboot. The saved allocation already contained FPS and LTM. After restart, the initial inventory guard stopped before submission because a property query emitted a deprecation notice. Studio now recognizes that exact leading line only on scoped FPS reads and checks the complete two-profile baseline.
+
+The first submitted merge produced a 55-line object, including generated paths, headers and cookie names. The original description-only readback check stopped. No deletion was retried. Restarting the disposable copy from its unchanged saved files restored the previous state. The corrected guard checks field order, literal values, nesting and generated value syntax. It requires identical bodies from the local, namespace and root reads, and byte-for-byte agreement outside the new stanza. The paired results cover fresh runs with that check.
 
 ## CGNAT provisioning and recovery
 
@@ -176,7 +186,7 @@ Rows 7, 8, 30, 32, 34, 35 and 39 now offer **Download declaration for offline re
 - Both appliance exports for fixture 44 showed blocking mode despite a request for transparent mode. The editor blocks the exact merge and flags related edits. In the [two-stage offline check](test/waf107-split.test.mjs), detached creation passes. Attachment still has incomplete policy coverage even with a matching manual undo.
 - The provisioning review orders SWG and URLDB changes to prevent a conflicting intermediate state and checks the entitlement needed to restore the old allocation. Platform reviews also reject address conflicts, inappropriate sync or traffic groups and untested sign-in fallback. A role and partition change now restores as one assignment.
 
-These are local checks. None supplies the missing paired deployment receipts for the other 27 tasks.
+These are local checks. None supplies the missing paired deployment receipts for the other 26 tasks.
 
 ## Rechecking the offline model
 

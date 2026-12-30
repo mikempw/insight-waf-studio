@@ -363,6 +363,8 @@ def walkthrough(args, token, additional, modules):
                 files = {("ltm", "iRule"), ("irules", "Rule reference"), ("app", "Template")}
                 if args.carrier_files:
                     files.update({("cgnat", "LSN pool"), ("cgnat", "Translation settings")})
+                if args.fps_files:
+                    files.add(("fps", "Protection profile"))
                 fixed.update(files)
             proposals = {}
             for module, label, task, _ in tasks:
@@ -378,8 +380,11 @@ def walkthrough(args, token, additional, modules):
                 if (module, task) in files:
                     kind = ("sys application template /Common/qa_template" if module == "app"
                             else "ltm lsn-pool /Common/qa_lsn" if module == "cgnat"
+                            else "security anti-fraud profile /Common/qa_fraud" if module == "fps"
                             else "ltm rule /Common/qa_rule")
                     assert change.startswith(kind + " {") and undo == "delete " + kind
+                    if module == "fps":
+                        assert example.locator("pre").first.text_content() == kind + " { description qa }\n"
                 else:
                     assert change.startswith("create ") and undo.startswith("delete ")
                 proposals[(module, task)] = (change, undo)
@@ -398,6 +403,9 @@ def walkthrough(args, token, additional, modules):
                     if module == "cgnat":
                         expect(flow).to_contain_text("only CGNAT and LTM")
                         assert ("translation-port-range 4000-5000" in change) == (task == "Translation settings")
+                    elif module == "fps":
+                        expect(flow).to_contain_text("only FPS and LTM at nominal level")
+                        assert flow.locator("#flowContent > pre").first.text_content() == kind + " { description qa }\n"
                     else:
                         expect(flow).to_contain_text("only ASM and LTM or only APM and LTM")
                     expect(flow).not_to_contain_text("studio-file107-")
@@ -409,7 +417,8 @@ def walkthrough(args, token, additional, modules):
                 page.once("dialog", lambda dialog: dialog.accept())
                 click(flow, "Clear plan")
                 page.click("#allModules")
-            assert set(proposals) == fixed and len(set(proposals.values())) == (11 if args.carrier_files else 9 if files else 7)
+            expected = 7 + (2 if files else 0) + (2 if args.carrier_files else 0) + int(args.fps_files)
+            assert set(proposals) == fixed and len(set(proposals.values())) == expected
             assert proposals[("afm", "DoS profile")] == proposals[("security", "DoS protection")]
             assert proposals[("apm", "Access policy")] == proposals[("apm", "Access profile")]
             assert proposals[("apm", "Access policy")][0].count("\n") == 1
@@ -457,6 +466,7 @@ def main():
     parser.add_argument("package", help="Extracted package directory or local image tag")
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--check-linked-record", action="store_true", help="Require the 1.07 APM worked example and draft separation")
+    parser.add_argument("--fps-files", action="store_true", help="Require the fixed detached FPS profile selection")
     parser.add_argument("--carrier-files", action="store_true", help="Require both fixed CGNAT pool selections")
     parser.add_argument("--paired-files", action="store_true", help="Also require the paired file selections with --ve107")
     parser.add_argument("--ve107", action="store_true", help="Check all nine fixed VE selections through enrolled review availability")
@@ -464,6 +474,8 @@ def main():
     parser.add_argument("--wsl-docker-root", action="store_true", help="Use the WSL root Docker client, keeping the container unprivileged")
     parser.add_argument("--screenshots", help="Optional synthetic screenshots directory")
     args = parser.parse_args()
+    if args.fps_files and not args.paired_files:
+        parser.error("--fps-files requires --paired-files")
     if args.carrier_files and not args.paired_files:
         parser.error("--carrier-files requires --paired-files")
     if args.paired_files and not args.ve107:

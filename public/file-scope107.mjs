@@ -1,6 +1,6 @@
 // Selection metadata only. IDs are internal lookup tokens, never TMSH.
 // The controller must independently bind the file, target and inverse.
-export const pairedFileFamilies=Object.freeze(['rule','template','lsn','napt']);
+export const pairedFileFamilies=Object.freeze(['rule','template','lsn','napt','fps']);
 
 function fixed(family,kind,object,value,labels,body,scope){
  const key=kind+' '+object;
@@ -24,7 +24,10 @@ export const file107Entries=Object.freeze([
  fixed('napt','ltm lsn-pool','/Common/qa_lsn','192.0.2.0/28',
   [['cgnat','Translation settings']],
   '{ mode napt members { 192.0.2.0/28 } translation-port-range 4000-5000 client-connection-limit 100 }',
-  'One detached NAPT pool on an unused documentation subnet. Translation ports are 4000 through 5000 and the client connection limit is 100. No traffic is included.')
+  'One detached NAPT pool on an unused documentation subnet. Translation ports are 4000 through 5000 and the client connection limit is 100. No traffic is included.'),
+ fixed('fps','security anti-fraud profile','/Common/qa_fraud','qa',
+  [['fps','Protection profile']],'{ description qa }',
+  'One detached FPS profile with description qa. No listener attachment, alert delivery or traffic protection is included.')
 ]);
 
 export function file107Form(module,task){

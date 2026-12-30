@@ -5,11 +5,11 @@ import {file107Entries,file107Proposal,pairedFileFamilies} from './file-scope107
 
 export const ve107Profile=Object.freeze(['apm','asm','ltm']);
 export const ve107Requirement='Requires a standalone BIG-IP on TMOS 17.5.1.6 build 0.0.25 with only APM, ASM and LTM at nominal level.';
-const isCarrier=family=>family==='lsn'||family==='napt';
-const carrierRequirement='Requires a standalone BIG-IP on TMOS 17.5.1.6 build 0.0.25 with only CGNAT and LTM at nominal level.';
+export const file107Module=family=>family==='lsn'||family==='napt'?'cgnat':family==='fps'?'fps':null;
 const fileRequirement='Requires a standalone BIG-IP on TMOS 17.5.1.6 build 0.0.25 with only ASM and LTM or only APM and LTM at nominal level. All other modules must be unprovisioned.';
 export function ve107Levels(levels,form){
- if(form?.merge)return levels instanceof Map&&(!levels.size||(isCarrier(form.family)?['cgnat']:['asm','apm']).some(id=>
+ const module=file107Module(form?.family);
+ if(form?.merge)return levels instanceof Map&&(!levels.size||(module?[module]:['asm','apm']).some(id=>
   levels.get('ltm')==='nominal'&&levels.get(id)==='nominal'&&
   [...levels].every(([name,level])=>name==='ltm'||name===id||level==='none')));
  return levels instanceof Map&&(!levels.size||ve107Profile.every(id=>levels.get(id)==='nominal')&&
@@ -62,8 +62,10 @@ define('bot',[row('security','Bot defense','/Common/qa_bot','disabled')],
 // configuration file bytes are commands for the TMSH batch compiler.
 for(const entry of file107Entries){
  if(!pairedFileFamilies.includes(entry.family))continue;
+ const module=file107Module(entry.family);
+ const requirement=module?'Requires a standalone BIG-IP on TMOS 17.5.1.6 build 0.0.25 with only '+module.toUpperCase()+' and LTM at nominal level.':fileRequirement;
  for(const choice of entry.choices)forms.push(Object.freeze({...entry,change:entry.id,
-  requirement:isCarrier(entry.family)?carrierRequirement:fileRequirement,rows:Object.freeze([choice]),commands:Object.freeze([])}));
+  requirement,rows:Object.freeze([choice]),commands:Object.freeze([])}));
 }
 
 export function ve107Form(module,task){

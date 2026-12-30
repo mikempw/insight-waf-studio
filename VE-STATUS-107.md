@@ -1,8 +1,8 @@
 # Studio 1.07 VE status
 
-**Eleven specific examples completed a committed change and rollback on both VEs.** They relate to fourteen of the [41 original open forms](VE-BACKLOG-106.md) because rows 7 and 8 select the same declaration, rows 15 and 16 issue the same command and rows 17 and 18 run as a linked pair. The other 27 forms still lack a paired result for the requested change. None of these results grants general production deployment.
+**Twelve specific examples completed a committed change and rollback on both VEs.** They relate to fifteen of the [41 original open forms](VE-BACKLOG-106.md) because rows 7 and 8 select the same declaration, rows 15 and 16 issue the same command and rows 17 and 18 run as a linked pair. The other 26 forms still lack a paired result for the requested change. None of these results grants general production deployment.
 
-In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-107.md#deploy-a-fixed-configuration-on-an-enrolled-ve) on the fourteen paired rows. Changes to names, values, bindings or combinations still require separate qualification.
+In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-107.md#deploy-a-fixed-configuration-on-an-enrolled-ve) on the fifteen paired rows. Changes to names, values, bindings or combinations still require separate qualification.
 
 ## What counts
 
@@ -15,7 +15,9 @@ In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-1
 
 - [Four additional CGNAT trials](evidence/carrier-107-live.json) committed and removed the members-only and NAPT pools separately on both VE copies. The wizard does not provision CGNAT automatically.
 
-Of the **27 open rows**, three preview `bigip.conf` declarations (30, 32, 39), three preview commands (2, 9, 29) and 21 compare inputs locally. These previews remain outside deployment.
+- [Two attended FPS trials](evidence/fps-107-live.json) created and removed the detached protection profile. Studio checked the generated fields against all three inventory views and confirmed that the two installed profiles remained unchanged.
+
+Of the **26 open rows**, two preview `bigip.conf` declarations (30, 32), three preview commands (2, 9, 29) and 21 compare inputs locally. These previews remain outside deployment.
 
 The [first correction checks](evidence/remedy-107-controls.json) covered 34 cases per VE. The [expanded run](evidence/remedy-107-exact.json) repeated those 34 and added 12 declarations. Both VEs accepted the same 15 of 24 declarations for merge validation. No command passed the forward check in either run. [See the paired outcomes](VE-QUALIFICATION-107.md#paired-correction-checks) for the rejected and inconclusive cases. Neither run committed a change or demonstrated rollback.
 
@@ -55,7 +57,7 @@ Numbers and names follow the original backlog. Gaps in numbering preserve its re
 | 36 | sslo | Topology | Earlier checks covered provisioning and package visibility. | Verify interception boundaries, generated objects and complete topology recovery. |
 | 37 | sslo | Service chain | Only component prerequisites were modeled. | Verify service order, failure handling and restoration of the original path. |
 | 38 | sslo | Security policy | Declaration checks were validation only. | Test trust references, inspection and bypass decisions. Remove bindings and compare generated state. |
-| 39 | fps | Protection profile | Both VEs accepted the two description-only profile declarations. The commands failed staging. | Confirm FPS allocation, detached rollback, listener behavior and exclusions. |
+| 39 | fps | Protection profile | **Paired** detached profile created from a file on FPS and LTM. Both copies returned to their exact pre-merge state. | Check listener behavior, exclusions, alert delivery and packaged execution. |
 | 40 | fps | Alert settings | No measured delivery to an alert receiver. | Verify redacted delivery, quiet clean traffic and restoration of the receiver. |
 | 42 | avr | Reporting settings | An inherited profile was tested separately. | Measure sampling, retention and delivered counts. Restore the prior settings. |
 | 43 | sys | Provisioning | Both VEs started CGNAT and LTM on copies. Returning CGNAT to none left an extra provisioning stanza on both copies. See the [inverse results](evidence/carrier-107-provision.json). SWG capacity and PEM licensing remain open. | Verify resources, startup, service health and restoration for each requested switch. |
