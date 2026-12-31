@@ -79,10 +79,14 @@ export function wafBindScope(side,step,ref){
  return hash(JSON.stringify(['107/asm-bind-copy',side,step,ref,wafBindFixture()]));
 }
 export function wafBindTarget(grant,side,step){
- check(arguments.length===3&&grant?.scope==='workflow94'&&grant.deploymentEnabled===false&&
+ check(arguments.length===3);
+ return bindingTarget(grant,side,step,wafBindScope);
+}
+function bindingTarget(grant,side,step,scope){
+ check(grant?.scope==='workflow94'&&grant.deploymentEnabled===false&&
   grant.disposableCopies===false&&!['moduleWorker','platformTrial','cleanup'].some(k=>Object.hasOwn(grant,k)));
  const {references,moduleTrial:ref}=grant;
- check(grant.wizardFixture===wafBindScope(side,step,ref)&&Array.isArray(references)&&references.length===2);
+ check(grant.wizardFixture===scope(side,step,ref)&&Array.isArray(references)&&references.length===2);
  reference(references[0],1,false);
  reference(references[1],2,false);
  for(const key of ['target','boot','config','point'])check(references[0][key]!==references[1][key]);
@@ -97,6 +101,31 @@ export function wafBindProgram(ref){
  check(arguments.length===1);
  wafBindScope(ref.name.slice(-1),'waf-split',ref);
  return [probe,'boot='+ref.boot,'running='+ref.running,'saved='+ref.saved,guestBody].join('\n');
+}
+// The old fixture remains byte-for-byte reproducible to audit the archived
+// summary. New runs require a new grant and also inspect applied LTM fields.
+const marker='stable_post && effective && service_inverse || exit 89';
+const projection=read('waf107-projection.sh');
+const projectedBody=guestBody.replace(marker,()=>[
+ marker,projection,'retained && service_projection && retained || exit 95',
+ "echo 'VERIFIED SERVICE GRAPH'"
+].join('\n'));
+export function wafGraphFixture(){
+ check(!arguments.length&&guestBody.split(marker).length===2&&projection.startsWith('# Positive readback'));
+ return hash(JSON.stringify(['107/isolated-asm-projection',wafBindFixture(),hash(projectedBody),hash(read('waf107-graph.mjs'))]));
+}
+export function wafGraphScope(side,step,ref){
+ check(arguments.length===3);
+ return hash(JSON.stringify(['107/asm-projection-copy',wafBindScope(side,step,ref),wafGraphFixture()]));
+}
+export function wafGraphTarget(grant,side,step){
+ check(arguments.length===3);
+ return bindingTarget(grant,side,step,wafGraphScope);
+}
+export function wafGraphProgram(ref){
+ check(arguments.length===1);
+ wafGraphScope(ref.name.slice(-1),'waf-split',ref);
+ return [probe,'boot='+ref.boot,'running='+ref.running,'saved='+ref.saved,projectedBody].join('\n');
 }
 export async function wafBindPreflight(){
  check(!arguments.length);
@@ -141,13 +170,15 @@ function transport(args,target){
 const used=new Set();
 export async function wafBindTrial(guest,confirm,reference){
  check(arguments.length===3&&process.platform==='linux'&&typeof confirm==='function');
- const [args,ref]=structuredClone([guest,reference]),program=wafBindProgram(ref);
+ const [args,ref]=structuredClone([guest,reference]),program=wafGraphProgram(ref);
  const identity=transport(args,ref.target),key=hash(JSON.stringify([ref.target,ref.boot,ref.point]));
  check(!used.has(key));used.add(key);
  const permit=async action=>{
   check(await confirm(action)===true&&same([args,ref],[guest,reference])&&same(identity,transport(args,ref.target)));
  };
  await wafBindPreflight();
+ const {archivedWafGraph107}=await import('./waf107-graph.mjs');
+ check(archivedWafGraph107().fixedGraphRollbackVerified===true);
  await permit('BEGIN');
  const child=openGuest(args,program),closed=once(child,'close');
  const lines=createInterface({input:child.stdout,crlfDelay:Infinity})[Symbol.asyncIterator]();
@@ -156,7 +187,7 @@ export async function wafBindTrial(guest,confirm,reference){
   for(const [action,events] of [
    ['CREATE',['VERIFIED POLICY']],
    ['ATTACH',['TRANSPARENT DETACHED','VERIFIED SERVICE']],
-   ['DETACH',['TRANSPARENT ATTACHED','SERVICE INVERSE CLEAN']],
+   ['DETACH',['VERIFIED SERVICE GRAPH','TRANSPARENT ATTACHED','SERVICE INVERSE CLEAN']],
    ['REMOVE',['TRANSPARENT DETACHED','POLICY INVERSE CLEAN']]
   ]){
    for(const message of events)check(await next()===message);
@@ -165,9 +196,10 @@ export async function wafBindTrial(guest,confirm,reference){
   }
   child.stdin.end();
   const restored=await next();
-  check(['RESTORED yes','RESTORED no'].includes(restored)&&(await lines.next()).done&&(await closed)[0]===0);
+  check(restored==='RESTORED no'&&(await lines.next()).done&&(await closed)[0]===0);
   await permit(restored);
-  return {result:'OBSERVED',status:'RESTORED',scope:wafBindFixture(),version,build,modules,
+  return {result:'OBSERVED',status:'RESTORED',scope:wafGraphFixture(),version,build,modules,
+   fixedGraphRollbackVerified:true,selectedFieldsVerified:true,
    policy:hash(detached.change),proposal:hash(service.change),inverse:hash(service.rollback),remove:hash(detached.rollback),
    enforcementModes:['transparent','transparent','transparent'],policyUnchanged:true,postStateInverses:['CLEAN','CLEAN'],
    reconciled:restored==='RESTORED yes',cleanup:true,disposableCopy:true,

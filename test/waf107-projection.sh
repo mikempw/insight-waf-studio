@@ -1,0 +1,96 @@
+# Positive readback for a new isolated split trial. No policy content,
+# arbitrary expressions, caller-supplied selectors or output from the VE.
+service_projection(){
+ local cmd
+ cmd='list ltm profile server-ssl /Common/qa_guard_tls defaults-from; list ltm policy /Common/qa_enforce controls requires rules strategy; list ltm node /Common/qa_a address; list ltm node /Common/qa_b address; list ltm pool /Common/qa_pool members monitor load-balancing-mode; list ltm virtual /Common/qa_service destination ip-protocol pool profiles persist policies source-address-translation'
+ (
+  set -o pipefail
+  timeout -k 2 35 tmsh -q -c "$cmd" </dev/null 2>&1 | timeout -k 2 40 python3 -I -S -B -c '
+import re,sys
+def need(ok):
+ if not ok: sys.exit(1)
+raw=sys.stdin.buffer.read(65537)
+need(len(raw)<=65536 and re.fullmatch(br"[A-Za-z0-9./:_{} \t\n-]+\n",raw))
+tokens=raw.decode("ascii").split()
+need(len(tokens)<2048)
+def take():
+ need(tokens)
+ return tokens.pop(0)
+def name(word):
+ if word.startswith("/Common/"): word=word[8:]
+ elif word.startswith("Common/"): word=word[7:]
+ need("/" not in word and word not in ["{","}"])
+ return word
+def block(depth=0):
+ need(depth<8 and take()=="{")
+ fields={}
+ while tokens and tokens[0]!="}":
+  key=take()
+  need(key not in fields and key!="{" and tokens)
+  if tokens[0]=="{": value=block(depth+1)
+  elif key in ("asm","http","enable") or tokens[0]=="}": value=True
+  else: value=take()
+  fields[key]=value
+ need(take()=="}")
+ return fields
+def obj(header,identity):
+ for part in header.split(): need(take()==part)
+ need(name(take())==identity)
+ return block()
+def refs(mapping):
+ need(type(mapping) is dict)
+ reduced={name(k):v for k,v in mapping.items()}
+ need(len(reduced)==len(mapping))
+ return reduced
+def keys(mapping,*fields):
+ need(type(mapping) is dict and set(mapping)==set(fields))
+def ref(mapping,key,target):
+ need(name(mapping[key])==target)
+profile=obj("ltm profile server-ssl","qa_guard_tls")
+keys(profile,"defaults-from")
+ref(profile,"defaults-from","serverssl")
+policy=obj("ltm policy","qa_enforce")
+keys(policy,"controls","requires","rules","strategy")
+need(policy["controls"]=={"asm":True} and policy["requires"]=={"http":True})
+ref(policy,"strategy","first-match")
+keys(policy["rules"],"qa_default")
+rule=policy["rules"]["qa_default"]
+need(rule.pop("ordinal","1") in ("0","1"))
+keys(rule,"actions")
+keys(rule["actions"],"0")
+action=rule["actions"]["0"]
+keys(action,"asm","enable","policy")
+need(action["asm"] is True and action["enable"] is True)
+ref(action,"policy","qa_guard")
+nodes={"qa_a":"192.0.2.81","qa_b":"192.0.2.82"}
+for node in ("qa_a","qa_b"):
+ need(obj("ltm node",node)=={"address":nodes[node]})
+pool=obj("ltm pool","qa_pool")
+keys(pool,"members","monitor","load-balancing-mode")
+need(pool["load-balancing-mode"]=="round-robin")
+ref(pool,"monitor","https")
+members=refs(pool["members"])
+need(len(members)==2)
+for key,member in members.items():
+ node,port=key.split(":")
+ need(port in ("8443","pcsync-https") and node in nodes)
+ # Dynamic state is not a traffic result. Reject forced or user-disabled members.
+ need(member.pop("session","monitor-enabled") in ("monitor-enabled","monitor-disabled"))
+ need(member.pop("state","unchecked") in ("up","down","unchecked","checking"))
+ need(member=={"address":nodes.pop(node)})
+need(not nodes)
+vip=obj("ltm virtual","qa_service")
+keys(vip,"destination","ip-protocol","pool","profiles","persist","policies","source-address-translation")
+need(name(vip["destination"]) in ("198.51.100.91:http","198.51.100.91:80"))
+need(vip["ip-protocol"]=="tcp" and vip["source-address-translation"]=={"type":"automap"})
+ref(vip,"pool","qa_pool")
+need(refs(vip["persist"])=={"cookie":{"default":"yes"}})
+need(refs(vip["policies"])=={"qa_enforce":{}})
+profiles=refs(vip["profiles"])
+need(profiles.pop("qa_guard_tls")=={"context":"serverside"})
+keys(profiles,"tcp","http","websecurity")
+need(all(v in ({},{"context":"all"}) for v in profiles.values()))
+need(not tokens)
+' 2>/dev/null
+ )
+}

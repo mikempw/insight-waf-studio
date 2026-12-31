@@ -33,6 +33,8 @@ export function trialCode(){
   'udp107-inventory.mjs','udp107-lifecycle.mjs','udp107-lifecycle.sh',
   'listener107-survey.mjs','rc29-dns-lab.mjs','listener107-lifecycle.mjs','listener107-lifecycle.sh','listener107-dns.mjs',
   'waf107-bind.mjs','waf107-bind.sh','waf107-policy.mjs','waf107-policy.sh',
+  'waf107-graph.mjs','waf107-projection.sh','waf107-receipt.mjs',
+  '../evidence/waf-107-split-1.json','../evidence/waf-107-split-2.json',
   'waf107-merge.mjs','waf107-merge.sh','waf107-mode.mjs','waf107-split.mjs',
   '../offline/src/interactive.sh','../public/offline-worker.js','ltm-service.mjs','ltm-inputs.mjs',
   'attachment107-grant.mjs','attachment107-inventory.mjs','../lib/attachment107-inventory.mjs','attachment107-http.mjs','attachment107-lifecycle.mjs',
@@ -207,8 +209,8 @@ export async function exercise(scope,host,sockets,anchor,step,side){
  }
  if(step==='waf-split'){
   check(scope==='workflow94'&&current()&&grant.expires>Date.now()+1050000);
-  const {wafBindTarget,wafBindFixture,wafBindTrial}=await import('./waf107-bind.mjs');
-  const fixture=wafBindFixture(),ref=wafBindTarget(grant,side,step),key=step+side;
+  const {wafGraphTarget,wafGraphFixture,wafBindTrial}=await import('./waf107-bind.mjs');
+  const fixture=wafGraphFixture(),ref=wafGraphTarget(grant,side,step),key=step+side;
   record(key+'-intent',{side,step,fixture:grant.wizardFixture});
   const guards=[];
   const result=await isolatedModule(links[index],index,ref,'guard',async(guest,client,confirm)=>
@@ -220,6 +222,7 @@ export async function exercise(scope,host,sockets,anchor,step,side){
    },ref));
   check(current()&&same(guards,['BEGIN','CREATE','ATTACH','DETACH','REMOVE','RESTORED '+(result.reconciled?'yes':'no')])&&
    result.scope===fixture&&result.status==='RESTORED'&&result.cleanup===true&&result.disposableCopy===true&&
+   result.fixedGraphRollbackVerified===true&&result.selectedFieldsVerified===true&&result.reconciled===false&&
    result.policyUnchanged===true&&same(result.enforcementModes,Array(3).fill('transparent'))&&
    same(result.postStateInverses,['CLEAN','CLEAN'])&&result.strictService==='REVIEW'&&
    result.offlineRollbackVerified===false&&result.trafficVerified===false&&

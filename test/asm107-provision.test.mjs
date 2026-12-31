@@ -8,7 +8,7 @@ import {asmProgram,asmCommands,asmFixture} from './module106-provision.mjs';
 import {asmScope,asmTarget} from './module106-grant.mjs';
 import {saveProgram,saveScope,saveTarget} from './asm107-save.mjs';
 import {provisionProgram as previousCopy} from './attended-waf-copy.mjs';
-import {wafBindFixture,wafBindProgram,wafBindScope,wafBindTarget} from './waf107-bind.mjs';
+import {wafGraphFixture,wafGraphScope,wafGraphTarget,wafGraphProgram,wafBindFixture,wafBindProgram,wafBindScope,wafBindTarget} from './waf107-bind.mjs';
 
 const refs=['asm,ltm','apm,ltm'].map((modules,i)=>({name:'F5BIGIP'+(i+1),modules,
  target:hash('target'+i),running:hash('running'+i),boot:hash('boot'+i),
@@ -117,7 +117,7 @@ test('split WAF keeps slot 1 fixture, guest and grant bytes and binds the new AS
 // observations only. No real supervisor sockets or guest processes.
 test('workflow94 fences both directions, separate save, and split control on copy 2 before journaling results',async()=>{
  const subject=new URL('rc94-attended.mjs?asm-provision-test',import.meta.url).href;
- const s={hash,asmFixture,wafBindFixture,wafBindTarget,saveProgram,files:[]};
+ const s={hash,asmFixture,wafGraphFixture,wafGraphTarget,saveProgram,files:[]};
  const mocks={
   'node:fs':'export const readFileSync=x=>{s.files.push(x.pathname);return x.pathname},lstatSync=()=>{},writeFileSync=()=>{throw Error()}',
   'node:os':'export const userInfo=()=>({homedir:"/fixture"})',
@@ -130,7 +130,7 @@ test('workflow94 fences both directions, separate save, and split control on cop
   './rc94-isolated.mjs':'export const connect=(_a,_b,_c,i)=>i,isolatedModule=(...args)=>s.guard(...args),isolated=()=>{throw Error()},isolatedCopy=isolated,observe=isolated',
   './module106-provision.mjs':'export const asmFixture=s.asmFixture,provisionAsm=(...args)=>s.provision(...args)',
   './asm107-save.mjs':'export const saveProgram=s.saveProgram,priorAsmRequest=(...args)=>s.previous(...args)',
-  './waf107-bind.mjs':'export const wafBindFixture=s.wafBindFixture,wafBindTarget=s.wafBindTarget,wafBindTrial=(...args)=>s.split(...args)'
+  './waf107-bind.mjs':'export const wafGraphFixture=s.wafGraphFixture,wafGraphTarget=s.wafGraphTarget,wafBindTrial=(...args)=>s.split(...args)'
  };
  globalThis.asmProvision107=s;
  const hooks=registerHooks({resolve(name,ctx,next){
@@ -159,7 +159,7 @@ test('workflow94 fences both directions, separate save, and split control on cop
   s.split=async(guest,permit,ref)=>{
    assert.deepEqual([guest,ref],[['fixture'],active]);
    for(const action of actions)assert.equal(await permit(action),true);
-   return {scope:wafBindFixture(),status:'RESTORED',enforcementModes:Array(3).fill('transparent'),reconciled:false,
+   return {scope:wafGraphFixture(),fixedGraphRollbackVerified:true,selectedFieldsVerified:true,status:'RESTORED',enforcementModes:Array(3).fill('transparent'),reconciled:false,
     postStateInverses:['CLEAN','CLEAN'],policyUnchanged:true,cleanup:true,disposableCopy:true,productionApproved:false,
     deploymentEnabled:false,strictService:'REVIEW',offlineRollbackVerified:false,trafficVerified:false};
   };
@@ -177,7 +177,7 @@ test('workflow94 fences both directions, separate save, and split control on cop
   const save=saveCase(...cases[0]).save;
   for(const [step,grant] of [
    ...cases.map(([step,ref])=>[step,fixtureGrant(step,ref)]),
-   ['asm-save',save],['waf-split',issue(active,wafBindScope('2','waf-split',active))]
+   ['asm-save',save],['waf-split',issue(active,wafGraphScope('2','waf-split',active))]
   ]){
    const run=(fault,side='2')=>{
     s.grant=structuredClone({...grant,expires:Date.now()+(fault==='expired'?100:1300000),code});

@@ -10,7 +10,7 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {nativePath} from '../lib/plan-runtime.mjs';
 import {splitWaf107} from './waf107-split.mjs';
-import {wafBindFixture,wafBindScope,wafBindTarget,wafBindProgram,wafBindPreflight} from './waf107-bind.mjs';
+import {wafGraphFixture,wafGraphScope,wafGraphTarget,wafGraphProgram,wafBindFixture,wafBindScope,wafBindTarget,wafBindProgram,wafBindPreflight} from './waf107-bind.mjs';
 
 const digest=s=>createHash('sha256').update(s).digest('hex');
 const references=['asm,ltm','apm,ltm'].map((modules,i)=>({
@@ -24,6 +24,53 @@ const bash=process.platform==='win32'?join(process.env.ProgramFiles,'Git/bin/bas
 const options={skip:!existsSync(bash)&&'Requires bash'};
 const {detached,service}=splitWaf107();
 const read=file=>readFileSync(new URL(file,import.meta.url),'utf8').replaceAll('\r\n','\n');
+
+test('fresh field projection is copy-scoped and refuses an archived grant',options,()=>{
+ const script=wafGraphProgram(ref);
+ const checked=spawnSync(bash,['-n'],{input:script,encoding:'utf8',windowsHide:true});
+ assert.equal(checked.status,0,checked.stderr);
+ assert.ok(script.length<64000&&script.includes('retained && service_projection && retained || exit 95'));
+ assert.equal(script.match(/tmsh -q load sys config merge file/g).length,1);
+ assert.doesNotMatch(script,/save sys config|modify sys provision|delete security bot-defense/);
+ assert.notEqual(wafGraphFixture(),wafBindFixture());
+ assert.throws(()=>wafGraphTarget(grant,'1',step));
+ const current={...grant,wizardFixture:wafGraphScope('1',step,ref)};
+ assert.equal(wafGraphTarget(current,'1',step),ref);
+ assert.throws(()=>wafBindTarget(current,'1',step));
+ assert.throws(()=>wafGraphTarget(current,'2',step));
+ assert.throws(()=>wafGraphScope('1',step,{...ref,disposableCopy:false}));
+ assert.throws(()=>wafGraphScope('1',step,{...ref,modules:'apm,ltm'}));
+});
+test('synthetic selected-field parser checks every service edge and stops on malformed output',()=>{
+ const py=process.platform==='win32'?'python':'python3';
+ const source=read('waf107-projection.sh').split(" -B -c '")[1].split("' 2>/dev/null")[0];
+ function parse(input){
+  const r=spawnSync(py,['-I','-S','-B','-c',source],{input,encoding:'utf8',windowsHide:true,timeout:10000});
+  assert.ifError(r.error);
+  assert.equal(r.stdout,'');
+  return r.status;
+ }
+ const shape=service.change.replaceAll('/Common/','').replaceAll(':8443',':pcsync-https')
+  .replace(':80 ',':http ').replace('qa_default {','qa_default { ordinal 1')
+  .replace('address 192.0.2.81 } qa_b','address 192.0.2.81 session monitor-enabled state down } qa_b');
+ assert.equal(parse(service.change),0);
+ assert.equal(parse(shape),0);
+ for(const [from,to] of [
+  ['serverssl','other'],['asm enable','asm disable'],['policy qa_guard','policy different'],
+  ['first-match','best-match'],['address 192.0.2.81','address 192.0.2.82'],
+  ['monitor https','monitor http'],['round-robin','ratio-member'],['qa_a:pcsync-https','qa_b:pcsync-https'],
+  ['session monitor-enabled','session user-disabled'],['qa_b:pcsync-https','qa_b:443'],
+  ['qa_service','Elsewhere/qa_service'],['.91:http','.90:http'],['pool qa_pool profiles','pool other profiles'],
+  ['http { }','http { } /Common/http { }'],['serverside','clientside'],['websecurity','other'],
+  ['qa_enforce { }','other { }'],['cookie','source_addr'],['automap','none'],['qa_a','qa_a\u0000']
+ ]){
+  const edited=shape.replace(from,to);
+  assert.notEqual(edited,shape);
+  assert.notEqual(parse(edited),0,from);
+ }
+ for(const bad of [shape+shape,shape.slice(0,-1),'warning\n'+shape,shape+' '.repeat(65536)+'\n'])
+  assert.notEqual(parse(bad),0);
+});
 
 test('only the matching original-profile enrolled F5BIGIP1 copy is eligible',()=>{
  assert.equal(wafBindTarget(grant,'1',step),ref);
@@ -132,12 +179,14 @@ tmsh(){
 function run(fault){
  const dir=mkdtempSync(join(tmpdir(),'waf-bind-'));
  try{
-  const script=wafBindProgram(ref);
+  const script=wafGraphProgram(ref);
   const segment=(a,b)=>script.slice(script.indexOf(a),script.indexOf(b,script.indexOf(a)));
   const input=['fault='+fault,segment('\nobjects=(', 'reconcile_asm(){'),mock,
    segment('\ncleanup(){','\n# Source in the isolated WAF fixture'),
    segment('\nnominal(){','\n# Only a detached explicit create'),
-   read('waf107-bind.sh').replace('/var/tmp/studio-guard.','./studio-guard.')].join('\n');
+   script.slice(script.indexOf('# Only a detached explicit create'),script.lastIndexOf('\n)'))
+    .replace(read('waf107-projection.sh'),'service_projection(){ [[ $fault != projection ]]; }')
+    .replace('/var/tmp/studio-guard.','./studio-guard.')].join('\n');
   const r=spawnSync(bash,['--noprofile','--norc','-s'],{input,cwd:dir,encoding:'utf8',windowsHide:true,timeout:15000});
   assert.ifError(r.error);
   assert.equal(r.stderr,'',fault);
@@ -154,13 +203,13 @@ function run(fault){
  }finally{rmSync(dir,{recursive:true,force:true})}
 }
 test('synthetic service undo restores the exact detached policy before the policy is removed',options,()=>{
- assert.deepEqual(run('ok'),[0,['VERIFIED POLICY','TRANSPARENT DETACHED','VERIFIED SERVICE','TRANSPARENT ATTACHED',
+ assert.deepEqual(run('ok'),[0,['VERIFIED POLICY','TRANSPARENT DETACHED','VERIFIED SERVICE','VERIFIED SERVICE GRAPH','TRANSPARENT ATTACHED',
   'SERVICE INVERSE CLEAN','TRANSPARENT DETACHED','POLICY INVERSE CLEAN','RESTORED no',''].join('\n'),'create attach detach remove']);
 });
 test('a mode change, replacement, drift, refusal or uncertain delete never yields a completed observation',options,()=>{
  for(const [fault,actions] of Object.entries({
   denied:'',verify:'create remove',substitute:'create remove',drift:'create attach',inverse:'create attach',
-  partial:'create attach detach remove',disconnect:'create attach detach remove',blocking:'create attach detach remove',
+  projection:'create attach detach remove',partial:'create attach detach remove',disconnect:'create attach detach remove',blocking:'create attach detach remove',
   identity:'create attach detach remove',after:'create attach detach remove', 'lost-detach':'create attach detach',
   'lost-remove':'create attach detach remove'
  })){
@@ -173,7 +222,7 @@ test('a mode change, replacement, drift, refusal or uncertain delete never yield
 
 test('workflow94 checks the current grant throughout isolation and journals the result after release',async()=>{
  const subject=new URL('rc94-attended.mjs?waf-bind-test',import.meta.url).href;
- const state={digest,wafBindFixture,wafBindTarget,files:[]};
+ const state={digest,wafGraphFixture,wafGraphTarget,files:[]};
  const fake={
   'node:fs':'export const readFileSync=x=>{s.files.push(x.pathname);return x.pathname},lstatSync=()=>{},writeFileSync=()=>{throw Error()}',
   'node:os':'export const userInfo=()=>({homedir:"/test"})',
@@ -183,7 +232,7 @@ test('workflow94 checks the current grant throughout isolation and journals the 
   '../lib/rc94-admission.mjs':'export const poolImplementation=()=>"test"',
   './rc94-live.mjs':'export const recoveryCode=()=>"test"',
   './rc94-isolated.mjs':'export const connect=(_a,_b,_c,i)=>i,isolatedModule=(...args)=>s.guard(...args),isolated=()=>{throw Error()},isolatedCopy=isolated,observe=isolated',
-  './waf107-bind.mjs':'export const wafBindFixture=s.wafBindFixture,wafBindTarget=s.wafBindTarget,wafBindTrial=(...args)=>s.exercise(...args)'
+  './waf107-bind.mjs':'export const wafGraphFixture=s.wafGraphFixture,wafGraphTarget=s.wafGraphTarget,wafBindTrial=(...args)=>s.exercise(...args)'
  };
  globalThis.waf107BindMock=state;
  const hooks=registerHooks({resolve(name,ctx,next){
@@ -194,7 +243,7 @@ test('workflow94 checks the current grant throughout isolation and journals the 
  try{
   const {exercise,trialCode}=await import(subject);
   const code=trialCode();
-  for(const file of ['waf107-bind.mjs','waf107-bind.sh','waf107-mode.mjs','waf107-split.mjs','attended-waf-export.sh'])
+  for(const file of ['waf107-graph.mjs','waf107-projection.sh','waf107-receipt.mjs','waf-107-split-1.json','waf-107-split-2.json','waf107-bind.mjs','waf107-bind.sh','waf107-mode.mjs','waf107-split.mjs','attended-waf-export.sh'])
    assert.ok(state.files.some(name=>name.endsWith('/'+file)));
   const actions=['BEGIN','CREATE','ATTACH','DETACH','REMOVE','RESTORED no'];
   state.guard=async(link,index,copy,phase,work)=>{
@@ -209,19 +258,19 @@ test('workflow94 checks the current grant throughout isolation and journals the 
   state.exercise=async(guest,permit,copy)=>{
    assert.deepEqual([guest,copy],['mock',ref]);
    for(const action of actions)assert.equal(await permit(action),true);
-   return {scope:wafBindFixture(),status:'RESTORED',enforcementModes:Array(3).fill('transparent'),reconciled:false,
+   return {scope:wafGraphFixture(),fixedGraphRollbackVerified:true,selectedFieldsVerified:state.fault!=='unread',status:'RESTORED',enforcementModes:Array(3).fill('transparent'),reconciled:false,
     postStateInverses:['CLEAN','CLEAN'],policyUnchanged:true,cleanup:state.fault!=='dirty',disposableCopy:true,productionApproved:false,
     deploymentEnabled:false,strictService:'REVIEW',offlineRollbackVerified:false,trafficVerified:false};
   };
   function run(fault,side='1'){
-   state.grant=structuredClone({...grant,code,expires:Date.now()+(fault==='expired'?500:1200000)});
+   state.grant=structuredClone({...grant,wizardFixture:fault==='old'?grant.wizardFixture:wafGraphScope('1',step,ref),code,expires:Date.now()+(fault==='expired'?500:1200000)});
    state.log=[];state.fault=fault;
    return exercise('workflow94',null,null,null,step,side);
   }
   await run();
   assert.deepEqual(state.log.slice(1,-1).map(([,row])=>row.action),actions);
   assert.match(state.log.at(-1)[0],/-result\.json$/);
-  for(const fault of ['expired','lost','dirty','release']){
+  for(const fault of ['expired','lost','dirty','release','unread','old']){
    await assert.rejects(run(fault));
    assert.ok(state.log.every(([name])=>!name.endsWith('-result.json')));
   }
