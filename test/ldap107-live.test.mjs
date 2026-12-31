@@ -76,7 +76,7 @@ test('no plaintext, unknown fields, duplicates, sibling edits or partial read ca
  assert.equal(project('root','empty',root+block),false);
  assert.equal(project('namespace','empty',block),false);
 });
-test('synthetic helper never supplies bind data through diagnostics, argv, environment or named temporary files',()=>{
+test('synthetic helper never supplies bind data through diagnostics, argv, environment or persistent storage',()=>{
  const helper=read('ldap107-private.py');
  const stub=String.raw`
 import sys,os,tempfile,subprocess,types,stat,mmap,ctypes
@@ -106,8 +106,11 @@ ctypes.CDLL=lambda _:types.SimpleNamespace(mlockall=lambda x:-1 if fault=="swap"
 os.geteuid=lambda:0
 os.getpid=lambda:123
 os.urandom=lambda n:b"Y"*n
-tempfile.TemporaryFile=lambda **k:File()
-os.fstat=lambda fd:types.SimpleNamespace(st_mode=stat.S_IFREG|0o600,st_uid=0,st_nlink=int(fault=="named"))
+File.name="/dev/shm/studio-ldap-synthetic.conf"
+tempfile.NamedTemporaryFile=lambda **k:File()
+os.path.lexists=lambda _:fault=="apply-residue"
+os.lstat=lambda name:types.SimpleNamespace(st_mode=stat.S_IFDIR|0o1777,st_uid=0) if name=="/dev/shm" else os.fstat(11)
+os.fstat=lambda fd:types.SimpleNamespace(st_mode=stat.S_IFREG|0o600,st_uid=0,st_nlink=1+int(fault=="linked"))
 os.stat=lambda f:os.fstat(11)
 os.path.samestat=lambda *a:True
 subprocess.check_output=lambda *a,**kw:b"disk" if fault=="disk" else b"tmpfs"
@@ -115,7 +118,7 @@ n=0
 def fake(args,**kw):
  global n
  n+=1
- path="/proc/123/fd/11"
+ path=File.name
  assert args==["tmsh","-q","load","sys","config"]+(["verify"] if n<3 else [])+["merge","file",path]
  assert "env" not in kw and "59"*24 not in str(args)
  def result(out,rc=0):return types.SimpleNamespace(stdout=out,returncode=rc)
@@ -127,7 +130,7 @@ def fake(args,**kw):
  return result(b"error "+b"59"*24,1) if fault=="apply" else result(b"")
 subprocess.run=fake
 `;
- for(const fault of ['success','named','swap','disk','verify','apply','apply-path']){
+ for(const fault of ['success','linked','swap','disk','verify','apply','apply-path','apply-residue']){
   const p=spawnSync(python,['-I','-S','-B','-c',stub+helper,fault],{input:'CREATE\n',encoding:'utf8',timeout:5000});
   assert.ifError(p.error);
   if(fault==='success')assert.equal(p.status,0);else assert.ok(Number.isInteger(p.status)&&p.status>0&&p.status<120,fault);

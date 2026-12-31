@@ -1,5 +1,5 @@
 # Guest-only. A disposable synthetic value is never sent to a directory.
-# The pre-unlinked tmpfs inode has no pathname to leave behind after a crash.
+# TMSH requires a regular path. This is a private tmpfs file on a disposable copy.
 import ctypes,hashlib,os,re,resource,stat,subprocess,sys,tempfile
 def need(ok):
  if not ok:raise RuntimeError()
@@ -18,20 +18,21 @@ def private():
 def run():
  import mmap
  private()
- with tempfile.TemporaryFile(dir="/dev/shm",mode="w+b") as f:
+ folder=os.lstat("/dev/shm")
+ need(stat.S_ISDIR(folder.st_mode) and folder.st_uid==0 and folder.st_mode & stat.S_ISVTX)
+ with tempfile.NamedTemporaryFile(dir="/dev/shm",prefix="studio-ldap-",suffix=".conf",mode="w+b") as f:
   meta=os.fstat(f.fileno())
-  need(stat.S_ISREG(meta.st_mode) and meta.st_uid==0 and stat.S_IMODE(meta.st_mode)==0o600 and meta.st_nlink==0)
+  need(stat.S_ISREG(meta.st_mode) and meta.st_uid==0 and stat.S_IMODE(meta.st_mode)==0o600 and meta.st_nlink==1)
   # No credential can enter an argv, environment, shell expansion, private
-  # controller journal, SSH frame or diagnostic response. Open from the
-  # helper process through procfs, never via a customer-supplied location.
-  path="/proc/%d/fd/%d"%(os.getpid(),f.fileno())
-  need(os.path.samestat(meta,os.stat(path)))
+  # controller journal, SSH frame or diagnostic response.
+  path=f.name
+  need(os.path.samestat(meta,os.lstat(path)))
   fields=b"apm aaa ldap /Common/qa_ldap { address 192.0.2.22 admin-dn cn=reader,dc=example,dc=invalid"
   template=fields+b" admin-encrypted-password @EPHEMERAL@ use-pool disabled }\n"
   need(hashlib.sha256(template).hexdigest()=="b35e398a099b1ddb3bc44e65ccd6a9cbfb82a55bdec3326e238125e0e9307a90")
   args=["tmsh","-q","load","sys","config"]
   def invoke(verify):
-   need(os.path.samestat(meta,os.stat(path)) and os.stat(path).st_nlink==0)
+   need(os.path.samestat(meta,os.lstat(path)) and os.lstat(path).st_nlink==1)
    return subprocess.run(args+(["verify"] if verify else [])+["merge","file",path],
     stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=40)
   rejected=fields+b" }\n"
@@ -39,11 +40,11 @@ def run():
   f.flush()
   r=invoke(True)
   # Classify only the static negative control, before generating a value.
-  if r.returncode!=1: os._exit(121 if r.returncode==0 else 122)
+  if r.returncode!=1: sys.exit(121 if r.returncode==0 else 122)
   if b"01071176:3:" not in r.stdout:
-   if re.search(br"(?i)file|permission|directory|open|path",r.stdout): os._exit(123)
-   if re.search(br"(?m)^01[0-9a-fA-F]{6}:3:",r.stdout): os._exit(124)
-   os._exit(125)
+   if re.search(br"(?i)file|permission|directory|open|path",r.stdout): sys.exit(123)
+   if re.search(br"(?m)^01[0-9a-fA-F]{6}:3:",r.stdout): sys.exit(124)
+   sys.exit(125)
   need(r.returncode==1 and re.findall(br"(?m)^([0-9a-fA-F]{8}:[0-9]+):",r.stdout)==[b"01071176:3"] and b"warning" not in r.stdout.lower())
   f.seek(0)
   actual=template.replace(b"@EPHEMERAL@",os.urandom(24).hex().encode("ascii"))
@@ -61,8 +62,10 @@ def run():
     need(r.returncode==0 and r.stdout.split() in ([],[b"Loading",b"configuration...",path.encode("ascii")]))
    finally:mem[:]=b"\0"*len(mem)
   f.truncate(0)
+ need(not os.path.lexists(path))
  print("COMMITTED",flush=True)
 try:run()
+except SystemExit:raise
 except BaseException as err:
  trace=err.__traceback__
  while trace.tb_next and trace.tb_next.tb_frame.f_code.co_name!="need":trace=trace.tb_next
