@@ -66,6 +66,7 @@ if sys.argv[1]=="after":
  # This VE does not reliably filter policy rules by the numeric vendor ID.
  # Enumerate the fixed local collection. Never follow a returned URL.
  found=[]
+ options=[]
  seen=set()
  total=None
  for n in range(80):
@@ -83,8 +84,19 @@ if sys.argv[1]=="after":
    need(m and m.group(1) not in seen)
    seen.add(m.group(1))
    if m.group(1)==vendor: found.append(item)
+   if len(options)<4 and item.get("enabled") is True and item.get("performStaging") is True and item.get("inPolicy") in (True,"true"):
+    options.append(m.group(1))
   need(len(seen)<=total and bool(page.get("nextLink"))==(len(seen)<total))
   if len(seen)==total: break
+ if len(seen)==total and not found:
+  for rid in options:
+   candidate=page_at("/tm/asm/signatures/"+rid+"?$select=id,signatureId,isUserDefined,revision")
+   code=str(candidate.get("signatureId"))
+   if candidate.get("id")==rid and candidate.get("isUserDefined") is False and re.fullmatch(r"2[0-9]{8}",code):
+    print("VENDOR_OPTION",code)
+    sys.exit(1)
+  print("CATALOG_CHECK",300,len(options))
+  sys.exit(1)
  need(len(seen)==total and len(found)==1)
  rule=found[0]
  need(rule.get("inPolicy") is True or rule.get("inPolicy")=="true")
@@ -106,7 +118,7 @@ if sys.argv[1]=="after":
  need(joins>0)
 print("VENDOR",rev)
 ' "$view" "$helper" </dev/null 2>/dev/null) || {
-  if [[ $marker =~ ^CATALOG_CHECK[[:space:]][0-9]{1,3}[[:space:]][0-9]{1,3}$ ]];then echo "$marker";fi
+  if [[ $marker =~ ^VENDOR_OPTION[[:space:]]2[0-9]{8}$ || $marker =~ ^CATALOG_CHECK[[:space:]][0-9]{1,3}[[:space:]][0-9]{1,3}$ ]];then echo "$marker";fi
   return 1
  }
  [[ $marker =~ ^VENDOR\ [1-9][0-9]{0,14}$ ]] || return 1
