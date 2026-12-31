@@ -192,7 +192,7 @@ export async function wafBindTrial(guest,confirm,reference){
   ]){
    for(const message of events){
     const observed=await next();
-    if(typeof observed==='string'&&/^GRAPH_CHECK [0-9]{1,3} [0-9]{1,3}$/.test(observed))console.error(observed);
+    if(typeof observed==='string'&&/^GRAPH_CHECK [0-9]{1,3} [0-9]{1,3} [A-Za-z0-9._:/{} -]{0,4096}$/.test(observed))console.error(observed);
     check(observed===message);
    }
    await permit(action);

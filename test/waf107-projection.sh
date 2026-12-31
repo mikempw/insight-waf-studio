@@ -7,9 +7,17 @@ service_projection(){
   set -o pipefail
   timeout -k 2 35 tmsh -q -c "$cmd" </dev/null 2>&1 | timeout -k 2 40 python3 -I -S -B -c '
 import re,sys
+def shape():
+ vocab=set("ltm profile server-ssl qa_guard_tls { defaults-from serverssl } policy qa_enforce controls asm requires http rules qa_default actions 0 enable qa_guard strategy first-match node qa_a address 192.0.2.81 qa_b 192.0.2.82 pool qa_pool members qa_a:8443 qa_b:8443 monitor https load-balancing-mode round-robin virtual qa_service destination 198.51.100.91:80 ip-protocol tcp profiles websecurity context serverside persist cookie default yes policies source-address-translation type automap qa_a:pcsync-https qa_b:pcsync-https 198.51.100.91:http ordinal 1 session monitor-enabled monitor-disabled state up down unchecked checking all Syntax Error unexpected argument property unknown command invalid was not found invalid-property request http-request asm-enabled asm-disabled asm-auto-policy asm-policy is-internal internal external".split())
+ def safe(t):
+  if t.startswith("/Common/"): t=t[8:]
+  if t in vocab: return t
+  if t.startswith(chr(34)) and t.endswith(chr(34)) and t.strip(chr(34)).replace("/Common/","") in vocab: return "Q"+t.strip(chr(34)).replace("/Common/","")
+  return "X"
+ return " ".join(safe(t) for t in raw.decode("ascii","replace").split()[:210])
 def need(ok):
  if not ok:
-  print("GRAPH_CHECK",sys._getframe(1).f_lineno,sys._getframe(2).f_lineno if sys._getframe(1).f_back else 0)
+  print("GRAPH_CHECK",sys._getframe(1).f_lineno,sys._getframe(2).f_lineno if sys._getframe(1).f_back else 0,shape())
   sys.exit(1)
 raw=sys.stdin.buffer.read(65537)
 need(len(raw)<=65536 and re.fullmatch(br"[A-Za-z0-9./:_{} \t\n-]+\n",raw))
@@ -96,7 +104,7 @@ need(not tokens)
 print("GRAPH_OK")
 ' 2>/dev/null
  ) || {
-  if [[ $marker =~ ^GRAPH_CHECK[[:space:]][0-9]{1,3}[[:space:]][0-9]{1,3}$ ]];then echo "$marker";fi
+  if [[ $marker =~ ^GRAPH_CHECK[[:space:]][0-9]{1,3}[[:space:]][0-9]{1,3}[[:space:]][A-Za-z0-9._:/{}[:space:]-]*$ ]];then echo "$marker";fi
   return 1
  }
  [[ $marker = GRAPH_OK ]]
