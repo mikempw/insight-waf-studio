@@ -1,6 +1,6 @@
 // Selection metadata only. IDs are internal lookup tokens, never TMSH.
 // The controller must independently bind the file, target and inverse.
-export const pairedFileFamilies=Object.freeze(['rule','template','lsn','napt','fps','link']);
+export const pairedFileFamilies=Object.freeze(['rule','template','lsn','napt','fps','link','request']);
 
 function fixed(family,kind,object,value,labels,body,scope){
  const key=kind+' '+object;
@@ -35,6 +35,17 @@ export const file107Entries=Object.freeze([
   undo:'delete gtm link /Common/qa_link\ndelete gtm datacenter /Common/qa_dc',
   scope:'Create the data center first, then the link. Start with no GTM links or data centers. GTM automatically saves this change to bigip_gtm.conf. Rollback removes the link before the data center. Gateway reachability, monitoring and traffic failover require separate tests.',
   choices:Object.freeze([Object.freeze({file107:true,module:'lc',task:'Link',object:'/Common/qa_link',value:'/Common/qa_dc'})])
+ }),
+ Object.freeze({
+  family:'request',id:'studio-file107-request',key:'apm policy access-policy /Common/qa_request',
+  merge:'apm policy agent ending-reject /Common/qa_request_reject_ag { }\n'+
+   'apm policy policy-item /Common/qa_request_reject { agents { /Common/qa_request_reject_ag { type ending-reject } } caption Reject item-type ending }\n'+
+   'apm policy policy-item /Common/qa_request_start { caption Start rules { { caption fallback next-item /Common/qa_request_reject } } }\n'+
+   'apm policy access-policy /Common/qa_request { type per-rq-policy default-ending /Common/qa_request_reject items { /Common/qa_request_start { } /Common/qa_request_reject { } } start-item /Common/qa_request_start }\n',
+  undo:'delete apm policy access-policy /Common/qa_request\ndelete apm policy policy-item /Common/qa_request_start\n'+
+   'delete apm policy policy-item /Common/qa_request_reject\ndelete apm policy agent ending-reject /Common/qa_request_reject_ag',
+  scope:'One detached per-request policy with a single path from Start to Reject. Leave it unattached. Rollback removes the policy, both items and the ending agent in that order. No authentication, session or request behavior was tested.',
+  choices:Object.freeze([Object.freeze({file107:true,module:'apm',task:'Per-request policy',object:'/Common/qa_request',value:'per-rq-policy'})])
  })
 ]);
 

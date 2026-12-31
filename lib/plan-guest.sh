@@ -156,7 +156,7 @@ if [[ $action = rollback ]]; then
  [[ $first = "$changed" && $rest = "$untouched" ]] && batch "${reverse[@]}" || exit 84
 else
  [[ $first = "$original" && $rest = "$untouched" ]] || { echo DRIFT; exit 85; }
- if [[ ${paired_kind:-} =~ ^(rule|template|lsn|napt|fps|link)$ ]];then
+ if [[ ${paired_kind:-} =~ ^(rule|template|lsn|napt|fps|link|request)$ ]];then
   file107_preflight || { echo FORWARD; exit 85; }
  elif ! batch "${forward[@]}";then echo FORWARD; exit 85
  elif [[ -n ${paired_kind:-} ]];then
@@ -177,6 +177,13 @@ restore(){
  pending=no
  check_scoped_phase changed || return 1
  commit "${reverse[@]}" || return 1
+ if [[ ${paired_kind:-} = request ]];then
+  same "$original" || return 1
+  expected=$original
+  check_scoped_phase original && guard_submission && sleep 2 &&
+   check_scoped_phase original && guard_submission
+  return $?
+ fi
  if [[ ${paired_kind:-} = link ]];then
   link_recovered && same "$original" || return 1
   expected=$original
@@ -214,7 +221,7 @@ read_verb && guard_submission || exit 87
 if [[ $action = review && $verb = CLOSE ]];then echo CLOSED; exit 0; fi
 if [[ $action = deploy && $verb = APPLY ]];then
  check_scoped_phase original || exit 87
- if [[ ${paired_kind:-} =~ ^(rule|template|lsn|napt|fps|link)$ ]];then
+ if [[ ${paired_kind:-} =~ ^(rule|template|lsn|napt|fps|link|request)$ ]];then
   file107_apply || exit 88
  else commit "${forward[@]}" || exit 88
  fi
@@ -230,6 +237,7 @@ if [[ $action = deploy && $verb = APPLY ]];then
  changed=$(snapshot) && [[ $changed != "$original" ]] && untouched_after || exit 89
  expected=$changed
  phase=changed
+ if [[ ${paired_kind:-} = request ]];then sleep 2 && guard_submission && check_scoped_phase changed || exit 89;fi
  pending=yes
  guard_submission || exit 90
  echo "APPLIED $changed"
@@ -245,7 +253,7 @@ if [[ $action = deploy && $verb = APPLY ]];then
  fi
 fi
 [[ $verb = RESTORE && ( $action = rollback || $pending = yes ) ]] && restore || exit 94
-if [[ ${paired_kind:-} = attach || ${paired_kind:-} = link ]];then
+if [[ ${paired_kind:-} = attach || ${paired_kind:-} = link || ${paired_kind:-} = request ]];then
  echo DETACHED
  read_verb && [[ $verb = CONFIRM ]] && guard_submission && check_scoped_phase original && guard_submission || exit 95
 fi

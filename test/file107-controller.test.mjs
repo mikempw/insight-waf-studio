@@ -24,7 +24,7 @@ const enabled=family=>pairedFileFamilies.includes(family);
 test('only explicitly listed file families can opt into admission',()=>{
  assert.ok(Object.isFrozen(pairedFileFamilies));
  assert.equal(new Set(pairedFileFamilies).size,pairedFileFamilies.length);
- assert.ok(pairedFileFamilies.every(id=>['rule','template','lsn','napt','fps','link'].includes(id)));
+ assert.ok(pairedFileFamilies.every(id=>['rule','template','lsn','napt','fps','link','request'].includes(id)));
  assert.throws(()=>qualifiedFile('unknown','',''),/FILE107_UNQUALIFIED/);
 });
 
@@ -34,8 +34,9 @@ for(const entry of file107Entries){
  const carrier=['lsn','napt'].includes(family);
  const fps=family==='fps';
  const link=family==='link';
- const reverse=link?undo.split('\n'):[undo];
- const profiles=link?['gtm,ltm']:fps?['fps,ltm']:carrier?['cgnat,ltm']:['asm,ltm','apm,ltm'];
+ const request=family==='request';
+ const reverse=undo.split('\n');
+ const profiles=request?['apm,ltm']:link?['gtm,ltm']:fps?['fps,ltm']:carrier?['cgnat,ltm']:['asm,ltm','apm,ltm'];
  const rows=compileProposal(change);
  const plan={format:2,change,undo,original,changed,untouched};
  test(family+' review binds only an exact ID, file and deletion, never a supplied body or multi-step request',()=>{
@@ -60,7 +61,7 @@ for(const entry of file107Entries){
    assert.throws(()=>qualifiedFile(family,merge,bad));
    assert.throws(()=>make('rollback',{...plan,undo:bad},rows));
   }
-  for(const bad of [other.merge,merge+merge,merge.trim(),link?merge.replace('.36','.37'):fps?merge.replace('description qa','description other'):carrier?merge.replace('/28','/27'):merge.replace('return','return; return')])
+  for(const bad of [other.merge,merge+merge,merge.trim(),request?merge.replace('ending-reject','ending-allow'):link?merge.replace('.36','.37'):fps?merge.replace('description qa','description other'):carrier?merge.replace('/28','/27'):merge.replace('return','return; return')])
    assert.throws(()=>qualifiedFile(family,bad,undo));
   for(const patch of [{id:other.family},{merge:other.merge},{merge:merge+' '},{key:other.key},{object:'/Common/other'},
    {command:other.id},{command:merge},{module:'other'},{extra:'injected'}]){
@@ -130,6 +131,13 @@ for(const entry of file107Entries){
     assert.ok(code.includes('list gtm datacenter')&&code.includes('list gtm link'));
     for(const bad of [...reverse,reverse.toReversed().join('\n')])
      assert.throws(()=>inverseLines(rows,bad));
+   }
+   if(request){
+    assert.equal(reverse.length,4);
+    assert.ok(code.includes('apm policy access-policy'));
+    assert.ok(code.includes('apm policy customization-group-set'));
+    for(const bad of [reverse.toReversed(),...reverse.map((_,i)=>reverse.toSpliced(i,1))])
+     assert.throws(()=>inverseLines(rows,bad.join('\n')));
    }
    if(fps){
     assert.ok(code.includes('fps_projection levels'));

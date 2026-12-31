@@ -1,8 +1,8 @@
 # Studio 1.07 VE status
 
-**Fourteen specific examples completed a committed change and rollback on both VEs.** They relate to seventeen of the [41 original open forms](VE-BACKLOG-106.md) because rows 7 and 8 select the same declaration, rows 15 and 16 issue the same command and rows 17 and 18 run as a linked pair. The other 24 forms still lack a paired result for the requested change. None of these results grants general production deployment.
+**Fifteen specific examples completed a committed change and rollback on both VEs.** They relate to eighteen of the [41 original open forms](VE-BACKLOG-106.md) because rows 7 and 8 select the same declaration, rows 15 and 16 issue the same command and rows 17 and 18 run as a linked pair. The other 23 forms still lack a paired result for the requested change. None of these results grants general production deployment.
 
-In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-107.md#deploy-a-fixed-configuration-on-an-enrolled-ve) on the seventeen paired rows. Changes to names, values, bindings or combinations still require separate qualification.
+In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-107.md#deploy-a-fixed-configuration-on-an-enrolled-ve) on the eighteen paired rows. Changes to names, values, bindings or combinations still require separate qualification.
 
 ## What counts
 
@@ -21,7 +21,9 @@ In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-1
 
 - [Two detached link trials](evidence/link-107-live.json) created the data center and its link on GTM and LTM copies with LC unprovisioned. Studio checked the generated fields, validated the inverse on the changed state and confirmed restoration of the running configuration and GTM autosave after rollback.
 
-Of the **24 open rows**, one previews a `bigip.conf` declaration (32), two preview commands (2, 29) and 21 compare inputs locally. These previews remain outside deployment.
+- [Two detached APM policy trials](evidence/request-107-live.json) checked the four declared objects and the generated customization objects on APM and LTM copies. Both restored their original inventories. The policy stayed unattached.
+
+Of the **23 open rows**, one previews a `bigip.conf` declaration (32), two preview commands (2, 29) and 20 compare inputs locally. These previews remain outside deployment.
 
 The [first correction checks](evidence/remedy-107-controls.json) covered 34 cases per VE. The [expanded run](evidence/remedy-107-exact.json) repeated those 34 and added 12 declarations. Both VEs accepted the same 15 of 24 declarations for merge validation. No command passed the forward check in either run. [See the paired outcomes](VE-QUALIFICATION-107.md#paired-correction-checks) for the rejected and inconclusive cases. Neither run committed a change or demonstrated rollback.
 
@@ -48,7 +50,7 @@ Numbers and names follow the original backlog. Gaps in numbering preserve its re
 | 17 | apm | Access policy | **Paired** linked creation, all 13 generated objects confirmed, then separate reversal. | Check allow, deny and timeout branches on a listener. |
 | 18 | apm | Access profile | **Paired** with row 17. The profile was removed before the policy. | Check sign-in, sign-out, logging and recovery of existing sessions. |
 | 19 | apm | AAA server | Both VEs rejected the LDAP declaration without a bind value with `01071176:3`. A temporary value and disabled pool use passed merge validation. | Use a protected bind identity and isolated directory. Check success, denial, failure and cleanup. |
-| 20 | apm | Per-request policy | Both VEs [accepted a per-rq-policy merge](evidence/request-107-merge.json) with an explicit reject agent and rejected the missing dependency with 01020036:3. | Verify committed readback, successive requests, session behavior and rollback on APM. |
+| 20 | apm | Per-request policy | **Paired** [detached reject-only policy](evidence/request-107-live.json) with both items and the explicit ending agent. MCPD rejected a missing agent with 01020036:3. | Keep the example unattached. Authentication, sessions, request behavior and editable subroutine changes remain unverified. |
 | 21 | swg | URL filter | **Paired** detached APM filter with a description on all three platforms. | Provision SWG and test categories, fallback and restoration of the assigned filter. |
 | 22 | swg | Access profile | The APM original rejected both standalone and linked profiles. | Confirm SWG allocation, associations and authentication. Restore the previous gateway binding. |
 | 29 | gtm | DNS listener | [Both GTM copies](evidence/listener-107-controls.json) validated the wizard command with its VLAN and rejected missing dependencies and a duplicate. Same-batch removal failed. A [separate offline rehearsal](LISTENER-107.md) models three pairs of commands. | Verify removal of the editable UDP listener after commit. The [separate dual-protocol service](evidence/listener-107-live.json) passed on both copies. Its controller still needs live recovery from each stage. |

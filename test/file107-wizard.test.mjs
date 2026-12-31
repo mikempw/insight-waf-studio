@@ -28,7 +28,7 @@ async function fixture(families,attachment=false){
   return {...await load('change-wizard'),...await load('plan-actions'),...await load('ve-scope107')};
  }finally{loader.deregister()}
 }
-const families107=['rule','template','lsn','napt','fps','link'];
+const families107=['rule','template','lsn','napt','fps','link','request'];
 const enabled=await fixture(families107);
 const attached=await fixture(families107,true);
 const rows=file107Entries.flatMap(entry=>entry.choices.map(choice=>({entry,choice})));
@@ -63,7 +63,7 @@ test('only exact single fixed selections with compatible inventory reach review,
   const form=enabled.ve107Form(choice.module,choice.task);
   const carrier=['lsn','napt'].includes(entry.family);
   const link=entry.family==='link';
-  const allowed=link?['gtm']:carrier?['cgnat']:entry.family==='fps'?['fps']:['asm','apm'];
+  const allowed=entry.family==='request'?['apm']:link?['gtm']:carrier?['cgnat']:entry.family==='fps'?['fps']:['asm','apm'];
   const base=new Map([['ltm','nominal'],['asm','none'],['apm','none'],['cgnat','none'],['fps','none'],['gtm','none'],['lc','none']]);
   for(const profile of ['asm','apm','cgnat','fps','gtm','lc','gtm,lc']){
    const required=profile.split(',');
@@ -87,6 +87,7 @@ test('only exact single fixed selections with compatible inventory reach review,
    assert.ok(change.adapter.extension&&!change.adapter.apply);
    assert.equal(JSON.stringify(plan).includes(entry.id),false);
    assert.match(change.requirement,link?/standalone.*only GTM and LTM at nominal.*LC must be unprovisioned/:
+    entry.family==='request'?/standalone.*only APM and LTM at nominal/:
     entry.family==='fps'?/standalone.*only FPS and LTM at nominal/:
     carrier?/standalone.*only CGNAT and LTM at nominal/:
     /standalone.*only ASM and LTM or only APM and LTM at nominal/);
@@ -218,7 +219,7 @@ test('row 9 wizard displays attachment and detachment, rejects stale review and 
  assert.deepEqual(calls,[['deployment/review',{change}],['deployment/deploy',{receipt}],['deployment/rollback',{receipt}]]);
 });
 
-test('all seven synthetic wizard routes display the file and inverse and submit only the lookup ID for review',async t=>{
+test('all eight synthetic wizard routes display the file and inverse and submit only the lookup ID for review',async t=>{
  const el=dom(t);
  for(const {entry,choice} of rows){
   const nodes=new Map(),calls=[];
@@ -270,13 +271,40 @@ test('all seven synthetic wizard routes display the file and inverse and submit 
   const link=entry.family==='link';
   const seen=part=>all().some(n=>n.textContent?.includes(part));
   assert.equal(seen('GTM automatically saves both objects'),link);
+  assert.equal(seen('validating the four rollback commands'),entry.family==='request');
   assert.equal(seen('running configuration only'),!link);
   await click('Approve and deploy to '+target);
   preview();
   assert.equal(seen('GTM saved both objects in bigip_gtm.conf'),link);
+  if(entry.family==='request')assert.ok(seen('No authentication, session or request behavior was tested.'));
   assert.equal(seen('startup configuration is unchanged'),!link);
   await click('Roll back on '+target);
   assert.deepEqual(calls,[['deployment/review',{change:entry.id}],['deployment/deploy',{receipt}],['deployment/rollback',{receipt}]]);
+ }
+});
+
+test('the detached APM choice rejects edited values, partial recovery and any change to dependency order',async t=>{
+ const el=dom(t);
+ const form=enabled.ve107Form('apm','Per-request policy');
+ const levels=enabled.provision('sys provision apm { level nominal }\nsys provision ltm { level nominal }\n');
+ const [row]=form.rows;
+ assert.deepEqual(enabled.prepare([row],levels).changes[0].adapter.reviewDependencies,['apm','ltm']);
+ assert.match(form.scope,/detached.*Start to Reject.*unattached/);
+ for(const bad of [{object:'/Common/request_policy'},{value:'per-request'},{file107:false},{task:'Access policy'},{undo:form.undo}]){
+  const altered={...row,...bad};
+  assert.equal(enabled.ve107Proposal([altered]),null);
+  assert.ok(enabled.prepare([altered],levels).holds.length);
+ }
+ const inverse=form.undo.split('\n');
+ assert.equal(inverse.length,4);
+ for(const lines of [inverse.toReversed(),...inverse.map((_,i)=>inverse.toSpliced(i,1)),
+   [inverse[0],inverse[2],inverse[1],inverse[3]],inverse.concat(inverse[0])]){
+  const parent=el('main');
+  enabled.planActions(parent,async()=>({status:'REVIEWED',management:target,risks:[],receipt,
+   change:form.id,undo:lines.join('\n')}),form.id,()=>true,target,form);
+  await visit(parent).find(n=>n.tag==='button').onclick();
+  assert.ok(visit(parent).some(n=>n.textContent==='Recovery plan changed'));
+  assert.ok(!visit(parent).some(n=>n.textContent?.includes('Approve and deploy')));
  }
 });
 
@@ -381,10 +409,10 @@ test('a matching automatic restoration needs no retained proposal or rollback re
  assert.equal(buttons().length,0);
 });
 
-test('an unpaired pool, FPS profile or link cannot be reviewed by reusing a selection from a separate wizard',async t=>{
+test('an unpaired pool, FPS profile, link or request policy cannot reuse a selection from a separate wizard',async t=>{
  const el=dom(t);
  const held=await fixture(['rule','template']);
- for(const {entry,choice} of rows.filter(({choice})=>['cgnat','fps','lc'].includes(choice.module))){
+ for(const {entry,choice} of rows.filter(({choice})=>['cgnat','fps','lc','apm'].includes(choice.module))){
   const parent=el('main'),form=enabled.ve107Form(choice.module,choice.task);
   held.planActions(parent,()=>assert.fail('unpaired selection contacted the controller'),entry.id,()=>true,target,form);
   assert.deepEqual(visit(parent).filter(n=>n.tag==='button').map(n=>n.textContent),['Check deployment status']);

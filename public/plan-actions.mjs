@@ -151,6 +151,7 @@ export function planActions(parent,api,change,current=()=>true,target=null,selec
   const {receipt,status,delivery}=r;
   const file=file107Dispatch(r.change);
   const link=file?.family==='link';
+  const request=file?.family==='request';
   if(delivery){
    const {mode,state,last}=delivery;
    const ready=state==='READY';
@@ -181,6 +182,7 @@ export function planActions(parent,api,change,current=()=>true,target=null,selec
    else if(typeof r.change==='string'&&r.change){add('strong','Reviewed change');add('pre',r.change)}
    if(typeof r.undo==='string'&&r.undo){add('strong','Reviewed rollback');add('pre',r.undo)}
    if(link)add('p','GTM can save the link and data center automatically. Compare bigip_gtm.conf with the recorded baseline.');
+   if(request)add('p','Check the detached policy, both items, ending agent and generated APM customization objects before recovery.');
    add('p','Do not run these commands or retry a write. Preserve the journal and compare it with the running configuration and service health.');
    return;
   }
@@ -207,6 +209,8 @@ export function planActions(parent,api,change,current=()=>true,target=null,selec
    }else if(status==='REVIEWED'&&r.change===change){
     add('p',link?
      'MCPD validated the merge file. Studio must check both new objects and validate deletion of the link before its data center.':
+     request?
+     'MCPD validated the merge file. Studio must check the detached policy, both items, ending agent and generated customization objects before validating the four rollback commands. Leave the policy unattached.':
      file?
      'MCPD validated the merge file. The lab verified recovery separately. After creation, Studio must confirm the new state and validate the rollback command before retaining the change.':
      fixed?.separate?
@@ -222,6 +226,8 @@ export function planActions(parent,api,change,current=()=>true,target=null,selec
    }else if(status==='RETAINED'){
     add('p',link?
      'GTM saved both objects in bigip_gtm.conf. Rollback must restore the original file and running configuration. The service check does not test the gateway.':
+     request?
+     'Readback and service checks passed at deployment. The startup configuration is unchanged. No authentication, session or request behavior was tested. Leave the policy unattached.':
      'Readback and service checks passed at deployment. The startup configuration is unchanged.');
     if(!delivery||delivery.state==='READY')action('Roll back on '+r.management,'rollback',{receipt});
    }

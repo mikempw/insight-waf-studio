@@ -11,7 +11,7 @@ export const attachment107=Object.freeze({
  undo:'modify ltm virtual /Common/qa_vip rules none'
 });
 export const ve107Requirement='Requires a standalone BIG-IP on TMOS 17.5.1.6 build 0.0.25 with only APM, ASM and LTM at nominal level.';
-export const file107Module=family=>family==='lsn'||family==='napt'?'cgnat':family==='fps'?'fps':null;
+export const file107Module=family=>family==='lsn'||family==='napt'?'cgnat':family==='fps'?'fps':family==='request'?'apm':null;
 const linkProfile=Object.freeze(['gtm','ltm']);
 export function file107Profile(family){
  if(family==='link')return linkProfile;

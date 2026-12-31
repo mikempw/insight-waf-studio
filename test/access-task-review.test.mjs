@@ -232,5 +232,5 @@ test('both per-request merge surveys distinguish a missing agent from a policy t
  }
  const review=request.review(request.example);
  assert.equal(review.deploymentEnabled||review.rollbackVerified,false);
- assert.match(review.warnings.join(' '),/per-rq-policy.*ending-reject.*01020036:3.*rejects every request/);
+ assert.match(review.warnings.join(' '),/per-rq-policy.*ending-reject.*01020036:3.*only path leads to Reject.*Leave the example unattached/);
 });

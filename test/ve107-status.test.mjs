@@ -22,6 +22,7 @@ import {matchesCarrierReceipts} from './carrier107-receipt.mjs';
 import carriers from '../evidence/carrier-107-live.json' with {type:'json'};
 import {ve107Form} from '../public/ve-scope107.mjs';
 import {file107Form,pairedFileFamilies} from '../public/file-scope107.mjs';
+import {matchesRequestReceipts} from './request107-receipt.mjs';
 import cache from '../evidence/cache-107-live.json' with {type:'json'};
 import detached from '../evidence/detached-107-live.json' with {type:'json'};
 import protection from '../evidence/protection-107-live.json' with {type:'json'};
@@ -47,18 +48,21 @@ test('the 41-row tracker identifies narrow examples without promoting or double-
  assert.deepEqual(tracker.map(r=>r.slice(0,3)),original.map(r=>r.slice(0,3)));
  const paired=tracker.filter(row=>row[3].startsWith('**Paired**'));
  const linkEnabled=pairedFileFamilies.includes('link');
- assert.deepEqual(paired.map(r=>r[0]),['3','4','5','6','7','8','9','14','15','16','17','18','21',
+ const requestEnabled=pairedFileFamilies.includes('request');
+ assert.deepEqual(paired.map(r=>r[0]),['3','4','5','6','7','8','9','14','15','16','17','18',...(requestEnabled?['20']:[]),'21',
   ...(linkEnabled?['30']:[]),'34','35','39']);
- assert.equal(tracker.length-paired.length,linkEnabled?24:25);
+ assert.equal(tracker.length-paired.length,25-Number(linkEnabled)-Number(requestEnabled));
  const selected=tracker.filter(([,module,task])=>ve107Form(module,task));
  assert.deepEqual(selected,paired);
  const proposals=new Set(selected.map(([,module,task])=>ve107Form(module,task).change));
- assert.equal(proposals.size,linkEnabled?14:13);
+ assert.equal(proposals.size,13+Number(linkEnabled)+Number(requestEnabled));
  if(linkEnabled){
   const doc=name=>readFileSync(new URL('../'+name+'.md',import.meta.url),'utf8');
-  assert.match(doc('VE-STATUS-107'),/24 open rows/);
-  assert.match(doc('VE-QUALIFICATION-107'),/17 of 41 forms now have paired results for fourteen distinct fixed changes/);
-  assert.match(doc('README'),/Seventeen of the 41 forms/);
+  assert.match(doc('VE-STATUS-107'),requestEnabled?/23 open rows/:/24 open rows/);
+  assert.match(doc('VE-QUALIFICATION-107'),requestEnabled?
+   /18 of 41 forms now have paired results for fifteen distinct fixed changes/:
+   /17 of 41 forms now have paired results for fourteen distinct fixed changes/);
+  assert.match(doc('README'),requestEnabled?/Eighteen of the 41 forms/:/Seventeen of the 41 forms/);
  }
  assert.equal(matchesFileReceipts(files),true);
  assert.equal(files.trials.length,4);
@@ -76,6 +80,14 @@ test('the 41-row tracker identifies narrow examples without promoting or double-
   assert.ok(link.trials.every(t=>t.result.family==='link'&&t.result.modules==='gtm,ltm'));
   records.push(...link.trials);
   fileRows.push('30');
+ }
+ if(requestEnabled){
+  const request=JSON.parse(readFileSync(new URL('../evidence/request-107-live.json',import.meta.url),'utf8'));
+  assert.equal(matchesRequestReceipts(request),true);
+  assert.ok(request.trials.every(({result:r})=>r.family==='request'&&r.modules==='apm,ltm'&&
+   !r.attached&&!r.sessionVerified&&!r.trafficVerified));
+  records.push(...request.trials);
+  fileRows.push('20');
  }
  assert.equal(new Set(records.map(t=>t.grant)).size,records.length);
  for(const id of fileRows){

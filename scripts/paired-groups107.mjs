@@ -69,7 +69,8 @@ const fileSelections=[
  ['lsn',['cgnat','LSN pool']],
  ['napt',['cgnat','Translation settings']],
  ['fps',['fps','Protection profile']],
- ['link',['lc','Link']]
+ ['link',['lc','Link']],
+ ['request',['apm','Per-request policy']]
 ];
 const profiles=[['asm','ltm'],['apm','ltm']];
 const linkProfiles=[['gtm','ltm']];
@@ -77,7 +78,7 @@ const fpsProfiles=[['fps','ltm']];
 const carrierProfiles=[['cgnat','ltm']];
 const carrier=family=>['lsn','napt'].includes(family);
 function fileGroup(family,choices){
- const allowed=family==='link'?linkProfiles:family==='fps'?fpsProfiles:carrier(family)?carrierProfiles:profiles;
+ const allowed=family==='request'?[profiles[1]]:family==='link'?linkProfiles:family==='fps'?fpsProfiles:carrier(family)?carrierProfiles:profiles;
  const entry=file107Dispatch('studio-file107-'+family);
  check(entry.family===family&&same(entry.choices.map(identity),choices));
  const {id,merge,undo,scope}=entry;
@@ -90,7 +91,7 @@ function fileGroup(family,choices){
   const rows=compileProposal(form.id);
   check(rows.length===1&&rows[0].family==='paired107'&&rows[0].id===family&&rows[0].command===id&&
    same(identity(rows[0]),choices[0])&&rows[0].merge===merge&&rows[0].key===entry.key&&
-   same(inverseLines(rows,undo),family==='link'?undo.split('\n'):[undo]));
+   same(inverseLines(rows,undo),['request','link'].includes(family)?undo.split('\n'):[undo]));
   for(const profile of allowed){
    const provisioned=new Map(profile.map(name=>[name,'nominal']));
    if(family==='link'){
@@ -117,7 +118,7 @@ function fileGroup(family,choices){
   }
   check(requireExtendedQualification(rows)===true);
  }
- return {family,tasks:choices.map(([module,task])=>({module,task})),merge,undo,scope,...(family==='link'||family==='fps'||carrier(family)?{profiles:allowed.map(p=>[...p])}:{})};
+ return {family,tasks:choices.map(([module,task])=>({module,task})),merge,undo,scope,...(family==='request'||family==='link'||family==='fps'||carrier(family)?{profiles:allowed.map(p=>[...p])}:{})};
 }
 
 export function pairedFiles107(){
