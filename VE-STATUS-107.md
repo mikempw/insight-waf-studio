@@ -4,6 +4,16 @@
 
 In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-107.md#deploy-a-fixed-configuration-on-an-enrolled-ve) on the eighteen paired rows. Changes to names, values, bindings or combinations still require separate qualification.
 
+## Latest workflow checks
+
+At `6822c5a` the Linux regression suite passed 1,152 tests. The [Chrome walkthrough](test/qa-ui106.md) exercised 62 tasks, 36 typed forms and 18 fixed selections on each of Windows, Linux and Docker. Those runs used disposable controllers and simulated deployment. The attended tests below used the Linux controller on isolated copies of F5BIGIP1 and F5BIGIP2, running TMOS 17.5.1.6 build 0.0.25.
+
+| Additional lab example | Live result on both VEs | Why it stays separate from the 18 selections |
+| --- | --- | --- |
+| [DNS service](evidence/listener-107-live.json) | Each copy answered eight UDP and eight TCP requests. Both were silent before and after. Running and saved state matched after rollback. | The editable draft creates one listener. The lab used six commands in three commits. The [local crash tests](LISTENER-107.md#interrupted-transactions) use simulated observations. |
+| Standalone WAF policy on [VE 1](evidence/waf-107-direct-1.json) and [VE 2](evidence/waf-107-direct-2.json) | The explicit TMSH create kept the new policy transparent. Its delete restored the baseline without additional cleanup. | This checked the new policy's identity and mode. It did not publish a populated policy or replace an existing revision. |
+| Separate WAF service merge on [VE 1](evidence/waf-107-split-1.json) and [VE 2](evidence/waf-107-split-2.json) | The policy export matched across attachment and detachment. The six service objects were removed before deleting the new policy. | The original combined merge still produces the wrong mode. Traffic enforcement remains unverified. |
+
 ## What counts
 
 - [14 browser deployments and rollbacks](evidence/ui-107-live.json) passed on one build, once per example per VE. These repeat the same seven proposals as the earlier trials. They cover Chrome and the Linux controller in an attended lab.
