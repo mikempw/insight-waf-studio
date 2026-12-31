@@ -60,8 +60,57 @@ start=b"qa_request_start"
 reject=b"qa_request_reject"
 agent=b"qa_request_reject_ag"
 kinds={policy:b"apm policy access-policy",start:b"apm policy policy-item",reject:b"apm policy policy-item",agent:b"apm policy agent ending-reject"}
-targets={kind+b" "+path:name for name,kind in kinds.items() for path in paths(name)}
-def parse(name,block):
+# The set and the policy share a name, but have different object types.
+# Only the full recursive read includes these six generated objects.
+custom=b"apm policy customization-group"
+group_set=b"apm policy customization-group-set"
+groups={policy+b"_"+s:s.replace(b"_",b"-") for s in
+ (b"eps",b"errormap",b"framework_installation",b"general_ui",b"logout")}
+required=set((kind,name) for name,kind in kinds.items())
+if view=="root":
+ required.add((group_set,policy))
+ required.update((custom,name) for name in groups)
+targets={kind+b" "+path:(kind,name) for kind,name in required for path in paths(name)}
+def generated(kind,name,block):
+ values=block.split()
+ need(values[:1]==[b"{"] and values[-1:]==[b"}"])
+ values=values[1:-1]
+ if kind==group_set:
+  lang=b"accept-languages"
+  need(values.count(lang)==1)
+  pos=values.index(lang)
+  need(values[pos:pos+4]==[lang,b"{",b"en",b"}"])
+  del values[pos:pos+4]
+ need(len(values)%2==0 and not any(b"{" in v or b"}" in v for v in values))
+ def take(field):
+  need(values.count(field)==1 and values.index(field)%2==0)
+  index=values.index(field)
+  need(index+1<len(values))
+  value=values[index+1]
+  del values[index:index+2]
+  return value
+ if kind==custom:
+  need(take(b"source")==b"Common/standard" and take(b"type")==groups[name])
+  need(take(b"mode")==b"33188" and take(b"revision")==b"1")
+  need(re.match(br"^[0-9]{1,12}\Z",take(b"size")))
+  need(re.match(br"^SHA1:[0-9]{2}:[0-9a-fA-F]{40}\Z",take(b"checksum")))
+  for key in (b"create-time",b"last-update-time"):
+   need(re.match(br"^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01]):([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\Z",take(key)))
+  for key in (b"created-by",b"updated-by"):
+   need(hashlib.sha256(take(key)).hexdigest()=="4813494d137e1631bba301d5acab6e7bb7aa74ce1185d456565ef51d737677b2")
+ else:
+  need(kind==group_set and take(b"access-policy")==b"Common/"+policy)
+  need(take(b"default-language")==b"en" and take(b"cache-generation")==b"1")
+  need(re.match(br"^[a-fA-F0-9]{32}\Z",take(b"customization-key")))
+  for ref,role in groups.items():
+   field=b"customization-group" if role==b"logout" else role+b"-group"
+   need(take(field)==b"Common/"+ref)
+ need(not values)
+def parse(target,block):
+ kind,name=target
+ if kind in (custom,group_set):
+  generated(kind,name,block)
+  return
  data=block.split()
  need(data[0]==b"{" and data[-1]==b"}")
  words=data[1:-1]
@@ -76,6 +125,7 @@ def parse(name,block):
   del words[pos:pos+len(pattern)+1]
  if name==policy:
   group(b"type",[b"per-rq-policy"])
+  group(b"per-req-policy-properties",[b"{",policy,b"{",b"}",b"}"])
   group(b"start-item",[start])
   group(b"default-ending",[reject])
   need(len(words)==9 and words[0:2]==[b"items",b"{"])
@@ -91,6 +141,7 @@ def parse(name,block):
  else: need(name==agent)
  need(not words)
 size=lines=depth=0
+full=hashlib.sha256()
 rest=hashlib.sha256()
 selected=hashlib.sha256()
 seen=set()
@@ -100,6 +151,7 @@ tokens=re.compile(br"\x5c.|[\x22{}]")
 while True:
  line=stream.readline(65537)
  if not line: break
+ full.update(line)
  size+=len(line)
  lines+=1
  need(size<=33554432 and lines<=500000 and len(line)<=65536 and line.endswith(b"\n"))
@@ -123,7 +175,8 @@ while True:
  else:
   if not quoted and depth==1: need(line.startswith((b" ",b"\t")) or key.startswith(b"ltm rule "))
   if target:
-   need(len(block)+len(line)<4096 and re.match(br"^    [A-Za-z0-9_./{} -]+\n\Z",line))
+   need(len(block)+len(line)<4096 and line.startswith(b"    "))
+   if target[0] not in (custom,group_set): need(re.match(br"^    [A-Za-z0-9_./{} -]+\n\Z",line))
    block+=line
   for token in tokens.finditer(line):
    item=token.group()
@@ -139,8 +192,8 @@ while True:
   rest.update(line)
 need(not quoted and not depth)
 need(view!="root" or len(keys)>len(seen))
-need(seen==(set(kinds) if mode=="retained" else set()))
-sys.stdout.write(rest.hexdigest()+" "+selected.hexdigest())
+need(seen==(required if mode=="retained" else set()))
+sys.stdout.write(rest.hexdigest()+" "+selected.hexdigest()+" "+full.hexdigest())
 `;
 
 export function requestInventory(){
@@ -172,11 +225,13 @@ request_projection() (
 request_initial=
 request_held=
 request_scan(){
- local view pair prior projected others= mine=
+ local view pair prior projected full others= mine=
  for view in local namespace root;do
-  pair=$(request_projection "$view" "$1") && [[ $pair =~ ^[a-f0-9]{64}\ [a-f0-9]{64}$ ]] || return 1
-  read -r prior projected <<< "$pair" || return 1
-  if [[ $view = root && "$prior" != "$running" ]];then return 1;fi
+  pair=$(request_projection "$view" "$1") && [[ $pair =~ ^[a-f0-9]{64}\ [a-f0-9]{64}\ [a-f0-9]{64}$ ]] || return 1
+  read -r prior projected full <<< "$pair" || return 1
+  if [[ $view = root ]];then
+   [[ "$prior" = "$running" && "$expected" = "17.5.1.6 0.0.25 nominal Standalone $full "* ]] || return 1
+  fi
   others+=$prior
   mine+=$projected
  done
