@@ -114,7 +114,7 @@ bigstart(){
  if [[ "$fault" = recycling && "$SECONDS" -gt 30 && "$SECONDS" -lt 45 || "$fault" = stopped ]];then status=down;fi
  printf 'asm %s\nmcpd run\ntmm run\nsod run\n' "$status"
 }
-sleep(){ if [[ "$1" = 10 && "$fault" != transient && "$fault" != recycling ]];then SECONDS=$((SECONDS+300));else SECONDS=$((SECONDS+$1));fi; }
+sleep(){ if [[ "$1" = 10 && "$fault" != transient && "$fault" != recycling && "$fault" != delayed ]];then SECONDS=$((SECONDS+300));else SECONDS=$((SECONDS+$1));fi; }
 check_lock(){ [[ "$fault" != boot || "$(<stage)" != minimum ]]; }
 baseline(){
  local phase
@@ -132,6 +132,8 @@ level_inventory(){
   ( "$1" != nominal || ! -s steps || "$fault" != stale ) ]]
 }
 interactive_check(){
+ if [[ $# = 0 && "$fault" = delayed && "$SECONDS" -lt 45 ]];then echo INITIAL_PROMPT;return 1;fi
+ if [[ $# = 0 && "$fault" = lost ]];then echo RESULT;return 1;fi
  if [[ $# = 0 && "$(<stage)" = minimum && "$fault" = reboot ]];then echo INITIAL_PROMPT;return 1;fi
  if [[ "$fault" = inverse && "$*" = restore && "$(<stage)" = minimum ]];then echo STAGE;return 1;fi
  if [[ "$fault" = validation && "$*" = "change restore" ]];then echo SUBMIT;return 1;fi
@@ -173,7 +175,7 @@ test('bounded startup and inverse waits cannot convert drift or a reboot prompt 
  assert.ifError(result.error);
  assert.equal(result.status,0,result.stderr);
  assert.doesNotMatch(testBody,/tmsh|\/config\//);
- for(const item of [['normal',0,2],['transient',0,2],['recycling',0,2],['stopped',109,1],['wrong',104,0],['validation',107,0],['uncertain',108,1],
+ for(const item of [['normal',0,2],['transient',0,2],['recycling',0,2],['delayed',0,2],['lost',109,1],['stopped',109,1],['wrong',104,0],['validation',107,0],['uncertain',108,1],
   ['boot',109,1],['reboot',109,1],['unavailable',109,1],['drift',109,1],['gtm',109,1],
   ['inverse',110,1],['permit',111,1],['returned',112,2],['stale',112,2]])shellCase(...item);
 });

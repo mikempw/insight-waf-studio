@@ -60,7 +60,7 @@ ready_services(){
 settled(){
  # Poll only health and inventory. Never retry a write or accept one early
  # ready flag. An Active standalone PTY is required after both transitions.
- local until=$((SECONDS+300)) phase=$1
+ local until=$((SECONDS+300)) phase=$1 prompt_result
  sleep 20 || return 1
  while (( SECONDS<until ));do
   check_lock || return 1
@@ -78,7 +78,17 @@ settled(){
     sleep 15 && check_lock || return 1
     ready_services || { sleep 10 || return 1;continue 2; }
     state "$phase" || { echo "HOLD SAMPLE $pass";return 1; }
-    clean || { echo "HOLD PTY $pass";return 1; }
+    # A recycled TMM can still be offline after the process is up.
+    # Only retry a missing initial Active prompt. No commands have been
+    # sent to that PTY. A failed transaction or discard is terminal.
+    if prompt_result=$(interactive_check);then
+     [[ "$prompt_result" = CLEAN ]] || { echo "HOLD PTY $pass";return 1; }
+    elif [[ "$prompt_result" = INITIAL_PROMPT ]];then
+     sleep 10 || return 1
+     continue 2
+    else
+     echo "HOLD PTY $pass";return 1
+    fi
    done
    state "$phase" && ready_services && (( SECONDS<until )) || { echo "HOLD FINAL 0";return 1; }
    return 0

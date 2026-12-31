@@ -30,6 +30,7 @@ const check=ok=>{if(!ok)throw Error('Attended exercise unconfirmed')};
 const root=userInfo().homedir+'/.local/state/insight-studio';
 export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
+  'level107-second.mjs','level107-prerequisite.mjs',
   'level107-lifecycle.mjs','level107-lifecycle.sh','level107-inventory.py','rc94-ve-check-original.json',
   'report107-lifecycle.mjs','report107-lifecycle.sh','report107-inventory.mjs',
   'report107-survey.mjs','rc30-topics.json','../evidence/module-106-live.json',
@@ -190,6 +191,29 @@ export async function exercise(scope,host,sockets,anchor,step,side){
    result.postStateInverse==='CLEAN'&&result.gtmSavedRestored===true&&result.rollbackVerified===true&&
    result.trafficVerified===true&&same(result.samples,['SILENT','A'.repeat(16),'SILENT'])&&
    result.productionApproved===false&&result.deploymentEnabled===false);
+  record(key+'-result',result);
+  return result;
+ }
+ if(step==='level-lifecycle'&&side==='2'){
+  check(scope==='workflow94'&&current()&&grant.expires>Date.now()+1050000);
+  const {secondLevelFixture107,secondLevelLifecycle107,levelGuards}=await import('./level107-second.mjs');
+  const {priorLevel107}=await import('./level107-prerequisite.mjs');
+  const fixture=secondLevelFixture107(),key=step+side;
+  const ref=priorLevel107(grant,side,step,fixture,root);
+  const bound=()=>current()&&same(priorLevel107(grant,side,step,fixture,root),ref);
+  record(key+'-intent',{side,step,fixture:grant.wizardFixture});
+  let seq=0;
+  const result=await isolatedModule(links[index],index,ref,'guard',async(guest,client,confirm)=>
+   secondLevelLifecycle107(guest,async action=>{
+    check(action===levelGuards[seq]&&bound());await confirm();check(bound());
+    record(key+'-guard-'+(++seq),{action,fixture});
+    return true;
+   },ref,grant.references[index].saved));
+  check(bound()&&seq===levelGuards.length&&result.scope===fixture&&result.slot===2&&result.cleanup===true&&
+   result.status==='RESTORED'&&result.postStateInverse==='CLEAN'&&result.rollbackVerified===true&&
+   result.provisioningVerified===true&&result.promptActive===true&&result.sameBoot===true&&
+   result.runningMatched===true&&result.savedMatched===true&&result.restartVerified===false&&
+   result.trafficVerified===false&&result.productionApproved===false&&result.deploymentEnabled===false);
   record(key+'-result',result);
   return result;
  }
