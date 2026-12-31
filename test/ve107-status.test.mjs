@@ -52,18 +52,18 @@ test('the 41-row tracker identifies narrow examples without promoting or double-
  assert.equal(direct,1);
  const linkEnabled=pairedFileFamilies.includes('link');
  const requestEnabled=pairedFileFamilies.includes('request');
- assert.deepEqual(paired.map(r=>r[0]),['3','4','5','6','7','8','9','10','14','15','16','17','18',...(requestEnabled?['20']:[]),'21',
+ assert.deepEqual(paired.map(r=>r[0]),['3','4','5','6','7','8','9','10','11','12','14','15','16','17','18',...(requestEnabled?['20']:[]),'21',
   ...(udp?['29']:[]),...(linkEnabled?['30']:[]),'34','35','39']);
- assert.equal(tracker.length-paired.length,25-direct-udp-Number(linkEnabled)-Number(requestEnabled));
+ assert.equal(tracker.length-paired.length,23-direct-udp-Number(linkEnabled)-Number(requestEnabled));
  const selected=tracker.filter(([,module,task])=>ve107Form(module,task));
  assert.deepEqual(selected,paired);
  const proposals=new Set(selected.map(([,module,task])=>ve107Form(module,task).change));
- assert.equal(proposals.size,13+direct+udp+Number(linkEnabled)+Number(requestEnabled));
+ assert.equal(proposals.size,15+direct+udp+Number(linkEnabled)+Number(requestEnabled));
  if(linkEnabled){
   const doc=name=>readFileSync(new URL('../'+name+'.md',import.meta.url),'utf8');
   assert.ok(doc('VE-STATUS-107').includes((tracker.length-paired.length)+' open rows'));
-  assert.ok(doc('VE-QUALIFICATION-107').includes(paired.length+' of 41 forms now have paired results for '+(udp?'seventeen':'sixteen')+' distinct fixed changes'));
-  assert.match(doc('README'),udp?/Twenty of the 41 forms/:/Nineteen of the 41 forms/);
+  assert.ok(doc('VE-QUALIFICATION-107').includes(paired.length+' of 41 forms now have paired results for '+(udp?'nineteen':'eighteen')+' distinct fixed changes'));
+  assert.match(doc('README'),udp?/Twenty-two of the 41 forms/:/Twenty-one of the 41 forms/);
  }
  assert.equal(matchesFileReceipts(files),true);
  assert.equal(files.trials.length,4);
