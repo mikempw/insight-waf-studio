@@ -156,7 +156,7 @@ export async function wafSignatureTrial(guest,confirm,reference){
   const event=async()=>{
    let message=await next();
    if(typeof message==='string'&&/^FIELDS [MTFYNX-] [MTFYNX-]{1,2} [MTFYNX-]{1,5}$/.test(message)){console.error(message);message=await next()}
-   if(typeof message==='string'&&/^(?:VENDOR_OPTION 2[0-9]{8}|CATALOG_CHECK [0-9]{1,3} [0-9]{1,3})$/.test(message)){console.error(message);message=await next()}
+   if(typeof message==='string'&&/^(?:VENDOR_OPTION 2[0-9]{8} [MTFX]{6}|CATALOG_CHECK [0-9]{1,3} [0-9]{1,3})$/.test(message)){console.error(message);message=await next()}
    if(typeof message==='string'&&/^HOLD (?:CATALOG_HELPER|JSON_LOAD|VENDOR|IMPORT|INVERSE|EXPORT(?: [0-9]{1,3} [01])?|MODE|EFFECTIVE)$/.test(message))
     console.error('WAF signature',message);
    return message;
