@@ -52,14 +52,14 @@ const projection=reportInventory107().split("/usr/bin/python -E -S -B -c '")[1].
 const root='sys provision ltm { }\n';
 const smtp='sys smtp-server Common/mail {\n    from-address studio@example.invalid\n    smtp-server-host-name 127.0.0.1\n    smtp-server-port 65252\n}\n';
 const initial=root+smtp;
-const baseline=initial+'analytics http scheduled-report Common/studio_http {\n'+
- '    predefined-report-name "Top blocked URLs"\n    first-time 2026-12-31:11:00:00\n    frequency every-24-hours\n'+
- '    include-total enabled\n    email-addresses { review@example.invalid }\n    smtp-config Common/mail\n}\n';
+const baseline=initial+'\0analytics http scheduled-report studio_http {\n'+
+ '    predefined-report-name "Top blocked URLs"\n    first-time 2026-12-31:11:00:00\n    next-time 2026-12-31:12:00:00\n    frequency every-24-hours\n'+
+ '    include-total enabled\n    email-addresses { review@example.invalid }\n    smtp-config mail\n}\n';
 const changed=baseline.replace('every-24-hours','every-6-hours');
 function project(mode,data,raw=data){
  const result=spawnSync(process.platform==='win32'?'python':'python3',['-E','-S','-B','-c',projection,
-  mode,hash(root),hash(raw),hash(mode==='EMPTY'?root:initial),hash(baseline)],
-  {input:data,encoding:'utf8',windowsHide:true,timeout:7500});
+  mode,hash(root),hash(raw.split('\0')[0]),hash(mode==='EMPTY'?root:initial),hash(baseline.split('\0')[1]),'2026123111'],
+  {input:data.includes('\0')?data:data+'\0',encoding:'utf8',windowsHide:true,timeout:7500});
  assert.ifError(result.error);
  assert.equal(result.stderr,'');
  return result.status;
@@ -72,10 +72,10 @@ test('no message sink, existing object, sibling drift, extra detail or changed t
   baseline.replace('65252','25'),baseline.replace('127.0.0.1','192.0.2.1'),baseline.replace('review@','user@'),
   baseline.replace('enabled','disabled'),baseline.replace('include-total','    something unknown\n    include-total'),
   baseline.replace('URLs','URLs; bad'),baseline.replace('first-time','frequency every-24-hours\n    first-time'),
-  baseline.slice(0,-1),baseline.replace('24-hours','6-hours')])
+  baseline.replace('12:00:00','13:00:00'),baseline.replace('11:00:00','10:59:59'),baseline.replace('studio_http','other'),baseline.slice(0,-1),baseline.replace('24-hours','6-hours')])
    assert.notEqual(project('REPORT',s),0);
  assert.notEqual(project('CHANGED',changed.replace('11:00','12:00')),0);
- assert.notEqual(project('CHANGED',changed,baseline),0);
+ assert.notEqual(project('CHANGED',changed,root),0);
 });
 
 const stub=String.raw`
@@ -104,8 +104,7 @@ snapshot(){
  case "$(<stage)" in
   EMPTY) value=$running ;;
   MAIL) value=__MAIL__ ;;
-  REPORT) value=__REPORT__ ;;
-  CHANGED) value=__CHANGED__ ;;
+  REPORT|CHANGED) value=__MAIL__ ;;
   *) return 1 ;;
  esac
  echo "17.5.1.6 0.0.25 nominal Standalone $value __LTM__ __NET__"
@@ -115,6 +114,7 @@ expected=$first
 sleep(){ if [[ "$1" = 15 && "$fault" = retained ]];then echo MAIL > stage;fi; }
 gtm_bytes(){ if [[ "$fault" = gtm && "$(<stage)" = REPORT ]];then echo wrong;else echo "$original_gtm";fi; }
 unchanged(){ [[ "$(snapshot)" = "$expected" && ( "$fault" != saved || "$(<stage)" != CHANGED ) ]]; }
+report_digest(){ echo __REPORT__; }
 report_inventory(){ [[ "$1" = "$(<stage)" && ( "$fault" != drift || "$1" != CHANGED ) ]]; }
 report_closed(){ [[ "$fault" != listening ]]; }
 clean_report(){ [[ "$(<stage)" = EMPTY ]]; }

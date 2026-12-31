@@ -70,7 +70,7 @@ echo MAIL_VALIDATED
 apply_report CREATE || exit 112
 report_state=$(snapshot) || exit 113
 read -r _ _ _ _ report_id _ <<< "$report_state"
-[[ "$report_id" != "$mail_id" && "$report_id" != "$running" ]] || exit 114
+[[ "$report_state" = "$mail_state" && "$report_id" = "$mail_id" ]] && report_id=$(report_digest) && [[ "$report_id" =~ ^[a-f0-9]{64}$ ]] || exit 114
 expected=$report_state
 state REPORT && clean "$remove" && state REPORT || exit 115
 duplicate=$(interactive_check "$create") && [[ "$duplicate" =~ ^REJECTED[[:space:]]01[[:xdigit:]]{6}:3$ ]] && state REPORT || exit 116
@@ -78,7 +78,7 @@ printf 'DUPLICATE %s\n' "$duplicate"
 echo BASELINE
 clean "$change" "$restore" && state REPORT || exit 117
 apply_report CHANGE || exit 118
-changed_state=$(snapshot) && [[ "$changed_state" != "$report_state" ]] || exit 119
+changed_state=$(snapshot) && [[ "$changed_state" = "$report_state" ]] || exit 119
 expected=$changed_state
 state CHANGED && sleep 3 && state CHANGED || exit 120
 echo READBACK
