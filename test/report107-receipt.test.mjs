@@ -14,6 +14,7 @@ import {verifyReportSurveyReceipt,verifyReportLifecycleReceipt,verifyLevelLifecy
 
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const bytes=v=>Buffer.from(JSON.stringify(v));
+const reportSource='561ee49d87f7db2d52a6683057f6b96cb3839727',reportCode='4b5c66984a3e3cb76c113bd39685bb2774d6c1310909d00560244aa2603c8c6b';
 const source='7c461442afd6fbdb9508c186ca3019c2ed7d4401';
 const code='e8954ff2c9911ba977676c5b86ec80df1a2862eee9e8b8a1ffabca62fe2a6a79';
 const S='report-survey',R='report-lifecycle',L='level-lifecycle';
@@ -64,7 +65,7 @@ function sample(step,side='1'){
  const prepared=step===L&&side==='2';
  const scope=prepared?secondLevelFixture107():scopes[step];
  const grant={scope:'workflow94',schema:1,issued:started-10,expires:started+1200000,disposableCopies:false,
-  service:'qa_origin/priority/5-15-5',deploymentEnabled:false,code,binding,references,moduleTrial,
+  service:'qa_origin/priority/5-15-5',deploymentEnabled:false,code:step===L?code:reportCode,binding,references,moduleTrial,
   wizardFixture:prepared?null:(step===L?levelScope107:moduleScope)(side,step,moduleTrial,scope)};
  let asm;
  if(prepared){
@@ -83,7 +84,7 @@ function sample(step,side='1'){
   grant.wizardFixture=secondLevelScope107(side,step,moduleTrial,scope,grant.asmRequest);
  }
  const guards=actions[step].map((_,i)=>started+(i+1)*(step===L?55000:18000)),finished=guards.at(-1)+3500;
- const proof={source,closure:bytes(grant),before:{...moduleTrial},after:{...moduleTrial}};
+ const proof={source:step===L?source:reportSource,closure:bytes(grant),before:{...moduleTrial},after:{...moduleTrial}};
  const result=syntheticResult(step,modules,scope);
  if(prepared){proof.asm=asm;result.slot=2;}
  const files={
@@ -105,7 +106,7 @@ for(const step of [S,R,L])for(const side of ['1','2']){
  test(step+' slot '+side+' preserves a distinct sanitized result with no deployment or cross-step reuse',()=>{
   const s=sample(step,side);
   const actual=readers[step](...args(s));
-  assert.deepEqual(actual,{version:'1.07',source,step,row:step===L?43:42,slot:+side,grant:hash(bytes(s.grant)),trial:code,
+  assert.deepEqual(actual,{version:'1.07',source:step===L?source:reportSource,step,row:step===L?43:42,slot:+side,grant:hash(bytes(s.grant)),trial:step===L?code:reportCode,
    started:s.started,guards:s.guards,finished:s.finished,grantClosed:true,managementRestored:true,baselineMatched:true,result:s.result});
   const published=JSON.stringify(actual);
   for(const value of [s.grant.wizardFixture,s.grant.binding.journalDigest,s.grant.binding.inventory,
