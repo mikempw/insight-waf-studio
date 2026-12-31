@@ -278,7 +278,7 @@ def walkthrough(args, token, additional, modules):
                     assert "/Common/studio_dns_udp" in original and "ip-protocol tcp" not in original
                     expect(lab).to_contain_text("Offline model only")
                     expect(lab.get_by_role("button")).to_have_count(3)
-                    expect(flow.get_by_text("Add fixed configuration", exact=True)).to_have_count(0)
+                    expect(flow.get_by_text("Add fixed configuration", exact=True)).to_have_count(int(args.udp_files))
                     forward = lab.locator("pre").first.text_content().splitlines()
                     recovery = lab.locator("pre").last.text_content().splitlines()
                     assert len(forward) == len(recovery) == 6
@@ -401,6 +401,12 @@ def walkthrough(args, token, additional, modules):
             attachment = ("irules", "Rule attachment")
             if args.attachment:
                 fixed.add(attachment)
+            direct = set()
+            if args.udp_files:
+                direct.add(("gtm", "DNS listener"))
+            if args.waft_files:
+                direct.add(("asm", "WAF policy"))
+            fixed.update(direct)
             proposals = {}
             for module, label, task, _ in tasks:
                 if (module, task) not in fixed:
@@ -410,7 +416,12 @@ def walkthrough(args, token, additional, modules):
                     flow.get_by_placeholder("Paste list sys provision output only").fill(
                         "sys provision apm { level nominal }\nsys provision ltm { level nominal }\n")
                     click(flow, "Read inventory")
-                if (module, task) == ("lc", "Link"):
+                if (module, task) == ("asm", "WAF policy"):
+                    flow.get_by_text("Load module inventory from list sys provision", exact=True).click()
+                    flow.get_by_placeholder("Paste list sys provision output only").fill(
+                        "sys provision asm { level nominal }\nsys provision ltm { level nominal }\n")
+                    click(flow, "Read inventory")
+                if (module, task) in {("lc", "Link"), ("gtm", "DNS listener")}:
                     flow.get_by_text("Load module inventory from list sys provision", exact=True).click()
                     flow.get_by_placeholder("Paste list sys provision output only").fill(
                         "sys provision gtm { level nominal }\nsys provision ltm { level nominal }\n"
@@ -452,7 +463,7 @@ def walkthrough(args, token, additional, modules):
                     assert change.startswith("create ") and undo.startswith("delete ")
                 proposals[(module, task)] = (change, undo)
                 click(example, "Add fixed configuration")
-                shown = [change, undo] if (module, task) in files or (module, task) == attachment else [change]
+                shown = [change, undo] if (module, task) in files | direct or (module, task) == attachment else [change]
                 expect(flow.locator("#flowContent > pre")).to_have_text(shown)
                 click(flow, "Continue to dry run")
                 flow.locator("#flowContent select").first.select_option(label="Single device")
@@ -485,6 +496,16 @@ def walkthrough(args, token, additional, modules):
                     expect(flow).to_contain_text("only ASM and LTM or only APM and LTM")
                     expect(flow).to_contain_text("Rollback after attachment")
                     expect(flow).to_contain_text("pool /Common/qa_origin")
+                elif (module, task) in direct:
+                    expect(flow).to_contain_text("Recovery after creation")
+                    if module == "asm":
+                        assert change == "create asm policy /Common/qa_guard active policy-type security blocking-mode disabled policy-builder disabled encoding utf-8"
+                        assert undo == "delete asm policy /Common/qa_guard"
+                        expect(flow).to_contain_text("only ASM and LTM nominal")
+                    else:
+                        assert sha256(change.encode()).hexdigest() == "cd2053464ce88f26f779b162f9f3e28272c874b426ed01258fa00cd7740bf100"
+                        assert undo == "delete gtm listener /Common/studio_dns_udp"
+                        expect(flow).to_contain_text("only GTM and LTM nominal")
                 else:
                     expect(flow).to_contain_text("only APM, ASM and LTM at nominal level")
                 expect(flow.get_by_role("button", name="Check on enrolled BIG-IP", exact=True)).to_be_enabled()
@@ -493,7 +514,7 @@ def walkthrough(args, token, additional, modules):
                 page.once("dialog", lambda dialog: dialog.accept())
                 click(flow, "Clear plan")
                 page.click("#allModules")
-            expected = 7 + (2 if files else 0) + (2 if args.carrier_files else 0) + int(args.fps_files) + int(args.link_files) + int(args.request_files) + int(args.attachment)
+            expected = 7 + (2 if files else 0) + (2 if args.carrier_files else 0) + int(args.fps_files) + int(args.link_files) + int(args.request_files) + int(args.attachment) + len(direct)
             assert set(proposals) == fixed and len(set(proposals.values())) == expected
             assert proposals[("afm", "DoS profile")] == proposals[("security", "DoS protection")]
             assert proposals[("apm", "Access policy")] == proposals[("apm", "Access profile")]
@@ -542,6 +563,8 @@ def main():
     parser.add_argument("package", help="Extracted package directory or local image tag")
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--check-linked-record", action="store_true", help="Require the 1.07 APM worked example and draft separation")
+    parser.add_argument("--udp-files", action="store_true", help="Require the fixed UDP listener")
+    parser.add_argument("--waft-files", action="store_true", help="Require the fixed unattached transparent WAF policy")
     parser.add_argument("--link-files", action="store_true", help="Require the fixed data center and Link Controller link pair")
     parser.add_argument("--request-files", action="store_true", help="Require the fixed detached APM reject-only policy")
     parser.add_argument("--fps-files", action="store_true", help="Require the fixed detached FPS profile selection")
@@ -555,6 +578,8 @@ def main():
     args = parser.parse_args()
     if args.attachment and not args.ve107:
         parser.error("--attachment requires --ve107")
+    if (args.udp_files or args.waft_files) and not args.ve107:
+        parser.error("--udp-files and --waft-files require --ve107")
     if args.link_files and not args.paired_files:
         parser.error("--link-files requires --paired-files")
     if args.request_files and not args.paired_files:

@@ -6,7 +6,7 @@ import {compileProposal,inverseLines} from '../lib/verified-plan.mjs';
 import {requireExtendedQualification} from '../lib/extended-qualification.mjs';
 import {pairedState} from '../lib/paired107.mjs';
 import {catalog,prepare} from '../public/change-wizard.mjs';
-import {pairedAttachment107,ve107Command,ve107Form,ve107Profile,ve107Proposal} from '../public/ve-scope107.mjs';
+import {pairedWaft107,pairedAttachment107,ve107Command,ve107Form,ve107Profile,ve107Proposal} from '../public/ve-scope107.mjs';
 import {file107Dispatch,file107Proposal,pairedFileFamilies} from '../public/file-scope107.mjs';
 
 const selections=[
@@ -47,7 +47,7 @@ function group(family,choices){
 }
 
 export function pairedGroups107(){
- const offered=catalog.flatMap(([module,,...tasks])=>tasks.filter(task=>ve107Form(module,task)&&!ve107Form(module,task).merge&&ve107Form(module,task).family!=='attach').map(task=>[module,task]));
+ const offered=catalog.flatMap(([module,,...tasks])=>tasks.filter(task=>ve107Form(module,task)&&!ve107Form(module,task).merge&&!['attach','udp','waft'].includes(ve107Form(module,task).family)).map(task=>[module,task]));
  const groups=[];
  if(same(ve107Profile,active)&&offered.length===9){
   for(const [family,...choices] of selections){
@@ -175,4 +175,44 @@ export function pairedAttachmentGroup107(){
  const verified=groups.length===1;
  return {enabled,verified,status:verified?'VERIFIED':enabled===false&&!offered.length?'DISABLED':'HOLD',
   profiles:profiles.map(p=>[...p]),level:'nominal',rowCount:groups.length,groups};
+}
+
+// One standalone direct WAF create on the ASM/LTM profile. Keep this out
+// of the seven original command groups and the file-merge selections.
+export function pairedWaftGroup107(){
+ const enabled=pairedWaft107;
+ const offered=catalog.flatMap(([module,,...tasks])=>tasks.filter(task=>ve107Form(module,task)?.family==='waft').map(task=>[module,task]));
+ const groups=[];
+ if(enabled===true&&same(offered,[['asm','WAF policy']])){
+  try{
+   const first=ve107Form(...offered[0]);
+   const {change,undo,scope}=first;
+   const rows=compileProposal(change),profile=['asm','ltm'];
+   check(first.separate===true&&first.merge===undefined&&first.rows.length===1&&
+    same(first.commands,[change])&&ve107Command(change)===first&&ve107Proposal(first.rows)===first);
+   check(rows.length===1&&rows[0].family==='paired107'&&rows[0].id==='waft'&&rows[0].create===true&&
+    same(identity(rows[0]),offered[0])&&same(inverseLines(rows,undo),[undo]));
+   const {changes,holds,rollbackOrder}=prepare(first.rows,new Map(profile.map(id=>[id,'nominal'])));
+   const [row]=changes;
+   check(!holds.length&&changes.length===1&&same(identity(row),offered[0])&&row.adapter.mode==='fixed'&&
+    row.adapter.extension&&!row.adapter.apply&&same(row.adapter.reviewDependencies,profile)&&
+    row.command===change&&row.rollbackPreview===undo&&same(rollbackOrder,[row.key]));
+   for(const held of [false,true]){
+    const state='STUDIO107 waft asm,ltm '+(held?'TRANSPARENT':'ABSENT')+' COMPLETE\n';
+    check(pairedState(rows,state,held)===true);
+   }
+   for(const conflict of [active,['ltm'],['asm'],['apm','ltm'],['gtm','ltm'],['cgnat','ltm'],['fps','ltm']]){
+    check(prepare(first.rows,new Map(conflict.map(name=>[name,'nominal']))).holds.length>0);
+    let rejected=false;
+    try{pairedState(rows,'STUDIO107 waft '+conflict.join(',')+' ABSENT COMPLETE\n',false)}
+    catch{rejected=true}
+    check(rejected);
+   }
+   check(requireExtendedQualification(rows)===true);
+   groups.push({family:'waft',tasks:[{module:'asm',task:'WAF policy'}],change,undo,scope});
+  }catch{/* Missing or mismatched direct receipts cannot authorize a policy. */}
+ }
+ const verified=groups.length===1;
+ return {enabled,verified,status:verified?'VERIFIED':enabled===false&&!offered.length?'DISABLED':'HOLD',
+  profiles:[['asm','ltm']],level:'nominal',rowCount:groups.length,groups};
 }

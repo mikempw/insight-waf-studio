@@ -4,7 +4,7 @@ This is a development record for the [original 41 VE forms](VE-BACKLOG-106.md). 
 
 ## What passed
 
-**18 of 41 forms now have paired results for fifteen distinct fixed changes.** The table below covers the first seven configurations. The [detached file tests](#detached-file-tests) cover the iRule and template. The [CGNAT trials](#cgnat-provisioning-and-recovery) cover the two pool declarations. The [FPS profile](#fps-profile), [HTTP rule attachment](#existing-irule-attachment) and [detached GTM link](#detached-gtm-link) ran separately. The [detached per-request policy](#detached-per-request-policy) covers a separate APM example. The [status table](VE-STATUS-107.md) lists each remaining gap.
+**19 of 41 forms now have paired results for sixteen distinct fixed changes.** The table below covers the first seven configurations. The [detached file tests](#detached-file-tests) cover the iRule and template. The [CGNAT trials](#cgnat-provisioning-and-recovery) cover the two pool declarations. The [FPS profile](#fps-profile), [HTTP rule attachment](#existing-irule-attachment) and [detached GTM link](#detached-gtm-link) ran separately. The [detached per-request policy](#detached-per-request-policy) covers a separate APM example. The [status table](VE-STATUS-107.md) lists each remaining gap.
 
 The same worker build (`9822dc0`) produced [six paired protection receipts](evidence/protection-107-live.json) and the controller produced [four DNS receipts](evidence/cache-107-live.json). The later [six controller receipts](evidence/detached-107-live.json) add the empty application service, DoS profile and linked access pair. In total **22 committed transactions across seven specific examples** restored their baselines. See the [41-row tracker](VE-STATUS-107.md) for remaining work. No larger configuration, combined change or production adapter inherits their results.
 
@@ -18,7 +18,7 @@ The same worker build (`9822dc0`) produced [six paired protection receipts](evid
 | 17, 18 | One APM policy and profile transaction | Controller restored | Controller restored | Listener, sessions, external storage and packaged delivery |
 | 21 | Detached APM URL filter with the measured description | Linux, Windows, Docker restored | Linux, Windows, Docker restored | SWG provisioning, assignment and filtering |
 
-The [41-row regression](test/ve107-matrix.test.mjs) checks the generator, local comparisons and refusal behavior. The wizard offers a separate fixed choice on eighteen rows including seven distinct file proposals. Of the remaining 23, **one previews a configuration file, two preview TMSH commands and 20 compare inputs locally**. None of these 23 has paired evidence of committed deployment and rollback. The [original matrix](VE-BACKLOG-106.md) preserves the earlier classifications.
+The [41-row regression](test/ve107-matrix.test.mjs) checks the generator, local comparisons and refusal behavior. The wizard offers a separate fixed choice on nineteen rows including seven distinct file proposals. Of the remaining 22, **one previews a configuration file, two preview TMSH commands and 19 compare inputs locally**. None of these 22 has paired evidence of committed deployment and rollback. The [original matrix](VE-BACKLOG-106.md) preserves the earlier classifications.
 
 ## Existing iRule attachment
 
@@ -51,6 +51,10 @@ These trials cover only the fixed detached configuration. The editable compariso
 [Two attended controller trials](evidence/link-107-live.json) covered one exact configuration on isolated standalone copies of F5BIGIP1 and F5BIGIP2. Each copy had only GTM and LTM at nominal level with LC unprovisioned. The fixed file creates `/Common/qa_dc` before `/Common/qa_link`. The editable link preview still assumes an existing data center.
 
 GTM saves this change automatically. Studio checked the running state and `/config/bigip_gtm.conf`, validated the inverse after creation and removed the link before its data center. Both trials restored their own running and saved baselines. [The recovery checks](LC-LAB-107.md#gtm-autosave-and-recovery) cover the two detached objects only. The trials did not exercise gateway reachability, monitoring, traffic failover, packaged delivery or a provisioned LC module.
+
+## Standalone transparent policy
+
+With only ASM and LTM nominal, choose WAF policy and open the fixed example. It creates an unattached /Common/qa_guard on a clean standalone inventory. The controller checks its identity and transparent mode with TMSH and a temporary local export before validating deletion. The [first](evidence/waf-107-direct-1.json) and [second](evidence/waf-107-direct-2.json) real VE tests restored the original configuration. This does not validate edited policy content, an attached service or traffic. Keep management isolated throughout the transaction.
 
 ## Deploy a fixed configuration on an enrolled VE
 

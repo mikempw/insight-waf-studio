@@ -1,17 +1,16 @@
 # Studio 1.07 VE status
 
-**Fifteen specific examples completed a committed change and rollback on both VEs.** They relate to eighteen of the [41 original open forms](VE-BACKLOG-106.md) because rows 7 and 8 select the same declaration, rows 15 and 16 issue the same command and rows 17 and 18 run as a linked pair. The other 23 forms still lack a paired result for the requested change. None of these results grants general production deployment.
+**Sixteen specific examples completed a committed change and rollback on both VEs.** They relate to nineteen of the [41 original open forms](VE-BACKLOG-106.md) because rows 7 and 8 select the same declaration, rows 15 and 16 issue the same command and rows 17 and 18 run as a linked pair. The other 22 forms still lack a paired result for the requested change. None of these results grants general production deployment.
 
-In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-107.md#deploy-a-fixed-configuration-on-an-enrolled-ve) on the eighteen paired rows. Changes to names, values, bindings or combinations still require separate qualification.
+In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-107.md#deploy-a-fixed-configuration-on-an-enrolled-ve) on the nineteen paired rows. Changes to names, values, bindings or combinations still require separate qualification.
 
 ## Latest workflow checks
 
 At `6822c5a` the Linux regression suite passed 1,152 tests. The [Chrome walkthrough](test/qa-ui106.md) exercised 62 tasks, 36 typed forms and 18 fixed selections on each of Windows, Linux and Docker. Those runs used disposable controllers and simulated deployment. The attended tests below used the Linux controller on isolated copies of F5BIGIP1 and F5BIGIP2, running TMOS 17.5.1.6 build 0.0.25.
 
-| Additional lab example | Live result on both VEs | Why it stays separate from the 18 selections |
+| Additional lab example | Live result on both VEs | Why it stays separate from broader deployment |
 | --- | --- | --- |
 | [DNS service](evidence/listener-107-live.json) | Each copy answered eight UDP and eight TCP requests. Both were silent before and after. Running and saved state matched after rollback. | The editable draft creates one listener. The lab used six commands in three commits. The [local crash tests](LISTENER-107.md#interrupted-transactions) use simulated observations. |
-| Standalone WAF policy on [VE 1](evidence/waf-107-direct-1.json) and [VE 2](evidence/waf-107-direct-2.json) | The explicit TMSH create kept the new policy transparent. Its delete restored the baseline without additional cleanup. | This checked the new policy's identity and mode. It did not publish a populated policy or replace an existing revision. |
 | Separate WAF service merge on [VE 1](evidence/waf-107-split-1.json) and [VE 2](evidence/waf-107-split-2.json) | The policy export matched across attachment and detachment. The six service objects were removed before deleting the new policy. | The original combined merge still produces the wrong mode. Traffic enforcement remains unverified. |
 
 ## What counts
@@ -33,7 +32,7 @@ At `6822c5a` the Linux regression suite passed 1,152 tests. The [Chrome walkthro
 
 - [Two detached APM policy trials](evidence/request-107-live.json) checked the four declared objects and the generated customization objects on APM and LTM copies. Both restored their original inventories. The policy stayed unattached.
 
-Of the **23 open rows**, one previews a `bigip.conf` declaration (32), two preview commands (2, 29) and 20 compare inputs locally. These previews remain outside deployment.
+Of the **22 open rows**, one previews a `bigip.conf` declaration (32), two preview commands (2, 29) and 19 compare inputs locally. These previews remain outside deployment.
 
 The [first correction checks](evidence/remedy-107-controls.json) covered 34 cases per VE. The [expanded run](evidence/remedy-107-exact.json) repeated those 34 and added 12 declarations. Both VEs accepted the same 15 of 24 declarations for merge validation. No command passed the forward check in either run. [See the paired outcomes](VE-QUALIFICATION-107.md#paired-correction-checks) for the rejected and inconclusive cases. Neither run committed a change or demonstrated rollback.
 
@@ -51,7 +50,7 @@ Numbers and names follow the original backlog. Gaps in numbering preserve its re
 | 7 | ltm | iRule | **Paired** return-only HTTP_REQUEST declaration. Both copies retained the exact body, then removed the rule. | See row 9 for attachment. Check packaged delivery. |
 | 8 | irules | Rule reference | **Paired** with row 7. The separate missing-rule listener control returned `01070341:3`. | Verify partition lookup, collision handling and removal of the intended rule only. |
 | 9 | irules | Rule attachment | **Paired** [existing rule on an initially empty HTTP listener](ATTACHMENT-107.md), verified detachment and 96 successful requests across both VEs. | Check other listeners, multiple rules, ordering and packaged delivery. |
-| 10 | asm | WAF policy | Both ASM trials checked policy identity and mode. A [detached file merge](evidence/waf-107-detached-merge.json) on F5BIGIP1 also read back blocking after requesting disabled. The exact file is blocked. Explicit TMSH creation on [F5BIGIP1](evidence/waf-107-direct-1.json) and [F5BIGIP2](evidence/waf-107-direct-2.json) preserved transparent mode. Direct deletion restored both baselines. | Publish a populated policy, verify active content and traffic, then restore the original revision. |
+| 10 | asm | WAF policy | **Paired** direct creation of one detached transparent policy. Both ASM trials checked policy identity and mode. A [detached file merge](evidence/waf-107-detached-merge.json) on F5BIGIP1 also read back blocking after requesting disabled. The exact file is blocked. Explicit TMSH creation on [F5BIGIP1](evidence/waf-107-direct-1.json) and [F5BIGIP2](evidence/waf-107-direct-2.json) preserved transparent mode. Direct deletion restored both baselines. | Publish a populated policy, verify active content and traffic, then restore the original revision. |
 | 11 | asm | Policy attachment | Fixture 44 requested disabled enforcement and read back enabled. The editor now blocks the exact merge. | Separate creation and binding preserved the same transparent export on [F5BIGIP1](evidence/waf-107-split-1.json) and [F5BIGIP2](evidence/waf-107-split-2.json). Verify allowed and denied traffic and qualify restoration of an existing binding. |
 | 12 | asm | Signature settings | Builder comparisons used synthetic edits. | Check installed revisions, staging, enforcement and restoration of signature overrides. |
 | 14 | security | Bot defense | **Paired** detached profile with strict API mitigation disabled on all three platforms. | Verify parent and listener changes, enabled mitigation, challenges, exemptions and rollback. |

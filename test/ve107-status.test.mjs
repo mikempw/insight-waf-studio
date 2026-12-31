@@ -47,22 +47,23 @@ test('the 41-row tracker identifies narrow examples without promoting or double-
  assert.equal(original.length,41);
  assert.deepEqual(tracker.map(r=>r.slice(0,3)),original.map(r=>r.slice(0,3)));
  const paired=tracker.filter(row=>row[3].startsWith('**Paired**'));
+ const direct=Number(Boolean(ve107Form('asm','WAF policy')));
+ const udp=Number(Boolean(ve107Form('gtm','DNS listener')));
+ assert.equal(direct,1);
  const linkEnabled=pairedFileFamilies.includes('link');
  const requestEnabled=pairedFileFamilies.includes('request');
- assert.deepEqual(paired.map(r=>r[0]),['3','4','5','6','7','8','9','14','15','16','17','18',...(requestEnabled?['20']:[]),'21',
-  ...(linkEnabled?['30']:[]),'34','35','39']);
- assert.equal(tracker.length-paired.length,25-Number(linkEnabled)-Number(requestEnabled));
+ assert.deepEqual(paired.map(r=>r[0]),['3','4','5','6','7','8','9','10','14','15','16','17','18',...(requestEnabled?['20']:[]),'21',
+  ...(udp?['29']:[]),...(linkEnabled?['30']:[]),'34','35','39']);
+ assert.equal(tracker.length-paired.length,25-direct-udp-Number(linkEnabled)-Number(requestEnabled));
  const selected=tracker.filter(([,module,task])=>ve107Form(module,task));
  assert.deepEqual(selected,paired);
  const proposals=new Set(selected.map(([,module,task])=>ve107Form(module,task).change));
- assert.equal(proposals.size,13+Number(linkEnabled)+Number(requestEnabled));
+ assert.equal(proposals.size,13+direct+udp+Number(linkEnabled)+Number(requestEnabled));
  if(linkEnabled){
   const doc=name=>readFileSync(new URL('../'+name+'.md',import.meta.url),'utf8');
-  assert.match(doc('VE-STATUS-107'),requestEnabled?/23 open rows/:/24 open rows/);
-  assert.match(doc('VE-QUALIFICATION-107'),requestEnabled?
-   /18 of 41 forms now have paired results for fifteen distinct fixed changes/:
-   /17 of 41 forms now have paired results for fourteen distinct fixed changes/);
-  assert.match(doc('README'),requestEnabled?/Eighteen of the 41 forms/:/Seventeen of the 41 forms/);
+  assert.ok(doc('VE-STATUS-107').includes((tracker.length-paired.length)+' open rows'));
+  assert.ok(doc('VE-QUALIFICATION-107').includes(paired.length+' of 41 forms now have paired results for '+(udp?'seventeen':'sixteen')+' distinct fixed changes'));
+  assert.match(doc('README'),udp?/Twenty of the 41 forms/:/Nineteen of the 41 forms/);
  }
  assert.equal(matchesFileReceipts(files),true);
  assert.equal(files.trials.length,4);

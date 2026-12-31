@@ -14,7 +14,8 @@ export const ve107Requirement='Requires a standalone BIG-IP on TMOS 17.5.1.6 bui
 export const file107Module=family=>family==='lsn'||family==='napt'?'cgnat':family==='fps'?'fps':family==='request'?'apm':null;
 const linkProfile=Object.freeze(['gtm','ltm']);
 export function file107Profile(family){
- if(family==='link')return linkProfile;
+ if(family==='link'||family==='udp')return linkProfile;
+ if(family==='waft')return ['asm','ltm'];
  const module=file107Module(family);
  return module?[module,'ltm']:null;
 }
@@ -25,7 +26,7 @@ export function ve107Levels(levels,form){
  const nominal=profile=>profile.every(id=>levels.get(id)==='nominal')&&
   [...levels].every(([id,level])=>profile.includes(id)||level==='none');
  const required=file107Profile(form?.family);
- if(form?.family==='link'&&levels.get('lc')!=='none')return false;
+ if(['udp','link'].includes(form?.family)&&levels.get('lc')!=='none')return false;
  if(required)return nominal(required);
  if(form?.merge||form?.family==='attach')return nominal(['asm','ltm'])||nominal(['apm','ltm']);
  return nominal(ve107Profile);
@@ -73,6 +74,25 @@ define('bot',[row('security','Bot defense','/Common/qa_bot','disabled')],
  'delete security bot-defense profile /Common/qa_bot',
  'Creates a detached profile with strict API mitigation disabled. The comparison below stays separate. This action does not change a listener or apply comparison settings.');
 
+export const pairedUdp107=false;
+export const pairedWaft107=true;
+export const udp107=Object.freeze({
+ change:'create gtm listener /Common/studio_dns_udp address 192.0.2.53 port 53 ip-protocol udp profiles add { /Common/dns { } /Common/udp { } } vlans add { /Common/studio_client } vlans-enabled',
+ undo:'delete gtm listener /Common/studio_dns_udp'
+});
+export const waft107=Object.freeze({change:'create asm policy /Common/qa_guard active policy-type security blocking-mode disabled policy-builder disabled encoding utf-8',undo:'delete asm policy /Common/qa_guard'});
+if(pairedUdp107)forms.push(Object.freeze({
+ family:'udp',...udp107,commands:Object.freeze([udp107.change]),separate:true,
+ rows:Object.freeze([Object.freeze({...row('gtm','DNS listener','/Common/studio_dns_udp','/Common/studio_client'),address:'192.0.2.53'})]),
+ requirement:'Requires a standalone BIG-IP on TMOS 17.5.1.6 build 0.0.25 with only GTM and LTM nominal and LC unprovisioned. The VLAN /Common/studio_client must already exist.',
+ scope:'Create one UDP listener at 192.0.2.53 on port 53. Rollback removes only the listener and keeps the VLAN. GTM automatically saves configuration changes. The separate lab service uses different addresses.'
+}));
+if(pairedWaft107)forms.push(Object.freeze({
+ family:'waft',...waft107,commands:Object.freeze([waft107.change]),separate:true,
+ rows:Object.freeze([row('asm','WAF policy','/Common/qa_guard','disabled')]),
+ requirement:'Requires an isolated standalone BIG-IP on TMOS 17.5.1.6 build 0.0.25 with only ASM and LTM nominal, no existing policies and no data services.',
+ scope:'Create a new, unattached policy in transparent mode. The controller checks identity and enforcement mode. Rollback removes only the new policy. This example does not publish your draft or test traffic.'
+}));
 if(pairedAttachment107)forms.push(Object.freeze({
  family:'attach',...attachment107,commands:Object.freeze([attachment107.change]),
  rows:Object.freeze([row('irules','Rule attachment','/Common/qa_vip','/Common/qa_rule')]),
@@ -111,7 +131,7 @@ export function ve107Proposal(rows){
   if(!input||Object.getPrototypeOf(input)!==Object.prototype||
     Reflect.ownKeys(input).length!==Object.keys(expected).length||
     !Object.keys(expected).every(k=>Object.getOwnPropertyDescriptor(input,k)?.value===expected[k]))return null;
-  if(form.family!=='bot'){
+  if(!['bot','waft'].includes(form.family)){
    const op=extendedOperation(expected.module,expected.task);
    if(!op||op.compile(expected)!==form.commands[i])return null;
   }

@@ -213,6 +213,8 @@ export function planActions(parent,api,change,current=()=>true,target=null,selec
      'MCPD validated the merge file. Studio must check the detached policy, both items, ending agent and generated customization objects before validating the four rollback commands. Leave the policy unattached.':
      file?
      'MCPD validated the merge file. The lab verified recovery separately. After creation, Studio must confirm the new state and validate the rollback command before retaining the change.':
+     fixed?.family==='waft'?
+     'MCPD checked a read-only declaration. Studio will create the detached policy directly, compare its identity and mode in TMSH and the export, then validate removal. Policy content and traffic remain untested.':
      fixed?.separate?
      'MCPD validated creation. The lab verified recovery separately. After creation, Studio must confirm the new state and validate the rollback commands before retaining the change.':
      fixed||r.risks?.some(item=>item.code==='SCOPED_FIELDS')?
