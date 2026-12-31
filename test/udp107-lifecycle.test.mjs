@@ -115,6 +115,11 @@ udp_read(){
 }
 udp_vlan(){ [[ "$fault" != vlan && "$(<stage)" != EMPTY ]]; }
 interactive_check(){
+ if [[ "$1" = "$vlan" && $# -gt 1 ]];then
+  [[ $# = 4 && "$2" = 'create net self /Common/qa_front address 198.18.77.1/29 vlan /Common/studio_client allow-service none' &&
+    "$3" = 'delete net self /Common/qa_front' && "$4" = "$unvlan" ]] || return 1
+  if [[ $fault = fixture ]];then echo 'REJECTED 01020036:3';return;fi
+ fi
  if [[ "$1" = "$remove" ]];then
   if [[ -f live ]];then
    if [[ $fault = inverse ]];then echo INCONCLUSIVE;else echo CLEAN;fi
@@ -180,7 +185,7 @@ test('fixture, independent proposal and both separate inverses must restore thei
  for(const fault of ['clean','delayed'])runShell(fault,0,['VLAN','CREATE','DELETE','UNVLAN']);
 });
 test('wrong ownership, changed arguments, drift, stale permits and ambiguous writes stop the trial',{skip},()=>{
- for(const [fault,status,count] of [['occupied',102,0],['vlan',106,1],['missing',107,1],['validate',108,1],
+ for(const [fault,status,count] of [['occupied',102,0],['fixture',136,0],['vlan',106,1],['missing',107,1],['validate',108,1],
   ['changed',109,1],['uncertain',109,2],['ltm',110,2],['drift',111,2],['root',111,2],['saved',111,2],
   ['local',111,2],['no_save',111,2],['inverse',112,2],['permit',113,2],['stuck',114,3],['late',114,3],['leftover',117,4]])
   runShell(fault,status,['VLAN','CREATE','DELETE','UNVLAN'].slice(0,count));

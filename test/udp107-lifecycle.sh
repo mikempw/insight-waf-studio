@@ -86,7 +86,10 @@ fixture_check(){
  esac
 }
 fixture_check 130 "$vlan"
-fixture_check 135 "$vlan" "$unvlan"
+# A bare VLAN create/delete was rejected in the same transaction.
+# Exercise the dependency and its inverse in a discarded validation only.
+# The test address never enters a submitted transaction.
+fixture_check 135 "$vlan" 'create net self /Common/qa_front address 198.18.77.1/29 vlan /Common/studio_client allow-service none' 'delete net self /Common/qa_front' "$unvlan"
 state EMPTY || exit 103
 apply_udp VLAN || exit 104
 sleep 5 && with_vlan=$(snapshot) || exit 105
