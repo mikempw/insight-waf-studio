@@ -1,0 +1,52 @@
+{
+  "version": "1.07",
+  "source": "e5189c958f156a48334e297f621ffb728bfa0e9f",
+  "slot": 1,
+  "grant": "b6f56477d6e667b5ab0f407f3ff18ea13812acee992f383b8344c3a7536e4d1e",
+  "trial": "5143c794368b41966f92934b1314eedfba4e27963fc55b6e161045787e802e15",
+  "started": 1798721989259,
+  "guards": [
+    1798721995357,
+    1798722005526,
+    1798722058704,
+    1798722112035,
+    1798722152369,
+    1798722175448
+  ],
+  "finished": 1798722182900,
+  "grantClosed": true,
+  "managementRestored": true,
+  "baselineMatched": true,
+  "result": {
+    "result": "OBSERVED",
+    "status": "RESTORED",
+    "scope": "f71b6063a36853f8d291d7fe66365d4c805321da5e29799caa1a687514e6a6f3",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "modules": "asm,ltm",
+    "fixedGraphRollbackVerified": true,
+    "selectedFieldsVerified": true,
+    "policy": "9428286631d0d8df255bf28b8a2544a8287ddeefede8320dd9fe47c7661db33f",
+    "proposal": "df1874021cbb43e5a8f01b81f9a524ef06ba12c6a58c9f97ec0bed92a6737b21",
+    "inverse": "e69a7c2014dfd9c76e8b57191ce070c9a385cf6410514ae8ba9a9b0ad0328de7",
+    "remove": "2746f662a19d706d4ddaffe05e1b8c434e1251b31df896510413157710e10c49",
+    "enforcementModes": [
+      "transparent",
+      "transparent",
+      "transparent"
+    ],
+    "policyUnchanged": true,
+    "postStateInverses": [
+      "CLEAN",
+      "CLEAN"
+    ],
+    "reconciled": false,
+    "cleanup": true,
+    "disposableCopy": true,
+    "strictService": "REVIEW",
+    "offlineRollbackVerified": false,
+    "trafficVerified": false,
+    "productionApproved": false,
+    "deploymentEnabled": false
+  }
+}

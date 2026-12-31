@@ -15,7 +15,7 @@ export const file107Module=family=>family==='lsn'||family==='napt'?'cgnat':famil
 const linkProfile=Object.freeze(['gtm','ltm']);
 export function file107Profile(family){
  if(family==='link'||family==='udp')return linkProfile;
- if(family==='waft')return ['asm','ltm'];
+ if(family==='waft'||family==='wafgraph'||family==='wafsig')return ['asm','ltm'];
  const module=file107Module(family);
  return module?[module,'ltm']:null;
 }
@@ -81,6 +81,37 @@ export const udp107=Object.freeze({
  undo:'delete gtm listener /Common/studio_dns_udp'
 });
 export const waft107=Object.freeze({change:'create asm policy /Common/qa_guard active policy-type security blocking-mode disabled policy-builder disabled encoding utf-8',undo:'delete asm policy /Common/qa_guard'});
+// Internal selector only. The declaration and the create belong to two
+// distinct verification steps and are never a single TMSH transaction.
+export const pairedWafGraph107=true;
+const graphId='studio-waf107-attachment';
+const graphCreate=waft107.change;
+const graphFile="ltm profile server-ssl /Common/qa_guard_tls { defaults-from /Common/serverssl }\nltm policy /Common/qa_enforce { controls { asm } requires { http } rules { qa_default { actions { 0 { asm enable policy /Common/qa_guard } } } } strategy /Common/first-match }\nltm node /Common/qa_a { address 192.0.2.81 }\nltm node /Common/qa_b { address 192.0.2.82 }\nltm pool /Common/qa_pool { members { /Common/qa_a:8443 { address 192.0.2.81 } /Common/qa_b:8443 { address 192.0.2.82 } } monitor /Common/https load-balancing-mode round-robin }\nltm virtual /Common/qa_service { destination /Common/198.51.100.91:80 ip-protocol tcp pool /Common/qa_pool profiles { /Common/websecurity { } /Common/tcp { } /Common/http { } /Common/qa_guard_tls { context serverside } } persist { /Common/cookie { default yes } } policies { /Common/qa_enforce { } } source-address-translation { type automap } }\n";
+const graphUndo="delete ltm virtual /Common/qa_service\ndelete ltm policy /Common/qa_enforce\ndelete ltm pool /Common/qa_pool\ndelete ltm profile server-ssl /Common/qa_guard_tls\ndelete ltm node /Common/qa_a\ndelete ltm node /Common/qa_b"+'\n'+waft107.undo;
+export const wafGraph107=Object.freeze({
+ family:'wafgraph',separate:true,id:graphId,change:graphId,undo:graphUndo,
+ create:graphCreate,service:graphFile,commands:Object.freeze([]),
+ preview:'1. Create the transparent policy\n'+graphCreate+'\n\n2. Merge the service only after the policy check\n'+graphFile,
+ rows:Object.freeze([row('asm','Policy attachment','/Common/qa_service','/Common/qa_guard')]),
+ requirement:'Requires an isolated standalone BIG-IP on TMOS 17.5.1.6 build 0.0.25 with only ASM and LTM nominal. Start with no policies, VLANs, self IPs, nodes, pools or listeners.',
+ scope:'Create one new transparent policy and attach it to the fixed HTTP service at 198.51.100.91 on port 80. Rollback removes the six new service objects before the policy. This does not use your WAF draft or test traffic.'
+});
+if(pairedWafGraph107)forms.push(wafGraph107);
+// The identifier only selects the fixed operation. It is never TMSH.
+export const pairedWafSignature107=true;
+const signatureId='studio-waf107-signature';
+const signaturePayload=JSON.stringify({policy:{name:'qa_guard',template:{name:'POLICY_TEMPLATE_RAPID_DEPLOYMENT'},
+ enforcementMode:'blocking','signature-settings':{signatureStaging:true},
+ signatures:[{signatureId:200104718,enabled:true,performStaging:false}]}});
+export const wafSignature107=Object.freeze({
+ family:'wafsig',separate:true,id:signatureId,change:signatureId,undo:waft107.undo,
+ commands:Object.freeze([]),preview:signaturePayload,
+ rows:Object.freeze([row('asm','Signature settings','/Common/qa_guard','200104718')]),
+ requirement:'Requires an isolated standalone BIG-IP on TMOS 17.5.1.6 build 0.0.25 with only ASM and LTM nominal and a tested vendor revision of signature 200104718. Start with no policies, VLANs, self IPs, nodes, pools or listeners.',
+ scope:'Import a new detached blocking policy. Global staging stays on. Signature 200104718 is enabled with staging off. Recovery deletes this new policy. Alarm, blocking action and traffic remain untested.'
+});
+if(pairedWafSignature107)forms.push(wafSignature107);
+
 if(pairedUdp107)forms.push(Object.freeze({
  family:'udp',...udp107,commands:Object.freeze([udp107.change]),separate:true,
  rows:Object.freeze([Object.freeze({...row('gtm','DNS listener','/Common/studio_dns_udp','/Common/studio_client'),address:'192.0.2.53'})]),
@@ -131,7 +162,7 @@ export function ve107Proposal(rows){
   if(!input||Object.getPrototypeOf(input)!==Object.prototype||
     Reflect.ownKeys(input).length!==Object.keys(expected).length||
     !Object.keys(expected).every(k=>Object.getOwnPropertyDescriptor(input,k)?.value===expected[k]))return null;
-  if(!['bot','waft'].includes(form.family)){
+  if(!['bot','waft','wafgraph','wafsig'].includes(form.family)){
    const op=extendedOperation(expected.module,expected.task);
    if(!op||op.compile(expected)!==form.commands[i])return null;
   }

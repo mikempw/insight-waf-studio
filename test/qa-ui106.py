@@ -406,6 +406,10 @@ def walkthrough(args, token, additional, modules):
                 direct.add(("gtm", "DNS listener"))
             if args.waft_files:
                 direct.add(("asm", "WAF policy"))
+            if args.wafgraph_files:
+                direct.add(("asm", "Policy attachment"))
+            if args.wafsig_files:
+                direct.add(("asm", "Signature settings"))
             fixed.update(direct)
             proposals = {}
             for module, label, task, _ in tasks:
@@ -416,7 +420,7 @@ def walkthrough(args, token, additional, modules):
                     flow.get_by_placeholder("Paste list sys provision output only").fill(
                         "sys provision apm { level nominal }\nsys provision ltm { level nominal }\n")
                     click(flow, "Read inventory")
-                if (module, task) == ("asm", "WAF policy"):
+                if (module, task) in {("asm", "WAF policy"), ("asm", "Policy attachment"), ("asm", "Signature settings")}:
                     flow.get_by_text("Load module inventory from list sys provision", exact=True).click()
                     flow.get_by_placeholder("Paste list sys provision output only").fill(
                         "sys provision asm { level nominal }\nsys provision ltm { level nominal }\n")
@@ -459,6 +463,16 @@ def walkthrough(args, token, additional, modules):
                     assert change == "modify ltm virtual /Common/qa_vip rules { /Common/qa_rule }"
                     assert undo == "modify ltm virtual /Common/qa_vip rules none"
                     expect(example).to_contain_text("listener must have no rules")
+                elif (module, task) == ("asm", "Policy attachment"):
+                    declaration = example.locator("pre").first.text_content()
+                    assert sha256(declaration.encode()).hexdigest() == "4f7ffb2833054bd6e3ffc3dc3f06e20ff9470f1bd7b39e0ddc1b6cc29070f82e"
+                    assert sha256(undo.encode()).hexdigest() == "a848dab907282d2ac1af0bb6760011241b421f3dd4f89219e9992cbf6b8389ac"
+                    expect(example).to_contain_text("Studio checks the transparent policy before attaching the service")
+                elif (module, task) == ("asm", "Signature settings"):
+                    declaration = example.locator("pre").first.text_content()
+                    assert sha256(declaration.encode()).hexdigest() == "e4d336eef243a5eed8b23736c1d746a11c6f67caec7e73dd99495c3a0221fb55"
+                    assert undo == "delete asm policy /Common/qa_guard"
+                    expect(example).to_contain_text("Your editable WAF draft stays separate")
                 else:
                     assert change.startswith("create ") and undo.startswith("delete ")
                 proposals[(module, task)] = (change, undo)
@@ -498,7 +512,19 @@ def walkthrough(args, token, additional, modules):
                     expect(flow).to_contain_text("pool /Common/qa_origin")
                 elif (module, task) in direct:
                     expect(flow).to_contain_text("Recovery after creation")
-                    if module == "asm":
+                    if (module, task) == ("asm", "Policy attachment"):
+                        expect(flow).to_contain_text("only ASM and LTM nominal")
+                        expect(flow).to_contain_text("Rollback removes the six new service objects before the policy")
+                        assert flow.locator("#flowContent > pre").first.text_content() == declaration
+                        assert flow.locator("#flowContent > pre").last.text_content() == undo
+                        expect(flow).not_to_contain_text("studio-waf107-attachment")
+                    elif (module, task) == ("asm", "Signature settings"):
+                        expect(flow).to_contain_text("only ASM and LTM nominal")
+                        expect(flow).to_contain_text("Signature 200104718 is enabled with staging off")
+                        assert flow.locator("#flowContent > pre").first.text_content() == declaration
+                        assert flow.locator("#flowContent > pre").last.text_content() == undo
+                        expect(flow).not_to_contain_text("studio-waf107-signature")
+                    elif module == "asm":
                         assert change == "create asm policy /Common/qa_guard active policy-type security blocking-mode disabled policy-builder disabled encoding utf-8"
                         assert undo == "delete asm policy /Common/qa_guard"
                         expect(flow).to_contain_text("only ASM and LTM nominal")
@@ -565,6 +591,8 @@ def main():
     parser.add_argument("--check-linked-record", action="store_true", help="Require the 1.07 APM worked example and draft separation")
     parser.add_argument("--udp-files", action="store_true", help="Require the fixed UDP listener")
     parser.add_argument("--waft-files", action="store_true", help="Require the fixed unattached transparent WAF policy")
+    parser.add_argument("--wafgraph-files", action="store_true", help="Require the fixed transparent WAF policy and service attachment")
+    parser.add_argument("--wafsig-files", action="store_true", help="Require the fixed new signature policy")
     parser.add_argument("--link-files", action="store_true", help="Require the fixed data center and Link Controller link pair")
     parser.add_argument("--request-files", action="store_true", help="Require the fixed detached APM reject-only policy")
     parser.add_argument("--fps-files", action="store_true", help="Require the fixed detached FPS profile selection")
@@ -578,8 +606,8 @@ def main():
     args = parser.parse_args()
     if args.attachment and not args.ve107:
         parser.error("--attachment requires --ve107")
-    if (args.udp_files or args.waft_files) and not args.ve107:
-        parser.error("--udp-files and --waft-files require --ve107")
+    if (args.udp_files or args.waft_files or args.wafgraph_files or args.wafsig_files) and not args.ve107:
+        parser.error("--udp-files, --waft-files, --wafgraph-files and --wafsig-files require --ve107")
     if args.link_files and not args.paired_files:
         parser.error("--link-files requires --paired-files")
     if args.request_files and not args.paired_files:

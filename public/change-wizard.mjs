@@ -409,7 +409,9 @@ export function prepare(edits,levels=new Map()){
    const adapter={...contract(module,task),extension:true,mode:'fixed',reviewDependencies,
     rollback:'The controller must check recovery for the enrolled target.'};
    changes.push({module,task,object,value,key:module+' / '+task+' / '+object,
-    adapter,dependsOn:i?[changes[0].key]:[],...(form.merge?
+    adapter,dependsOn:i?[changes[0].key]:[],...(form.family==='wafsig'?
+     {previewFormat:'Policy JSON',preview:form.preview,command:null,rollbackPreview:form.undo,requirement:form.requirement}:form.family==='wafgraph'?
+     {previewFormat:'Two stages',preview:form.preview,command:null,rollbackPreview:form.undo,requirement:form.requirement}:form.merge?
      {previewFormat:'bigip.conf',preview:form.merge,command:null,rollbackPreview:form.undo,requirement:form.requirement}:
      {preview:form.commands[i],command:holds.length?null:form.commands[i],
       ...(['attach','udp','waft'].includes(form.family)?{rollbackPreview:form.undo,requirement:form.requirement}:{})})});
@@ -755,8 +757,8 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
      }));
      if(current&&!fixed)content.append(btn('Resume unfinished edit',()=>go(1)));
      if(fixed){
-       content.append(el('h3','Fixed configuration'),el('p',fixed.scope),el('pre',fixed.merge??fixed.change));
-       if(fixed.merge||['udp','waft'].includes(fixed.family))content.append(el('p','Recovery after creation'),el('pre',fixed.undo));
+       content.append(el('h3','Fixed configuration'),el('p',fixed.scope),el('pre',fixed.preview??fixed.merge??fixed.change));
+       if(fixed.merge||['udp','waft','wafgraph','wafsig'].includes(fixed.family))content.append(el('p','Recovery after creation'),el('pre',fixed.undo));
        if(fixed.family==='attach')content.append(el('p','Rollback after attachment'),el('pre',fixed.undo));
        content.append(el('p',fixed.requirement??ve107Requirement),btn('Remove fixed configuration',()=>{edits=[];discardCheck();draw()}));
        if(current)note('Your earlier draft is saved in this tab. Remove the fixed configuration to resume it.');
@@ -816,10 +818,10 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
      if(fixed){
       const panel=el('details');panel.className='planVerify';
       panel.append(el('summary','Fixed configuration tested on both VEs'),el('p',fixed.scope),el('p',fixed.requirement??ve107Requirement),
-       el('p',fixed.merge?'Studio will merge only the configuration file shown here. Your editable draft stays separate.':
+       el('p',fixed.family==='wafsig'?'Only the fixed JSON below is imported. Your editable WAF draft stays separate.':fixed.family==='wafgraph'?'Studio checks the transparent policy before attaching the service. Your draft stays separate.':fixed.merge?'Studio will merge only the configuration file shown here. Your editable draft stays separate.':
         'This option uses only the commands shown here. Your editable draft stays separate.'),
-       el('pre',fixed.merge??fixed.change),el('p',fixed.family==='attach'?'Rollback after attachment':'Recovery after creation'),el('pre',fixed.undo));
-      if(fixed.separate&&fixed.family!=='waft')
+       el('pre',fixed.preview??fixed.merge??fixed.change),el('p',fixed.family==='attach'?'Rollback after attachment':'Recovery after creation'),el('pre',fixed.undo));
+      if(fixed.separate&&!['waft','wafgraph','wafsig'].includes(fixed.family))
        panel.append(el('p','MCPD rejected creation and removal together. The lab verified removal separately after creation.'));
       if(edits.length)panel.append(el('p','Start an empty plan to review this configuration on its own.'));
       else panel.append(btn('Add fixed configuration',()=>{
@@ -951,6 +953,8 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
      if(!local&&strategy!==strategies[2])field('Verification mode',model,v=>model=v,['Offline only','Offline then isolated VE']);
      if(file)note(local?'You can preview the file and rollback here. Checking the file on a device requires an enrolled controller.':
       'Choose Single device and Offline only to preview this file, then request an MCPD check on the enrolled BIG-IP. The isolated VE transaction check cannot verify merge files.');
+     else if(fixed?.family==='wafsig')note('This fixed JSON import needs an enrolled controller. Choose Single device and Offline only to preview it. The offline model covers policy removal only.');
+     else if(fixed?.family==='wafgraph')note('This two-stage example requires an enrolled controller. Choose Single device and Offline only to preview the change before requesting a live review.');
      else if(fixed?.family==='attach')note(local?'Preview the attachment and its rollback here. A live review requires an enrolled controller.':
       'Choose Single device and Offline only to preview the attachment. At review, check the existing listener and iRule on the enrolled BIG-IP.');
      else note(local?'All checks run locally. Target and rollout choices are saved as planning details only.':'Every executable change requires a verified rollback. The isolated VE checks supported LTM transactions only. For live review, select Single device on an enrolled controller.');
@@ -961,7 +965,7 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
      if(strategy==='Canary'||strategy==='Rolling fleet')note('List devices in order, separated by commas. The first device is checked before proceeding.');
      field('Planned device names or groups'+(strategies.indexOf(strategy)<3?' (optional)':''),targets,v=>targets=v,null,'lab-west, app-test');
      const fixed=ve107Proposal(edits);
-     if(fixed?.merge||['attach','udp','waft'].includes(fixed?.family))note('Planning labels never select a live device. The enrolled controller checks the actual provisioning and object inventory before approval.');
+     if(fixed?.merge||['attach','udp','waft','wafgraph','wafsig'].includes(fixed?.family))note('Planning labels never select a live device. The enrolled controller checks the actual provisioning and object inventory before approval.');
      else note('Planning labels never select a live device. '+(model==='Offline only'?'No file or device is needed for the built-in rule check.':'Only the VE pinned at WSL startup can be validated. You must inspect and confirm it separately.'));
      next('Repository',()=>{assert(/^[\w., /:-]*$/.test(targets),'Use device labels only.');rollout(strategy,targets.split(',').map(t=>t.trim()).filter(Boolean));go(4)});
    }else if(step===4){
@@ -978,7 +982,7 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
      const extended=changes.some(x=>x.adapter.extension);
      const fixed=simple?null:ve107Proposal(edits);
      const qualified=()=>fixed?ve107Proposal(edits)===fixed&&ve107Levels(levels,fixed)&&
-      (fixed.merge?changes.length===1&&changes[0].preview===fixed.merge&&changes[0].command===null:fixed.change===batch):
+      (fixed.merge||fixed.preview?changes.length===1&&changes[0].preview===(fixed.preview??fixed.merge)&&changes[0].command===null:fixed.change===batch):
       !extended||(changes.length===1&&extendedQualified(changes[0].module,changes[0].task));
      if(model!=='Offline only'&&changes.some(x=>!x.adapter.mcp.length))holds.push(extended?
       'The trusted VE check does not cover this plan. Choose Offline only to keep the preview.':
@@ -1084,9 +1088,9 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
        if(!holds.length){
          if(simple){
            const raw=el('details');raw.append(el('summary','View TMSH'),el('pre',batch));content.append(raw);
-         }else content.append(el('pre',fixed?.merge??batch));
+         }else content.append(el('pre',fixed?.preview??fixed?.merge??batch));
        }
-       if(fixed?.merge||['udp','waft'].includes(fixed?.family))content.append(el('p','Recovery after creation'),el('pre',fixed.undo));
+       if(fixed?.merge||['udp','waft','wafgraph','wafsig'].includes(fixed?.family))content.append(el('p','Recovery after creation'),el('pre',fixed.undo));
        if(fixed?.family==='attach')content.append(el('p','Rollback after attachment'),el('pre',fixed.undo));
        const details=el('details');details.append(el('summary','Plan JSON'),el('pre',JSON.stringify(plan,null,2)));content.append(details);
        details.append(btn('Export plan',()=>download('bigip-change-plan.json',JSON.stringify(plan,null,2))));

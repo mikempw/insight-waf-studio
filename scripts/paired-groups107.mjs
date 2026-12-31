@@ -1,4 +1,5 @@
 import {udpRow107} from '../lib/udp107-qualification.mjs';
+import {pairedWafGraph107,wafGraph107,pairedWafSignature107,wafSignature107} from '../public/ve-scope107.mjs';
 // Build-time cross-check. Each fixed proposal has historical VE evidence.
 // A group here is neither a new general-purpose operation nor a claim of
 // packaged deployment coverage on Windows, Linux and Docker.
@@ -48,7 +49,7 @@ function group(family,choices){
 }
 
 export function pairedGroups107(){
- const offered=catalog.flatMap(([module,,...tasks])=>tasks.filter(task=>ve107Form(module,task)&&!ve107Form(module,task).merge&&!['attach','udp','waft'].includes(ve107Form(module,task).family)).map(task=>[module,task]));
+ const offered=catalog.flatMap(([module,,...tasks])=>tasks.filter(task=>ve107Form(module,task)&&!ve107Form(module,task).merge&&!['attach','udp','waft','wafgraph','wafsig'].includes(ve107Form(module,task).family)).map(task=>[module,task]));
  const groups=[];
  if(same(ve107Profile,active)&&offered.length===9){
   for(const [family,...choices] of selections){
@@ -180,6 +181,46 @@ export function pairedAttachmentGroup107(){
 
 // One standalone direct WAF create on the ASM/LTM profile. Keep this out
 // of the seven original command groups and the file-merge selections.
+export function pairedWafGraphGroup107(){
+ const enabled=pairedWafGraph107,groups=[],profiles=[['asm','ltm']];
+ const form=ve107Form('asm','Policy attachment');
+ if(enabled&&form===wafGraph107){
+  try{
+   const {change,undo,scope}=form;
+   check(ve107Proposal(form.rows)===form&&ve107Command(change)===form);
+   const rows=compileProposal(change);
+   const {changes,holds}=prepare(form.rows,new Map(profiles[0].map(name=>[name,'nominal'])));
+   check(holds.length===0&&changes.length===1&&changes[0].command===null&&changes[0].preview===form.preview&&
+    changes[0].rollbackPreview===undo&&same(changes[0].adapter.reviewDependencies,profiles[0])&&
+    !changes[0].adapter.apply&&rows.length===1&&rows[0].id==='wafgraph'&&
+    same(inverseLines(rows,undo),undo.split('\n'))&&requireExtendedQualification(rows)===true);
+   groups.push({family:'wafgraph',tasks:[{module:'asm',task:'Policy attachment'}],change,undo,scope});
+  }catch{/* New receipts and a matching operation are required. */}
+ }
+ const verified=groups.length===1;
+ return {enabled,verified,status:verified?'VERIFIED':!enabled&&!form?'DISABLED':'HOLD',
+  profiles,level:'nominal',rowCount:groups.length,groups};
+}
+export function pairedWafSignatureGroup107(){
+ const enabled=pairedWafSignature107,groups=[],profiles=[['asm','ltm']];
+ const form=ve107Form('asm','Signature settings');
+ if(enabled&&form===wafSignature107){
+  try{
+   const {change,undo,scope}=form;
+   check(ve107Proposal(form.rows)===form&&ve107Command(change)===form);
+   const rows=compileProposal(change);
+   const {changes,holds}=prepare(form.rows,new Map(profiles[0].map(name=>[name,'nominal'])));
+   check(holds.length===0&&changes.length===1&&changes[0].command===null&&changes[0].preview===form.preview&&
+    changes[0].rollbackPreview===undo&&same(changes[0].adapter.reviewDependencies,profiles[0])&&
+    !changes[0].adapter.apply&&rows.length===1&&rows[0].id==='wafsig'&&
+    same(inverseLines(rows,undo),undo.split('\n'))&&requireExtendedQualification(rows)===true);
+   groups.push({family:'wafsig',tasks:[{module:'asm',task:'Signature settings'}],change,undo,scope});
+  }catch{/* New receipts and a matching operation are required. */}
+ }
+ const verified=groups.length===1;
+ return {enabled,verified,status:verified?'VERIFIED':!enabled&&!form?'DISABLED':'HOLD',
+  profiles,level:'nominal',rowCount:groups.length,groups};
+}
 export function pairedWaftGroup107(){
  const enabled=pairedWaft107;
  const offered=catalog.flatMap(([module,,...tasks])=>tasks.filter(task=>ve107Form(module,task)?.family==='waft').map(task=>[module,task]));

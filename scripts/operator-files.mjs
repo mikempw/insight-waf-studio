@@ -1,5 +1,6 @@
 // Include only release inputs. Never package a controller home, target or journal.
 import {readdirSync} from 'node:fs';
+import {pairedWafGraphGroup107,pairedWafSignatureGroup107} from './paired-groups107.mjs';
 import {binaryName,sqlName} from '../delivery/binary.mjs';
 import {operatorAssets} from './rc88-offline-build.mjs';
 import {extendedSamples,additionalSamples,moduleSamples} from '../public/extended-operations.mjs';
@@ -13,11 +14,17 @@ if(!pairedGroups107().verified)throw Error('Check the seven fixed VE proposals, 
 const fileCheck=pairedFiles107();
 if(fileCheck.status==='HOLD')throw Error('Check the fixed file selections, VE profiles and paired rollback evidence before packaging');
 if(!pairedWaftGroup107().verified)throw Error('Check both direct transparent policy receipts before packaging');
+if(pairedWafSignatureGroup107().status==='HOLD')throw Error('Check both signature policy receipts before packaging');
+if(pairedWafGraphGroup107().status==='HOLD')throw Error('Check both projected attachment receipts before packaging');
 const udpCheck=pairedUdpGroup107();
 if(udpCheck.status==='HOLD')throw Error('Check both UDP listener receipts before packaging');
 const attachmentCheck=pairedAttachmentGroup107();
 if(attachmentCheck.status==='HOLD')throw Error('Check the fixed attachment selection and paired rollback evidence before packaging');
 const files=`
+ lib/wafsig107-qualification.mjs lib/wafsig107-guest.sh lib/wafsig107-inventory.sh lib/wafsig107-export.sh
+ ${pairedWafSignatureGroup107().verified?'evidence/waf-107-signature-1.json evidence/waf-107-signature-2.json':''}
+ lib/wafgraph107-qualification.mjs lib/wafgraph107-guest.sh lib/wafgraph107-projection.sh
+ ${pairedWafGraphGroup107().verified?'evidence/waf-107-projected-1.json evidence/waf-107-projected-2.json':''}
  lib/waft107-qualification.mjs lib/waft107-guest.sh lib/waft107-export.sh evidence/waf-107-direct-1.json evidence/waf-107-direct-2.json
  UDP-107.md lib/udp107-inventory.mjs lib/udp107-qualification.mjs
  VE-QUALIFICATION-107.md VE-STATUS-107.md ATTACHMENT-107.md lib/attachment107-inventory.mjs lib/attachment107-qualification.mjs lib/request107-inventory.mjs lib/request107-qualification.mjs lib/link107-inventory.mjs lib/link107-qualification.mjs lib/fps107-inventory.mjs lib/cgnat107-inventory.mjs lib/rule107-inventory.mjs lib/fixed-rule106.mjs lib/template107.mjs lib/file107-guest.mjs lib/file107-qualification.mjs lib/cache107-inventory.mjs lib/detached107-inventory.mjs lib/linked107-inventory.mjs lib/validation-probe107.mjs lib/paired107.mjs lib/paired107.sh lib/qualification107.mjs lib/protection-qualification107.mjs evidence/ui-107-live.json evidence/cache-107-live.json evidence/detached-107-live.json evidence/protection-107-live.json
