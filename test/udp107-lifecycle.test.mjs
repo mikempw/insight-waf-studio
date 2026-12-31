@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {mkdtempSync,readFileSync,rmSync,existsSync} from 'node:fs';
+import {mkdtempSync,writeFileSync,readFileSync,rmSync,existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {hash} from '../lib/live-verify.mjs';
@@ -180,7 +180,10 @@ function runShell(fault,status,expected){
   const sequence=['VLAN','CREATE','DELETE','UNVLAN'].map(x=>'SUBMIT '+x).join('\n')+'\n';
   const input=Object.entries(values).map(([key,v])=>key+"='"+v+"'").join('\n')+
    '\nexpected=$first\n'+stubs+'\n'+read('udp107-lifecycle.sh').replace(/stable\(\)\{[\s\S]*?\n\}/,'stable(){ unchanged; }');
-  const r=spawnSync(bash,['--noprofile','--norc','-c',input],{cwd,encoding:'utf8',timeout:20000,windowsHide:true,
+  // Keep the entire shell program off the Windows command line. Only
+  // the private synthetic permit sequence travels on standard input.
+  writeFileSync(join(cwd,'fixture.sh'),input,{flag:'wx',mode:0o600});
+  const r=spawnSync(bash,['--noprofile','--norc','fixture.sh'],{cwd,encoding:'utf8',timeout:20000,windowsHide:true,
    input:fault==='permit'?sequence.replace('SUBMIT DELETE','SUBMIT CREATE'):sequence});
   assert.ifError(r.error);
   assert.equal(r.status,status,fault+' '+r.stdout+r.stderr);
