@@ -20,6 +20,12 @@ python test/qa-ui106.py docker insight-controller:1.0.6 --port 19463
 
 The Docker test requires a Linux Docker engine with host networking and runs the operator as UID 1000 without capabilities. Its only bind mount is the read-only QA launcher. If the daemon requires root in WSL, `--wsl-docker-root` selects the WSL root Docker client for this run. This does not change the container UID. For screenshots add `--screenshots /path/to/private/output` using an output path on the browser host. Screenshots use only the synthetic test data. Do not enable browser tracing, network dumps or debug logging while handling the temporary operator token.
 
+## Paired policy and listener walkthrough
+
+At revision 071a88e the Windows package, Linux checkout and Docker controller image each passed the same Chrome walkthrough. Each covered 62 tasks, 36 typed forms, 20 explicit fixed selections and 17 distinct review proposals. The runs covered administrator sign-in, modeled approval, disabled execution, simulated network reset, service errors, refresh, sign-out and shutdown. The fixed listener check compares the exact UDP command and listener-only inverse. The WAF check confirms direct transparent creation and removal. The [controller test](waft107-wizard.test.mjs) drives approval, retention and rollback through MCP with synthetic guest frames and an in-memory journal.
+
+The browser walkthrough never writes to an appliance. The [UDP trial](../UDP-107.md) and [direct policy records](../VE-QUALIFICATION-107.md#standalone-transparent-policy) cover the separate Linux lab runs.
+
 ## What runs
 
 The launcher starts the package's own `studio.mjs` on a dedicated loopback port with isolated storage. In this child process only, it redirects the OS home used for controller files to a temporary private directory. The installed application, account UID, permissions checks, plan tools, WASM verifier, Temporal Server, PostgreSQL and worker remain unchanged. The driver reads only the temporary operator token and signs in through the UI.

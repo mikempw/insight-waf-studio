@@ -6,7 +6,7 @@ In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-1
 
 ## Latest workflow checks
 
-At `6822c5a` the Linux regression suite passed 1,152 tests. The [Chrome walkthrough](test/qa-ui106.md) exercised 62 tasks, 36 typed forms and 18 fixed selections on each of Windows, Linux and Docker. Those runs used disposable controllers and simulated deployment. The attended tests below used the Linux controller on isolated copies of F5BIGIP1 and F5BIGIP2, running TMOS 17.5.1.6 build 0.0.25.
+At `071a88e` the Linux regression suite passed 1,203 tests without skips. The focused Windows run passed 126 tests and skipped two Linux file ownership checks. The [Chrome walkthrough](test/qa-ui106.md) exercised 62 tasks, 36 typed forms and 20 fixed selections on each of Windows, Linux and Docker. Those runs used disposable controllers and simulated deployment. The attended tests below used the Linux controller on isolated copies of F5BIGIP1 and F5BIGIP2, running TMOS 17.5.1.6 build 0.0.25.
 
 | Additional lab example | Live result on both VEs | Why it stays separate from broader deployment |
 | --- | --- | --- |
