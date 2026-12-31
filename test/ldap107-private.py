@@ -57,4 +57,7 @@ def run():
   f.truncate(0)
  print("COMMITTED",flush=True)
 try:run()
-except BaseException:sys.exit(1)
+except BaseException as err:
+ trace=err.__traceback__
+ while trace.tb_next and trace.tb_next.tb_frame.f_code.co_name!="need":trace=trace.tb_next
+ sys.exit(min(trace.tb_lineno,119))

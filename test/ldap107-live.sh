@@ -34,9 +34,10 @@ ldap_view(){
 ldap_stable(){
  local view summary all body prior= whole=
  [[ $# = 1 && ( $1 = owned || $1 = empty ) ]] &&
- guard_snapshot && ldap_profile || return 1
+ guard_snapshot || { echo LDAP_CHECK guard;return 1; }
+ ldap_profile || { echo LDAP_CHECK profile;return 1; }
  for view in local namespace root;do
-  summary=$(ldap_view "$view" "$1") && [[ $summary =~ ^[0-9a-f]{64}\ [0-9a-f]{64}$ ]] || return 1
+  summary=$(ldap_view "$view" "$1") && [[ $summary =~ ^[0-9a-f]{64}\ [0-9a-f]{64}$ ]] || { echo LDAP_CHECK "$view";return 1; }
   read -r all body <<< "$summary"
   if [[ $view = root ]];then
    [[ "$expected" = "17.5.1.6 0.0.25 nominal Standalone $all $extras" ]] || return 1
@@ -59,10 +60,12 @@ guard_submission(){
 ldap_create() (
  # Run only a fixed guest helper. The ephemeral value lives solely in that
  # process and an unlinked tmpfs inode. Neither pipe carries credentials.
- coproc PRIVATE { timeout -k 2 140 python3 -I -S -B -c @HELPER@; }
+ coproc PRIVATE { timeout -k 2 140 python3 -I -S -B -c @HELPER@ || { rc=$?;echo "LDAP_CHECK helper $rc";exit "$rc"; }; }
  local reader=${PRIVATE[0]} writer=${PRIVATE[1]} pid=$PRIVATE_PID marker
  trap 'exec {writer}>&-; wait "$pid" || :' EXIT
- IFS= read -r -t 90 -u "$reader" marker && [[ "$marker" = VALIDATED ]] &&
+ IFS= read -r -t 90 -u "$reader" marker || exit 86
+ if [[ "$marker" =~ ^LDAP_CHECK[[:space:]]helper[[:space:]][0-9]{1,3}$ ]];then echo "$marker";exit 86;fi
+ [[ "$marker" = VALIDATED ]] &&
  ldap_stable empty && echo 'READY CREATE' &&
  IFS= read -r -t 40 -u 3 marker && [[ "$marker" = CREATE ]] &&
  ldap_stable empty && printf 'CREATE\n' >&"$writer" &&

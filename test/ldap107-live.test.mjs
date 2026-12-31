@@ -130,7 +130,7 @@ subprocess.run=fake
  for(const fault of ['success','named','swap','disk','verify','apply','apply-path']){
   const p=spawnSync(python,['-I','-S','-B','-c',stub+helper,fault],{input:'CREATE\n',encoding:'utf8',timeout:5000});
   assert.ifError(p.error);
-  assert.equal(p.status,fault==='success'?0:1,fault);
+  if(fault==='success')assert.equal(p.status,0);else assert.ok(Number.isInteger(p.status)&&p.status>0&&p.status<120,fault);
   assert.equal(p.stderr,'');
   assert.equal(p.stdout.replaceAll('\r',''),fault==='success'?'VALIDATED\nCOMMITTED\n':fault.startsWith('apply')?'VALIDATED\n':'');
  }

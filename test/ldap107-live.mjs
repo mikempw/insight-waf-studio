@@ -95,7 +95,11 @@ export async function ldapTrial107(guest,confirm,reference){
  await permit('BEGIN');
  const child=openGuest(args,program),closed=once(child,'close');
  const lines=createInterface({input:child.stdout,crlfDelay:Infinity})[Symbol.asyncIterator]();
- const expect=async label=>check((await lines.next()).value===label);
+ const expect=async label=>{
+  const got=(await lines.next()).value;
+  if(typeof got==="string"&&/^LDAP_CHECK (?:local|namespace|root|profile|guard|helper [0-9]{1,3})$/.test(got))console.error(got);
+  check(got===label);
+ };
  try{
   await expect('READY CREATE');await permit('CREATE');child.stdin.write('CREATE\n');
   await expect('READBACK');await expect('INVERSE CLEAN');
@@ -109,6 +113,7 @@ export async function ldapTrial107(guest,confirm,reference){
    serviceAttached:false,trafficVerified:false,productionApproved:false,deploymentEnabled:false};
  }finally{
   if(!child.stdin.writableEnded)child.stdin.end();
-  await closed;
+  const [code]=await closed;
+  if(code!==0)console.error("LDAP trial unconfirmed",Number.isInteger(code)?code:"transport");
  }
 }
