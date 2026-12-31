@@ -4,6 +4,7 @@
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual as same} from 'node:util';
 import {validateTrialGrant} from '../lib/rc91-studio-policy.mjs';
+import {prebootLevelTarget107} from './level107-preboot.mjs';
 import {secondLevelTarget107} from './level107-prerequisite.mjs';
 import {moduleTarget,levelTarget107} from './module106-grant.mjs';
 
@@ -88,16 +89,19 @@ function levelResult(scope,slot){
   provisioningVerified:true,rollbackVerified:true,restartVerified:false,trafficVerified:false,
   productionApproved:false,deploymentEnabled:false};
 }
+// Pin only the reviewed preboot build. The historical same-boot receipts
+// keep their own original source, trial, scope and grant schema.
+const prebootPin=['7437cd40478debce791791e58081f5fe5cf0883c','764417e75ac64e359a7d1ab93d9f1fb36e78f65c27575121fd9d6969b7ea4825','1511893e744f0c20561b4b8677312434fcc0f505630db0340371eb81a58ed07c'];
 function reduce(step,args){
  try{
   const [grantBytes,side,files,proof]=args;
   check(args.length===4&&['1','2'].includes(side));
   const slot=+side,key=step+side,level=step==='level-lifecycle';
-  const [source,trial,scope]=pins[step][slot-1];
-  check(/^[a-f0-9]{40}$/.test(source)&&digest(trial)&&digest(scope));
   const grant=decode(grantBytes),id=hash(grantBytes);
-  const second=level&&slot===2;
-  fields(grant,'scope schema issued expires disposableCopies code service deploymentEnabled binding references moduleTrial wizardFixture'+(second?' asmIssued asmRequest':''));
+  const second=level&&slot===2,preboot=second&&Object.hasOwn(grant,'asmBootProof');
+  const [source,trial,scope]=preboot?prebootPin:pins[step][slot-1];
+  check(/^[a-f0-9]{40}$/.test(source)&&digest(trial)&&digest(scope));
+  fields(grant,'scope schema issued expires disposableCopies code service deploymentEnabled binding references moduleTrial wizardFixture'+(second?' asmIssued asmRequest':'')+(preboot?' asmBootProof':''));
   fields(proof,'source closure before after'+(second?' asm':''));
   const {closure,before,after}=proof;
   check(grant.code===trial&&proof.source===source&&Buffer.isBuffer(closure)&&closure!==grantBytes&&closure.equals(grantBytes));
@@ -106,7 +110,7 @@ function reduce(step,args){
   check(digest(inventory)&&digest(journalDigest)&&Array.isArray(pair)&&pair.length===2&&
    pair.every(row=>Array.isArray(row)&&row.length===2&&row.every(digest))&&pair[0][1]!==pair[1][1]);
   for(const ref of grant.references)fields(ref,'name modules target boot saved running config point');
-  const ref=second?secondLevelTarget107(grant,side,step,scope,proof.asm):
+  const ref=second?(preboot?prebootLevelTarget107:secondLevelTarget107)(grant,side,step,scope,proof.asm):
    (level?levelTarget107:moduleTarget)(grant,side,step,scope);
   check(before!==after&&same(ref,before)&&same(ref,after));
   const raw=decode(files[key+'-result']).value;
