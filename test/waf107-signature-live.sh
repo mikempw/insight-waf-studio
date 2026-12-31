@@ -106,8 +106,15 @@ response=$(tmsh -q load asm policy /Common/qa_guard file "$tmp" 2>&1) ||
  { echo 'HOLD IMPORT';exit 84; }
 [[ ! "${response,,}" =~ warning|error|invalid:|denied|fail: ]] || { echo 'HOLD IMPORT';exit 85; }
 sleep 19 && stable_post && check_inverse && nominal || { echo 'HOLD INVERSE';exit 86; }
-readback enabled >/dev/null && check_export enabled >/dev/null && retained ||
- { echo 'HOLD EXPORT';exit 87; }
+readback enabled >/dev/null && retained || { echo 'HOLD MODE';exit 87; }
+check_export enabled || {
+ issue=$?
+ effective=0
+ if retained && sig_inventory after && retained;then effective=1;fi
+ echo "HOLD EXPORT $issue $effective"
+ exit 87
+}
+retained || exit 87
 sig_inventory after && retained || { echo 'HOLD EFFECTIVE';exit 88; }
 echo 'SIGNATURE MATCHED'
 echo 'INVERSE CLEAN'

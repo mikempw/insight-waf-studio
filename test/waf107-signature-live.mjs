@@ -29,25 +29,48 @@ function exportSource(){
     require(want == "enabled" and mode == "blocking")
     def inline(row):
         return type(row) is dict and "$action" not in row and "$ref" not in row
+    def flags(obj,keys):
+        if type(obj) is not dict: return "-"
+        def value(k):
+            if not k in obj: return "M"
+            if obj[k] is True: return "T"
+            if obj[k] is False: return "F"
+            if obj[k]=="true": return "Y"
+            if obj[k]=="false": return "N"
+            return "X"
+        return "".join(value(k) for k in keys.split())
+    def focus(rows,key,val):
+        if type(rows) is list:
+            matches=[r for r in rows if type(r) is dict and str(r.get(key))==val]
+            if len(matches)==1: return matches[0]
+        return None
     stage = policy.get("signature-settings")
-    require(inline(stage) and stage.get("signatureStaging") is True)
+    block = policy.get("blocking-settings")
+    vio=focus(block.get("violations"),"name","VIOL_ATTACK_SIGNATURE") if inline(block) else None
+    sig=focus(policy.get("signatures"),"signatureId","200000001")
+    diagnostic=" ".join(["FIELDS",flags(stage,"signatureStaging"),flags(vio,"alarm block"),flags(sig,"inPolicy performStaging enabled alarm block")])
+    def verify(ok):
+        if not ok:
+            print(diagnostic)
+            sys.exit(70)
+    verify(inline(stage) and stage.get("signatureStaging") is True)
     blocking = policy.get("blocking-settings")
-    require(inline(blocking) and type(blocking.get("violations")) is list)
+    verify(inline(blocking) and type(blocking.get("violations")) is list)
     violations = blocking["violations"]
-    require(all(inline(v) for v in violations))
+    verify(all(inline(v) for v in violations))
     matches = [v for v in violations if v.get("name") == "VIOL_ATTACK_SIGNATURE"]
-    require(len(matches) == 1 and matches[0].get("block") is True and matches[0].get("alarm") is True)
+    verify(len(matches) == 1 and matches[0].get("block") is True and matches[0].get("alarm") is True)
     overrides = policy.get("signatures")
-    require(type(overrides) is list and all(inline(v) for v in overrides))
+    verify(type(overrides) is list and all(inline(v) for v in overrides))
     ids = [str(v.get("signatureId")) for v in overrides]
-    require(all(all(c in '0123456789' for c in i) and i.isdigit() and not i.startswith("0") and len(i) <= 10 and int(i) <= 4294967295 for i in ids))
-    require(len(ids) == len(set(ids)) and "200000001" in ids)
+    verify(all(all(c in '0123456789' for c in i) and i.isdigit() and not i.startswith("0") and len(i) <= 10 and int(i) <= 4294967295 for i in ids))
+    verify(len(ids) == len(set(ids)) and "200000001" in ids)
     rule = overrides[ids.index("200000001")]
-    require(rule.get("inPolicy") is True or rule.get("inPolicy") == "true")
-    require(rule.get("performStaging") is False)
-    require(all(rule.get(k) is True for k in ("enabled", "alarm", "block")))
+    verify(rule.get("inPolicy") is True or rule.get("inPolicy") == "true")
+    verify(rule.get("performStaging") is False)
+    verify(all(rule.get(k) is True for k in ("enabled", "alarm", "block")))
 `;
- return source.replace(position,()=>projection+position);
+ return source.replace(position,()=>projection+position).replace('  44|45|49|', '  70) [[ $marker =~ ^FIELDS[[:space:]][MTFYNX-][[:space:]][MTFYNX-]{1,2}[[:space:]][MTFYNX-]{1,5}$ ]] && echo "$marker";exit 70;;\n  44|45|49|');
 }
 function section(name,from,to){
  const source=read(name);
@@ -137,8 +160,9 @@ export async function wafSignatureTrial(guest,confirm,reference){
  const next=async()=>(await lines.next()).value;
  try{
   const event=async()=>{
-   const message=await next();
-   if(typeof message==='string'&&/^HOLD (?:CATALOG_HELPER|JSON_LOAD|VENDOR|IMPORT|INVERSE|EXPORT|EFFECTIVE)$/.test(message))
+   let message=await next();
+   if(typeof message==='string'&&/^FIELDS [MTFYNX-] [MTFYNX-]{1,2} [MTFYNX-]{1,5}$/.test(message)){console.error(message);message=await next()}
+   if(typeof message==='string'&&/^HOLD (?:CATALOG_HELPER|JSON_LOAD|VENDOR|IMPORT|INVERSE|EXPORT(?: [0-9]{1,3} [01])?|MODE|EFFECTIVE)$/.test(message))
     console.error('WAF signature',message);
    return message;
   };
