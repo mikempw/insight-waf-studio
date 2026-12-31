@@ -55,6 +55,8 @@ test('every singleton binds the task, single command, exact prior, exact mutatio
   assert.deepEqual(op.parse(command),{object:op.kind,value:op.value});
   assert.deepEqual(operations.filter(x=>x.parse(command)),[op]);
   assert.equal(op.validUndo(op,undo),true);
+  assert.equal(op.validUndo(op,undo,before),true);
+  assert.equal(op.validUndo(op,undo,after),false);
   assert.equal(op.readback(op,after,before),true);
   assert.equal(op.readback(op,before,before),false);
   assert.equal(op.readback(op,after,after),false);
@@ -69,6 +71,7 @@ test('every singleton binds the task, single command, exact prior, exact mutatio
     'other block {\n'+before+'}\n','sys dns { description "unterminated }\n'+before,
     before.replace(' { ',' { credential secret '),before.replace(' { ',' { '+original.get(op)+' ')]){
    assert.throws(()=>op.inverse(op,bad));
+   assert.equal(op.validUndo(op,undo,bad),false);
    assert.equal(op.readback(op,after,bad),false);
   }
   for(const bad of [null,'',op.value+';',op.value+'\n',op.value+' } {',op.value+' extra',{}]){

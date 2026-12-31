@@ -1,0 +1,41 @@
+{
+  "version": "1.07",
+  "slot": 1,
+  "source": "f1ac816ea2957e2172a0d376e08d09a69d9791e5",
+  "grant": "f57f92710557ad2ee002e7d78574ca6c00951adb80ed0dac3d80d3bb47754f4b",
+  "trial": "d4c1dee998efbc8e342a921a568ec4d554deedcbfb83d294ea536d8e400ff7d0",
+  "disposableCopy": true,
+  "request": {
+    "result": "OBSERVED",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "prior": "asm,ltm",
+    "requested": "apm,asm,cgnat,fps,ltm,pem",
+    "forward": "85d0cf7072cfd200bdce874f3ae375c201db2a3d7bcf75e064cdb414abdeb774",
+    "inverse": "50c1e6cb65801588aa7713aaaecfa072a4ec1f4d53794cc7e784b782e5f70a60",
+    "validatedAndDiscarded": 3,
+    "provisioningVerified": false,
+    "rollbackVerified": false,
+    "productionApproved": false,
+    "deploymentEnabled": false,
+    "status": "REQUESTED"
+  },
+  "readiness": {
+    "config": true,
+    "license": true,
+    "provision": true
+  },
+  "prompt": "ModuleNotLicensed::Active",
+  "logCode": "01010044:5",
+  "reportedFeature": "pem",
+  "verdict": "BLOCKED_BEFORE_VALIDATION",
+  "objectVerdicts": 0,
+  "failedSurveyAttempts": 3,
+  "restoration": {
+    "originalDiskUnchanged": true,
+    "originalStarted": true,
+    "baselineMatchedExceptBoot": true,
+    "managementRestored": true,
+    "temporaryStorageRemoved": true
+  }
+}

@@ -1,0 +1,181 @@
+{
+  "version": "1.07",
+  "trials": [
+    {
+      "source": "ff7130162f613e9e84eab91019fdb47eba5e6894",
+      "slot": 1,
+      "disposableCopy": true,
+      "grant": "612b27cc0b71d496a9ce0b00e8740e350d225789fa69907cae3a436ed1b875c7",
+      "trial": "ce2fe2623d77b3740916f912bdd78284cd3120bd8230cb08b0ca755d6e04d432",
+      "started": 1798599953686,
+      "guards": [
+        1798599958928,
+        1798599972730,
+        1798599990374,
+        1798600000359
+      ],
+      "finished": 1798600006935,
+      "grantClosed": true,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "status": "RESTORED",
+        "family": "rule",
+        "scope": "d1e5c13079decce38acdfec8705656f3623f40e7a777e461750faafe2bd7e071",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "asm,ltm",
+        "disposableCopy": true,
+        "proposal": "4e2bc396dfc90045ed86dffa79e730b07dd5d401e735c05bb47b8d284bcaea24",
+        "inverse": "b06726456e5fa9d45691b23fd5efd83bb0cc37a7c4863cc0f38122fcbb5bc6e8",
+        "events": [
+          "READY CREATE",
+          "READBACK",
+          "INVERSE_VALIDATED",
+          "READY DELETE",
+          "RESTORED"
+        ],
+        "missingDelete": "REJECTED 01020036:3",
+        "combined": "MERGE_ONLY",
+        "postStateInverse": "CLEAN",
+        "cleanup": true,
+        "trafficVerified": false,
+        "productionApproved": false,
+        "deploymentEnabled": false
+      }
+    },
+    {
+      "source": "feefcdd09c334bb974b45c09064987133f953cf2",
+      "slot": 1,
+      "disposableCopy": true,
+      "grant": "659bfc36331ca2fe0db12c230c991ed90aa5d16fdb751c66c4b0791d01f42c06",
+      "trial": "15dfd7924ce143f6fc9003e996be704198e08401e37a33454ad6a8188ae5e532",
+      "started": 1798600989852,
+      "guards": [
+        1798600995135,
+        1798601010998,
+        1798601029960,
+        1798601040931
+      ],
+      "finished": 1798601047556,
+      "grantClosed": true,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "status": "RESTORED",
+        "family": "template",
+        "scope": "e39f3d95e81c31f1ad1d8755a13847dda7d21ef1cbbc504074886aab1c863b1d",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "asm,ltm",
+        "disposableCopy": true,
+        "proposal": "e02de29b6dd04d07b3aa7fa380fe8a18bd50667693e347744a86488d4fa14fd7",
+        "inverse": "5e584cc4d71652c74ebc4bdb8c0f7ba0fe0ddd001de27206120d24f24d27e001",
+        "events": [
+          "READY CREATE",
+          "READBACK",
+          "INVERSE_VALIDATED",
+          "READY DELETE",
+          "RESTORED"
+        ],
+        "missingDelete": "REJECTED 01020036:3",
+        "combined": "MERGE_ONLY",
+        "postStateInverse": "CLEAN",
+        "cleanup": true,
+        "trafficVerified": false,
+        "productionApproved": false,
+        "deploymentEnabled": false
+      }
+    },
+    {
+      "source": "feefcdd09c334bb974b45c09064987133f953cf2",
+      "slot": 2,
+      "disposableCopy": true,
+      "grant": "428bfd2155ef53b13ace3f589783760c1b2ed5dd6863c88b4a9bc33149d74aaa",
+      "trial": "15dfd7924ce143f6fc9003e996be704198e08401e37a33454ad6a8188ae5e532",
+      "started": 1798601602076,
+      "guards": [
+        1798601607419,
+        1798601621515,
+        1798601639445,
+        1798601649761
+      ],
+      "finished": 1798601656409,
+      "grantClosed": true,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "status": "RESTORED",
+        "family": "rule",
+        "scope": "d1e5c13079decce38acdfec8705656f3623f40e7a777e461750faafe2bd7e071",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,ltm",
+        "disposableCopy": true,
+        "proposal": "4e2bc396dfc90045ed86dffa79e730b07dd5d401e735c05bb47b8d284bcaea24",
+        "inverse": "b06726456e5fa9d45691b23fd5efd83bb0cc37a7c4863cc0f38122fcbb5bc6e8",
+        "events": [
+          "READY CREATE",
+          "READBACK",
+          "INVERSE_VALIDATED",
+          "READY DELETE",
+          "RESTORED"
+        ],
+        "missingDelete": "REJECTED 01020036:3",
+        "combined": "MERGE_ONLY",
+        "postStateInverse": "CLEAN",
+        "cleanup": true,
+        "trafficVerified": false,
+        "productionApproved": false,
+        "deploymentEnabled": false
+      }
+    },
+    {
+      "source": "feefcdd09c334bb974b45c09064987133f953cf2",
+      "slot": 2,
+      "disposableCopy": true,
+      "grant": "21ccca7529962c07c6fea7b77e28798d70fb0f723afa70eeb8571767ee191db6",
+      "trial": "15dfd7924ce143f6fc9003e996be704198e08401e37a33454ad6a8188ae5e532",
+      "started": 1798601690471,
+      "guards": [
+        1798601695953,
+        1798601711830,
+        1798601731590,
+        1798601742967
+      ],
+      "finished": 1798601749666,
+      "grantClosed": true,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "status": "RESTORED",
+        "family": "template",
+        "scope": "e39f3d95e81c31f1ad1d8755a13847dda7d21ef1cbbc504074886aab1c863b1d",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,ltm",
+        "disposableCopy": true,
+        "proposal": "e02de29b6dd04d07b3aa7fa380fe8a18bd50667693e347744a86488d4fa14fd7",
+        "inverse": "5e584cc4d71652c74ebc4bdb8c0f7ba0fe0ddd001de27206120d24f24d27e001",
+        "events": [
+          "READY CREATE",
+          "READBACK",
+          "INVERSE_VALIDATED",
+          "READY DELETE",
+          "RESTORED"
+        ],
+        "missingDelete": "REJECTED 01020036:3",
+        "combined": "MERGE_ONLY",
+        "postStateInverse": "CLEAN",
+        "cleanup": true,
+        "trafficVerified": false,
+        "productionApproved": false,
+        "deploymentEnabled": false
+      }
+    }
+  ]
+}

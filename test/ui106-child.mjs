@@ -12,8 +12,23 @@ import {pathToFileURL} from 'node:url';
 import {attendedEndpoint} from './temporal-child.mjs';
 
 const file=name=>pathToFileURL(resolve(name)).href;
-const change='create ltm node /Common/studio_trial_node address 192.0.2.167';
-const undo='delete ltm node /Common/studio_trial_node';
+// This worker is copied next to the operator package. Never accept a
+// command, inverse, path, profile or arbitrary fixture from the browser.
+const fixed={
+ node:['create ltm node /Common/studio_trial_node address 192.0.2.167','delete ltm node /Common/studio_trial_node'],
+ cache:['create ltm dns cache transparent /Common/studio_cache description Regional',
+  'delete ltm dns cache transparent /Common/studio_cache'],
+ resolver:['create ltm dns cache resolver /Common/studio_resolver description Regional',
+  'delete ltm dns cache resolver /Common/studio_resolver'],
+ app:['create sys application service /Common/qa_app template none','delete sys application service /Common/qa_app.app/qa_app'],
+ dos:['create security dos profile /Common/qa_dos description qa','delete security dos profile /Common/qa_dos'],
+ linked:['create apm policy access-policy /Common/qa_access type access-policy\n'+
+  'create apm profile access /Common/qa_ap access-policy /Common/qa_access log-settings add { /Common/default-log-setting }',
+  'delete apm profile access /Common/qa_ap\ndelete apm policy access-policy /Common/qa_access'],
+ filter:['create apm url-filter /Common/qa_filter description qa','delete apm url-filter /Common/qa_filter'],
+ bot:['create security bot-defense profile /Common/qa_bot api-access-strict-mitigation disabled',
+  'delete security bot-defense profile /Common/qa_bot']
+};
 const history=['REVIEWED','DISPATCHING','RETAINED','RESTORING','RESTORED'];
 const delivery=['RETAINED','RESTORED'];
 let phase='bootstrap',tokenPath,tokenFile;
@@ -45,9 +60,13 @@ async function run(){
  assert.equal(JSON.parse(readFileSync('package.json','utf8')).version,'1.0.6');
  const ep=attendedEndpoint({onFault:fail});
  process.stdin.once('end',()=>{if(phase!=='complete')fail()});
- const {platform,port,target}=await ep.receive('platform,port,target');
- assert.ok(['linux','win32','docker'].includes(platform)&&process.platform===(platform==='docker'?'linux':platform));
- assert.ok(Number.isInteger(port)&&port>=1024&&port<=65535&&/^[a-f0-9]{64}$/.test(target));
+ const {platform,port,target,fixture}=await ep.receive('fixture,platform,port,target');
+ const platforms=['win32','linux','docker'];
+ assert.ok(platforms.includes(platform)&&process.platform===(platform==='docker'?'linux':platform));
+ const firstPort=19601+platforms.indexOf(platform)*2;
+ assert.ok([firstPort,firstPort+1].includes(port)&&typeof target==='string'&&/^[a-f0-9]{64}$/.test(target));
+ assert.ok(typeof fixture==='string'&&Object.hasOwn(fixed,fixture));
+ const [change,undo]=fixed[fixture];
 
  // Match the installed controller's identity lookup, including on Windows.
  phase='isolation';
@@ -67,6 +86,12 @@ async function run(){
  assert.equal(controllerDir,join(home,'.insight-studio-controller'));
  assert.equal(enrollmentDir,join(home,'.insight-studio-live'));
  assert.ok(!existsSync(controllerDir)&&!existsSync(enrollmentDir));
+ if(fixture!=='node'){
+  const {planQualification}=await import(file('lib/plan-qualification.mjs'));
+  const {requireBatch107}=await import(file('lib/qualification107.mjs'));
+  assert.ok(planQualification());
+  assert.equal(requireBatch107(change.split('\n'),undo.split('\n')),true);
+ }
  const {hash}=await import(file('lib/live-verify.mjs'));
  const {sshArguments}=await import(file('lib/plan-runtime.mjs'));
  // A synthetic, non-routable enrollment bound to this trial's target digest.
@@ -155,7 +180,7 @@ async function run(){
  const serving=await fetch('http://127.0.0.1:'+port+'/readyz',{redirect:'error',signal:AbortSignal.timeout(3000)});
  assert.ok(serving.ok&&(await serving.json()).serving===true);
  phase='browser';
- await ep.send({type:'browser',port,token});
+ await ep.send({type:'browser',port,token,fixture});
  await waitUntil(status=>!probeActive&&!probes.length&&status.last?.op==='rollback'&&status.last.stage==='RESTORED');
  assert.ok(!actions.length&&!guests.length&&/^[a-f0-9]{64}$/.test(receipt));
  phase='finish';

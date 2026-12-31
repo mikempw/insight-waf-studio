@@ -18,7 +18,9 @@ function sample(module,task){
  const op=extendedOperation(module,task);
  return op.compile(op);
 }
-const fixtureGroups={...fixedGroups,
+import {botDiagnosticProgram,parseBotDiagnostic} from './bot107-diagnostic.mjs';
+import {combinedGroups,combinedWave,combinedBrowserFixture,requireBrowserBatch} from './combined107-exercise.mjs';
+const fixtureGroups={...fixedGroups,...combinedGroups,
  global:['Data center','DNS pool','Wide IP'].map(task=>sample('gtm',task)),
  firewall:['Address list','Rule list','Firewall policy'].map(task=>sample('afm',task)),
  reports:[sample('avr','Analytics profile'),sample('security','Logging profile')],
@@ -27,16 +29,16 @@ import {wizardHttp} from './attended-http.mjs';
 import {setTimeout as delay} from 'node:timers/promises';
 const check=x=>{if(!x)throw Error('QA_UNCONFIRMED')};
 const snapshot=/^17\.5\.1\.6 0\.0\.25 (?:nominal|minimum|dedicated) Standalone(?: [a-f0-9]{64}){3}$/;
-const waves={global:['global'],firewall:['firewall'],reports:['reports'],names:['names'],empty:['empty'],extended:['extended'],settings:['settings'],mixed:['mixed'],browser:['browser'],core:['service'],edges:['interface','ssl','network','priority']};
+const waves={...Object.fromEntries(Object.keys(combinedGroups).map(w=>[w,[w]])),global:['global'],firewall:['firewall'],reports:['reports'],names:['names'],empty:['empty'],extended:['extended'],settings:['settings'],mixed:['mixed'],browser:['browser'],core:['service'],edges:['interface','ssl','network','priority']};
 export function qaScope(platform,wave){
  return platforms.includes(platform)&&Object.hasOwn(waves,wave)?
   hash(JSON.stringify([platform,wave,waves[wave].map(g=>fixtureGroups[g])])):null;
 }
 function launch({node,folder,storage,platform,child,wave},phase){
- const file=wave==='browser'?'ui106-child.mjs':'qa106-child.mjs';
+ const file=wave==='browser'||combinedBrowserFixture(wave)?'ui106-child.mjs':'qa106-child.mjs';
  // Three dependent commits and three inverse receipts include a full
  // clone identity check at each handoff. Bound this worker separately.
- const limit=['global','firewall','reports'].includes(wave)?650000:402000;
+ const limit=combinedWave(wave)||['global','firewall','reports'].includes(wave)?650000:402000;
  const opts={stdio:['pipe','pipe','pipe'],timeout:limit,windowsHide:true};
  const win=platform==='win32';
  check(child.endsWith('/'+file)&&node.endsWith(win?'/node.exe':'/node'));
@@ -63,7 +65,10 @@ function statistics(guest){
 }
 export async function exercise106(spec,guest,client,confirm,ref,stage,management){
  const {platform,wave}=spec;
- check(qaScope(platform,wave));
+ check(typeof wave==='string'&&qaScope(platform,wave));
+ const fixture=wave==='browser'?'node':combinedBrowserFixture(wave);
+ const ui=!!fixture;
+ if(ui)check(!management&&['1','2'].includes(spec.side));
  const groups=waves[wave].filter(g=>(g==='interface')===!!management);
  check(groups.length);
  const make=await builder();
@@ -74,7 +79,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
    records.push(result);
    return {change,rows:compileProposal(change),result,plan:{format:2,change}};
   });
-  if(['extended','settings','names','empty','reports'].includes(group)){
+  if(combinedWave(group)||['extended','settings','names','empty','reports'].includes(group)){
    for(const p of groupPlans)schedule.push({...p,action:'deploy'},{...p,action:'rollback'});
    continue;
   }
@@ -82,7 +87,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
   for(const p of groupPlans.reverse())schedule.push({...p,action:'rollback'});
  }
  await confirm();
- if(['names','empty','global','firewall','reports'].includes(wave)){
+ if(combinedWave(wave)||['names','empty','global','firewall','reports'].includes(wave)){
   // Keep cold controls separate. No header-dependent diagnostic may
   // substitute for the ordinary service path, or vice versa.
   const first=statistics(guest),samples={};
@@ -160,6 +165,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
    }
    if(mode==='inspect'&&i===2){
     const {undo}=await qualifyTransaction(decodeInventory(line),change,plan.original);
+    if(ui&&fixture!=='node')requireBrowserBatch(wave,change,undo);
     if(!plan.undo)plan.undo=undo;
     check(undo===plan.undo);
    }
@@ -195,7 +201,38 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
   if(terminal==='RETAINED'){check(mode==='deploy');retained.push(current)}
   if(terminal==='RESTORED'&&mode==='rollback')check(retained.pop()?.plan===plan);
  }
- const ui=wave==='browser';
+ // A read-only observer remains bound to this boot and the active HTTP
+ // fixture. A failed APPLY must still fail even when the observer finishes.
+ async function observedBotApply(){
+  await confirm();
+  const observer=openGuest(guest,botDiagnosticProgram(ref,current.plan));
+  const finished=once(observer,'close');
+  const input=createInterface({input:observer.stdout,crlfDelay:Infinity})[Symbol.asyncIterator]();
+  try{
+   check((await input.next()).value==='READY');
+   await confirm();
+   let failure;
+   try{
+    channel.stdin.write('APPLY\n');
+    await frame(false);
+   }catch(error){failure=error}
+   try{
+    await confirm();
+    observer.stdin.end('COMPARE\n');
+    const result=parseBotDiagnostic((await input.next()).value);
+    check((await input.next()).done&&(await finished)[0]===0);
+    console.error('Qualification step bot observation',JSON.stringify(result));
+    check(result.profile==='PINNED'&&!result.normalizedChanged);
+   }catch(error){
+    console.error('Qualification step bot observer unconfirmed');
+    throw failure??error;
+   }
+   if(failure)throw failure;
+  }finally{
+   if(!observer.stdin.writableEnded)observer.stdin.end();
+   await finished;
+  }
+ }
  const port=19601+platforms.indexOf(platform)*2+Number(spec.side)-1;
  let browser,finished=false,recovering=false;
  const advance=()=>{
@@ -212,7 +249,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
   console.error('Qualification step',marker);
   if(!ui)send({action,change});
  };
- send({platform,target:ref.target,...(ui?{port}:{})});
+ send({platform,target:ref.target,...(ui?{port,fixture}:{})});
  try{
   for await(const line of attendedLines(app,()=>channel)){
    check(line.length<2048&&!complete);
@@ -224,9 +261,10 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
    if(r.type==='confirm')send({ok:true});
    else if(!ui&&r.type==='ready')advance();
    else if(ui&&r.type==='browser'){
-    check(!browser&&r.port===port&&/^[a-f0-9]{64}$/.test(r.token));
+    check(!browser&&typeof r.token==='string'&&/^[a-f0-9]{64}$/.test(r.token)&&
+     same(r,{type:'browser',port,fixture,token:r.token}));
     advance();
-    browser=launchBrowser(port,r.token).then(()=>true,error=>{
+    browser=launchBrowser(port,r.token,fixture).then(()=>true,error=>{
      const reason=/^BROWSER_[A-Z_]{2,32}$/.test(error.message)?error.message:'BROWSER_UNCONFIRMED';
      console.error('Qualification step',reason);
      app.stdin.end();
@@ -234,7 +272,7 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
      return false;
     });
    }else if(ui&&r.type==='ready-to-finish'){
-    check(!finished&&browser&&await browser);
+    check(!finished&&browser&&same(r,{type:'ready-to-finish'})&&await browser);
     check(!channel&&!opens.length&&!verbs.length&&!phases.length&&!schedule.length&&current.action==='rollback');
     finished=true;
     send({finish:true});
@@ -269,8 +307,12 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
     check(readiness===(verb==='RETAIN'?'REVERSIBLE':'READY'));
     if(verb!=='RESTORE')check(current.result.samples.every((value,i)=>value===(management?'MANAGEMENT':
      (i===2&&current.result.group==='priority'?'B':'A').repeat(16))));
-    channel.stdin.write(verb+'\n');
-    await frame(verb!=='APPLY');
+    if(verb==='APPLY'&&current.change===combinedGroups['only-bot-strict'][0]){
+     await observedBotApply();
+    }else{
+     channel.stdin.write(verb+'\n');
+     await frame(verb!=='APPLY');
+    }
     if(ui&&verb==='RETAIN'){check(!opens.length&&!verbs.length&&!phases.length);current=null;advance()}
    }else if(r.type==='probe'){
     check(phases.length&&r.phase===phases.shift());
@@ -297,8 +339,8 @@ export async function exercise106(spec,guest,client,confirm,ref,stage,management
     current=null;
    }else if(r.type==='complete'){
     if(ui){
-     check(finished&&same(r.history,['REVIEWED','DISPATCHING','RETAINED','RESTORING','RESTORED'])&&
-       same(r.delivery,['RETAINED','RESTORED']));
+     check(finished&&same(r,{type:'complete',history:['REVIEWED','DISPATCHING','RETAINED','RESTORING','RESTORED'],
+       delivery:['RETAINED','RESTORED']}));
      Object.assign(current.result,{history:r.history,delivery:r.delivery,signOut:true});
      current=null;
     }

@@ -1,0 +1,55 @@
+{
+  "version": "1.07",
+  "row": 43,
+  "platform": "17.5.1.6",
+  "build": "0.0.25",
+  "records": [
+    {
+      "source": "7c461442afd6fbdb9508c186ca3019c2ed7d4401",
+      "trial": "e8954ff2c9911ba977676c5b86ec80df1a2862eee9e8b8a1ffabca62fe2a6a79",
+      "slot": 2,
+      "started": 1798731932944,
+      "step": "level-lifecycle",
+      "status": "UNCONFIRMED",
+      "exit": 109,
+      "preparatoryRestart": false,
+      "observedLevel": "minimum",
+      "prompt": "REBOOT REQUIRED",
+      "asmRunning": false,
+      "unchangedStartupPair": true,
+      "sameBootDuringLevelTrial": true,
+      "residualRowsAfterNominalProjection": null,
+      "grantClosed": true,
+      "inverseSubmitted": false,
+      "rollbackVerified": false,
+      "originalDiskRestored": true,
+      "temporaryCopyRemoved": true
+    },
+    {
+      "source": "7437cd40478debce791791e58081f5fe5cf0883c",
+      "trial": "764417e75ac64e359a7d1ab93d9f1fb36e78f65c27575121fd9d6969b7ea4825",
+      "slot": 2,
+      "started": 1798735039487,
+      "step": "level-lifecycle",
+      "status": "UNCONFIRMED",
+      "exit": 109,
+      "preparatoryRestart": true,
+      "observedLevel": "minimum",
+      "prompt": "Active",
+      "asmRunning": true,
+      "unchangedStartupPair": true,
+      "sameBootDuringLevelTrial": true,
+      "residualRowsAfterNominalProjection": [
+        "raw",
+        "sslKeys"
+      ],
+      "grantClosed": true,
+      "inverseSubmitted": false,
+      "rollbackVerified": false,
+      "originalDiskRestored": true,
+      "temporaryCopyRemoved": true
+    }
+  ],
+  "paired": false,
+  "deploymentEnabled": false
+}

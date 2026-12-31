@@ -59,6 +59,10 @@ test('RC.93 shortage arithmetic and RC.94 discarded capacity controls never esta
  assert.equal(report.status,'REVIEW');
  assert.equal(report.changes.length,3);
  assert.match(report.restore[0],/cgnat to none/);
+ assert.match(report.restore.join(' '),/empty sys provision cgnat/);
+ assert.match(report.warnings.join(' '),/REBOOT REQUIRED/);
+ assert.equal(report.rollbackVerified,false);
+ assert.ok(!run(provision,{}).warnings.some(w=>w.includes('REBOOT REQUIRED')));
  assert.match(report.warnings.join(' '),/discarded/);
 });
 
@@ -73,6 +77,46 @@ test('provisioning blocks hidden dependencies, omitted preimages, conflicting mo
  for(const key of ['restartWindow','recoveryPoint'])block(provision,{[key]:false},/restart window/);
  for(const patch of [{requested:{vcmp:'nominal'}},{requested:{asm:'custom'}},{inUse:['asm','asm']},
   {availableMiB:-1},{requiredMiB:'ample'},{licensed:['all']},{recoveryPoint:'yes'}])assert.throws(()=>run(provision,patch));
+});
+
+test('SWG and URLDB switches remove the active module first in either direction, including rollback',()=>{
+ for(const [from,to] of [['swg','urldb'],['urldb','swg']]){
+  const current={ltm:'nominal',apm:'nominal',[from]:'nominal',[to]:'none'};
+  for(const requested of [{[to]:'nominal',[from]:'none'},{[from]:'none',[to]:'nominal'}]){
+   const report=run(provision,{current,requested,licensed:['ltm','apm','swg','urldb'],inUse:['ltm']});
+   assert.equal(report.status,'REVIEW');
+   assert.deepEqual(report.changes,[from+' from nominal to none',to+' from none to nominal']);
+   assert.deepEqual(report.restore.slice(0,2),[
+    'Restore '+to+' to none and check its original stanza.',
+    'Restore '+from+' to nominal and check its original stanza.'
+   ]);
+  }
+  const patch={current:{ltm:'nominal',apm:'nominal',[to]:'none'},requested:{[to]:'nominal'},
+   licensed:['ltm','apm','swg','urldb'],inUse:['ltm']};
+  block(provision,patch,/original SWG and URLDB/);
+  block(provision,{...patch,current:{...current,[to]:'minimum'},requested:{[from]:'none'}},/01071ad3/);
+  block(provision,{...patch,current,requested:{[to]:'nominal'}},/01071ad3/);
+ }
+});
+
+test('SWG stays within APM availability during a switch and its restoration',()=>{
+ const scope={licensed:['ltm','apm','swg','urldb'],inUse:['ltm']};
+ const a={ltm:'nominal',apm:'none',swg:'none',urldb:'minimum'};
+ const b={ltm:'nominal',apm:'nominal',swg:'nominal',urldb:'none'};
+ for(const [current,requested,order] of [
+  [a,{swg:'nominal',apm:'nominal',urldb:'none'},['urldb','apm','swg']],
+  [b,{urldb:'minimum',apm:'none',swg:'none'},['swg','apm','urldb']]
+ ]){
+  const report=run(provision,{...scope,current,requested});
+  assert.equal(report.status,'REVIEW');
+  assert.deepEqual(report.changes.map(s=>s.split(' ')[0]),order);
+  assert.deepEqual(report.restore.slice(0,3).map(s=>s.split(' ')[1]),[...order].reverse());
+ }
+ block(provision,{...scope,current:{...b,apm:'none'},requested:{swg:'none'}},/APM/);
+ block(provision,{...scope,current:b,requested:{apm:'none'}},/APM/);
+ const disable={...scope,current:{ltm:'nominal',apm:'nominal'},requested:{apm:'none'}};
+ block(provision,disable,/original SWG level/);
+ assert.equal(run(provision,{...disable,current:{...disable.current,swg:'none'}}).status,'REVIEW');
 });
 
 test('management checks both return paths, address collisions, static gateway and console recovery',()=>{
@@ -92,6 +136,26 @@ test('management checks both return paths, address collisions, static gateway an
  for(const address of ['192.0.2.10/32','192.0.2.15/31','192.0.2.100/00','192.0.2.5','192.0.002.10/24','127.0.0.1/8','224.0.0.1/24','2001:db8::1/64'])
   assert.throws(()=>run(management,{proposed:{...current,address}}));
  assert.throws(()=>run(management,{proposed:{...current,password:'bad'}}));
+});
+
+test('disabling a module requires entitlement to restore it, even with no active consumers',()=>{
+ const change={requested:{asm:'none'},inUse:['ltm'],licensed:['ltm']};
+ block(provision,change,/asm entitlement.*restor/);
+ assert.equal(run(provision,{...change,licensed:['ltm','asm']}).status,'REVIEW');
+});
+
+test('management migration preserves the current address and gateway for recovery',()=>{
+ const {proposed}=management.example;
+ block(management,{proposed:{...proposed,address:'192.0.2.1/24',gateway:'192.0.2.2'}},/original gateway/);
+ block(management,{proposed:{...proposed,gateway:'192.0.2.10'}},/original management address/);
+ assert.equal(run(management,{proposed:{...proposed,gateway:'192.0.2.2'}}).status,'REVIEW');
+});
+
+test('manual sync and failover exclude protected system groups and non-floating traffic',()=>{
+ for(const group of ['/Common/device_trust_group','/Common/datasync-global-dg'])
+  block(sync,{group},/system group/);
+ block(failover,{group:'/Common/traffic-group-local-only'},/floating/);
+ assert.equal(run(failover,{group:'/Common/traffic-group-1'}).status,'REVIEW');
 });
 
 test('configuration sync rejects conflicting edits and never recommends restoring by reverse sync',()=>{
@@ -139,4 +203,28 @@ test('failover checks continuity only when required or mirrored, while always ch
   assert.equal(run(failover,{measurement:{...observed,...patch}}).status,'BLOCK');
  assert.throws(()=>run(failover,{measurement:{...observed,failures:11}}));
  assert.throws(()=>run(failover,{measurement:{...observed,sessionSurvived:1}}));
+});
+
+test('an unsaved module reversal that looked ready did not survive the second copy restart',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const r=JSON.parse(readFileSync(new URL('../evidence/routing-107-restart.json',import.meta.url)));
+ assert.equal(r.slot,2);
+ assert.equal(r.disposableCopy,true);
+ assert.deepEqual(r.requests.map(x=>[x.prior,x.requested,x.result,x.rollbackVerified,x.grantClosed]),[
+  ['apm,ltm','gtm,ltm','REQUESTED',false,true],['gtm,ltm','apm,ltm','REQUESTED',false,true]
+ ]);
+ const [a,b]=r.requests;
+ assert.equal(a.inverse,b.forward);
+ assert.equal(a.forward,b.inverse);
+ assert.ok(a.finished<b.started);
+ assert.deepEqual(r.observed,{initial:'apm,ltm',provisioned:'gtm,ltm',reversed:'apm,ltm',restart:'gtm,ltm',
+  repeatAfterRestart:true,reversedRunningMatched:false,emptyGtmStanza:true,changedCategories:['sslKeys','provisioning'],
+  baseAndCommonFilesMatched:true,explicitSave:false,restoredAcrossBoot:false});
+ const apm={apm:'nominal',gtm:'none'},gtm={apm:'none',gtm:'nominal'};
+ for(const [prior,requested] of [[apm,gtm],[gtm,apm]]){
+  const report=run(provision,{current:{ltm:'nominal',swg:'none',...prior},requested,licensed:['apm','gtm','ltm']});
+  assert.match(report.blockers.join(' '),/no confirmed restart recovery/);
+  assert.match(report.restore.join(' '),/empty sys provision gtm/);
+ }
+ assert.doesNotMatch(run(provision).warnings.join(' '),/reversing the switch/);
 });

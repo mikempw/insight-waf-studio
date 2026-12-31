@@ -144,7 +144,7 @@ for(const c of cases)test(c.kind+' guest hash retains sibling fields and non-tar
  const drift=c.drift?c.drift+group+sibling:applied.replace(group,group.replace('sync-only','sync-failover'));
  const status_drift=applied.replace('status true','status false');
  assert.notEqual(status_drift,applied);
- const result=spawnSync(bash,['--noprofile','--norc','-c',script],{
+ const result=spawnSync(bash,['--noprofile','--norc','-s'],{input:script+'\n',
   env:{...process.env,keys,extension_kind:c.kind,extension_name:row.object,prior,applied,drift,status_drift},
   encoding:'utf8',timeout:30000,windowsHide:true
  });
@@ -156,7 +156,7 @@ test('APM partition accounts for precisely the two stock sandboxes on creation',
  const c=cases.find(c=>c.kind==='auth partition');
  const prior=c.base+block('sys example','status true');
  const applied=prior+"apm resource sandbox qa_studio/citrix-client-package {\n    base-uri /qa_studio/public/citrix\n    description \"Sandbox for Citrix client package files\"\n    partition qa_studio\n}\napm resource sandbox qa_studio/hosted-content {\n    base-uri /qa_studio/public/share\n    description \"Sandbox for static contents\"\n    partition qa_studio\n}\nauth partition qa_studio { }\nsys folder qa_studio {\n    device-group none\n    inherited-devicegroup true\n    inherited-traffic-group true\n    traffic-group Common/traffic-group-1\n}\n";
- const invoke=patch=>spawnSync(bash,['--noprofile','--norc','-c',script],{
+ const invoke=patch=>spawnSync(bash,['--noprofile','--norc','-s'],{input:script+'\n',
   env:{...process.env,keys:'auth partition qa_studio|sys folder qa_studio',extension_kind:c.kind,
    extension_name:'qa_studio',profile:'apm',prior,applied,drift:applied+'sys extra { }\n',
    status_drift:applied.replace('status true','status false'),...patch},

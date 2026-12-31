@@ -1,8 +1,10 @@
-import {renderExercise} from './operation-exercise.mjs';
+import {renderExercise,previewDeclaration,usesDeclaration} from './operation-exercise.mjs';
 import {comparisonFor,taskComparison} from './task-comparison.mjs';
 import {planActions} from './plan-actions.mjs';
+import {listener107Panel} from './listener-scope107.mjs';
 import {surveyReview,moduleRequirement,moduleGuidance} from './survey-review106.mjs';
 import {extendedOperation,extendedQualified,moduleScoped,moduleProfile} from './extended-operations.mjs';
+import {ve107Form,ve107Proposal,ve107Profile,ve107Requirement,ve107Levels,file107Profile} from './ve-scope107.mjs';
 import {declarationReview} from './declaration-review.mjs';
 import {recordedBatch,editorRows,profileRows,routeRows} from './recorded-batches.mjs';
 import {generatedRecovery,boundRecovery,combinedConstraint} from './rollback-evidence.mjs';
@@ -396,6 +398,27 @@ export function contract(module,task){
    mcp:modeled&&spec[3]!=='attach-tls'&&(module==='ltm'||(module==='ssl'&&spec[3]==='destination'))?['bigip_lab_inspect','bigip_lab_validate_transaction']:[],apply:false};
 }
 export function prepare(edits,levels=new Map()){
+ if(edits.some(edit=>edit.ve107!==undefined||Object.hasOwn(edit,'file107'))){
+  const form=ve107Proposal(edits);
+  if(!form)return {changes:[],holds:['Choose one fixed configuration without edits or additional tasks. Keep the access policy and profile together, in that order.'],rollbackOrder:[]};
+  const holds=ve107Levels(levels,form)?[]:['Check provisioning. '+(form.requirement??ve107Requirement)];
+  const profile=file107Profile(form.family);
+  const reviewDependencies=profile??(form.merge||form.family==='attach'?ve107Profile.filter(id=>id==='ltm'||levels.get(id)==='nominal'):ve107Profile);
+  const changes=[];
+  for(const [i,{module,task,object,value}] of form.rows.entries()){
+   const adapter={...contract(module,task),extension:true,mode:'fixed',reviewDependencies,
+    rollback:'The controller must check recovery for the enrolled target.'};
+   changes.push({module,task,object,value,key:module+' / '+task+' / '+object,
+    adapter,dependsOn:i?[changes[0].key]:[],...(form.family==='ldap'?
+     {previewFormat:'Detached LDAP test',preview:form.preview,command:null,rollbackPreview:form.undo,requirement:form.requirement}:form.family==='wafsig'?
+     {previewFormat:'Policy JSON',preview:form.preview,command:null,rollbackPreview:form.undo,requirement:form.requirement}:form.family==='wafgraph'?
+     {previewFormat:'Two stages',preview:form.preview,command:null,rollbackPreview:form.undo,requirement:form.requirement}:form.merge?
+     {previewFormat:'bigip.conf',preview:form.merge,command:null,rollbackPreview:form.undo,requirement:form.requirement}:
+     {preview:form.commands[i],command:holds.length?null:form.commands[i],
+      ...(['attach','udp','waft'].includes(form.family)?{rollbackPreview:form.undo,requirement:form.requirement}:{})})});
+  }
+  return {changes,holds,rollbackOrder:changes.map(r=>r.key).reverse()};
+ }
  const rowsCreated=new Set(),holds=[],byKey=new Map(),ordered=[],seen=new Set();
  const extensionKeys=new Set();
  if(['swg','urldb'].every(id=>edits.some(e=>e.module===id))){
@@ -408,8 +431,8 @@ export function prepare(edits,levels=new Map()){
    const key=module+' / '+task+' / '+object;
    let command=null,preview=null;
    if(op){
-     try{preview=compileStep(input)}catch(e){holds.push(task+' · '+e.message)}
-     if(adapter.mode==='candidate')holds.push(task+' · Preview only. '+extensionHold(op));
+     try{preview=previewDeclaration(input)??compileStep(input)}catch(e){holds.push(task+' · '+e.message)}
+     if(adapter.mode==='candidate'||usesDeclaration(input))holds.push(task+' · Preview only. '+extensionHold(op));
      else if(module==='urldb'&&task==='Database settings'&&value==='true')
        holds.push('Automatic updates can only be re-enabled by restoring a previously enabled schedule. Choose false to review a new change.');
      else if(preview)command=preview;
@@ -445,7 +468,7 @@ export function prepare(edits,levels=new Map()){
       (levels.has('asm')&&levels.has('apm')&&levels.get('asm')===levels.get('apm')))
      holds.push('Check provisioning. This task requires nominal LTM plus either ASM or APM alone.');
    }
-   const row={key,module,task,object,value,port,address,profile,inventoryLevel,command,...(op?{preview}:{}),adapter,dependsOn:requires?[requires]:[]};
+   const row={key,module,task,object,value,port,address,profile,inventoryLevel,command,...(op?{preview}:{}),...(preview&&usesDeclaration(input)?{previewFormat:'bigip.conf'}:{}),adapter,dependsOn:requires?[requires]:[]};
    byKey.set(key,row);return row;
  });
  const vlans=new Map(),ports=new Set(),profiles=new Map();
@@ -728,12 +751,20 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
      }
      next('Review change',()=>{quick=guidedEdits(goal,data);go(5)});
    }else if(step===0){
+     const fixed=ve107Proposal(edits);
      if(!current&&!edits.length)content.append(btn('Guided tasks',()=>{
        if((targets||url||strategy!==strategies[0]||model!=='Offline only')&&!confirm('Reset deployment and repository options for offline setup?'))return;
        strategy=strategies[0];model='Offline only';targets=url='';simple=true;go(0);
      }));
-     if(current)content.append(btn('Resume unfinished edit',()=>go(1)));
-     if(edits.length){
+     if(current&&!fixed)content.append(btn('Resume unfinished edit',()=>go(1)));
+     if(fixed){
+       content.append(el('h3','Fixed configuration'),el('p',fixed.scope),el('pre',fixed.preview??fixed.merge??fixed.change));
+       if(fixed.merge||['udp','waft','wafgraph','wafsig','ldap'].includes(fixed.family))content.append(el('p','Recovery after creation'),el('pre',fixed.undo));
+       if(fixed.family==='attach')content.append(el('p','Rollback after attachment'),el('pre',fixed.undo));
+       content.append(el('p',fixed.requirement??ve107Requirement),btn('Remove fixed configuration',()=>{edits=[];discardCheck();draw()}));
+       if(current)note('Your earlier draft is saved in this tab. Remove the fixed configuration to resume it.');
+       next('Continue to dry run',()=>go(2));
+     }else if(edits.length){
        for(const x of edits){
          const row=el('div');row.className='planRow';row.append(el('strong',x.module.toUpperCase()+' · '+x.task+' · '+x.object),
          btn('Edit',()=>{current={...x,index:edits.indexOf(x)};go(1)}),btn('Remove',()=>{const i=edits.indexOf(x);edits.splice(i,1);
@@ -748,6 +779,7 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
      d.append(el('summary','Load module inventory from list sys provision'),area,btn('Read inventory',()=>{
        const v=provision(area.value);assert(v.size,'No sys provision blocks found.');levels=v;draw();
      }));content.append(d);
+     if(!fixed){
      const search=field('Find a module or task','',()=>{},null,'Virtual server, APM, system…');
      const grid=el('div');grid.className='moduleGrid';
      const count=el('div');count.className='moduleCount';count.setAttribute('aria-live','polite');
@@ -769,6 +801,7 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
      };
      search.oninput=populate;populate();
      content.append(btn('Another module',()=>{current={module:'other',label:'Additional module',tasks:['Configuration change'],task:'Configuration change',object:'',value:''};go(1)}));
+     }
    }else if(step===1){
      const c=current;
      field('Task',c.task,task=>{
@@ -782,6 +815,23 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
      const spec=specFor(c.module,c.task);
      const op=extensionFor(c.module,c.task);
      const waf=c.module==='asm'&&c.task==='WAF policy';
+     const fixed=ve107Form(c.module,c.task);
+     if(fixed){
+      const panel=el('details');panel.className='planVerify';
+      panel.append(el('summary','Fixed configuration tested on both VEs'),el('p',fixed.scope),el('p',fixed.requirement??ve107Requirement),
+       el('p',fixed.family==='ldap'?'Use only this fixed test. Keep directory credentials out of the plan.':fixed.family==='wafsig'?'Only the fixed JSON below is imported. Your editable WAF draft stays separate.':fixed.family==='wafgraph'?'Studio checks the transparent policy before attaching the service. Your draft stays separate.':fixed.merge?'Studio will merge only the configuration file shown here. Your editable draft stays separate.':
+        'This option uses only the commands shown here. Your editable draft stays separate.'),
+       el('pre',fixed.preview??fixed.merge??fixed.change),el('p',fixed.family==='attach'?'Rollback after attachment':'Recovery after creation'),el('pre',fixed.undo));
+      if(fixed.separate&&!['waft','wafgraph','wafsig','ldap'].includes(fixed.family))
+       panel.append(el('p','MCPD rejected creation and removal together. The lab verified removal separately after creation.'));
+      if(edits.length)panel.append(el('p','Start an empty plan to review this configuration on its own.'));
+      else panel.append(btn('Add fixed configuration',()=>{
+       assert(view===revisionView&&current===c&&!edits.length&&ve107Proposal(fixed.rows)===fixed,
+         'Reopen the task and check the fixed commands.');
+       edits=[...fixed.rows];discardCheck();go(0);
+      }));
+      content.append(panel);
+     }
      if(c.module==='vcmp')note('vCMP requires compatible physical hardware. A Virtual Edition cannot host a guest or allocate hardware slots.');
      taskComparison({module:c.module,task:c.task,content,el,drafts:declarationDrafts,work,dialog,$,download});
      const statistics=c.module==='analytics'&&c.task==='Statistics';
@@ -813,14 +863,24 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
        if(c.module==='urldb'&&c.task==='Database settings')note('Choose false to pause automatic URL database updates. The controller checks that updates are enabled first and restores that setting on rollback.');
        if(c.module==='auth'&&c.task==='Partition')note('Only a new empty partition with the default route domain is eligible. No user, role or access settings are changed.');
        if(c.module==='cm')note('Only empty groups are covered. Membership, synchronization and failover are excluded.');
+       const declaration=usesDeclaration(c);
+       const save=declaration?btn('Download declaration for offline review',()=>{
+         const text=previewDeclaration(c);
+         assert(text&&text===preview.textContent,'Reopen this task and check the fields.');
+         download('studio-review.conf',text,'text/plain');
+       }):null;
        const preview=el('pre');
        preview.className='commandPreview';preview.setAttribute('aria-live','polite');
        const refresh=()=>{
+         if(save)save.disabled=true;
          if(!c.object||!c.value||(op.addressLabel&&!c.address)){
-           preview.textContent='Complete the fields to preview the command.';
+           preview.textContent=declaration?'Complete the fields to preview the declaration.':'Complete the fields to preview the command.';
            return;
          }
-         try{preview.textContent=compileStep(c)||'No command is available for this task.'}
+         try{
+           preview.textContent=previewDeclaration(c)??compileStep(c)??'No command is available for this task.';
+           if(save)save.disabled=false;
+         }
          catch(e){preview.textContent=e.message}
        };
        const update=key=>v=>{c[key]=v;invalidate();refresh()};
@@ -833,11 +893,16 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
          c.object=op.object;c.value=op.value;
          if(op.addressLabel)c.address=op.address;
          draw();
-       }),el('h3','Command preview'),preview);
+       }),el('h3',declaration?'Configuration file preview':'Command preview'),preview);
+       if(save){
+         note('This file is for offline review. Your draft has no appliance verdict or verified rollback.');
+         content.append(save);
+       }
        const invalidate=renderExercise({content,el,op,read:()=>({
         module:c.module,task:c.task,object:c.object,value:c.value,address:c.address
        })});
        refresh();
+       if(c.module==='gtm'&&c.task==='DNS listener')content.append(listener107Panel({el,btn}));
      }else{
        if(c.label==='Additional module')field('Module identifier',c.module==='other'?'':c.module,v=>c.module=v.toLowerCase(),null,'Module name');
        if(!spec)note('Describe the change without secrets. Use the separate declaration check below to inspect configuration syntax. Deployment remains blocked.');
@@ -883,16 +948,27 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
      }
    }else if(step===2){
      const local=globalThis.document?.documentElement?.dataset?.edition==='offline';
+     const fixed=ve107Proposal(edits);
+     const file=fixed?.merge;
      field('Strategy (planning only)',strategy,v=>{strategy=v;model=v===strategies[2]?'Offline then isolated VE':'Offline only';draw()},local?strategies.filter(v=>v!==strategies[2]):strategies);
      if(!local&&strategy!==strategies[2])field('Verification mode',model,v=>model=v,['Offline only','Offline then isolated VE']);
-     note(local?'All checks run locally. Target and rollout choices are saved as planning details only.':'Every executable change requires a verified rollback. The isolated VE checks supported LTM transactions only. For live review, select Single device on an enrolled controller.');
+     if(file)note(local?'You can preview the file and rollback here. Checking the file on a device requires an enrolled controller.':
+      'Choose Single device and Offline only to preview this file, then request an MCPD check on the enrolled BIG-IP. The isolated VE transaction check cannot verify merge files.');
+     else if(fixed?.family==='ldap')note('Choose Single device and Offline only for a preview. A live controller must verify the detached server. This does not check directory access.');
+     else if(fixed?.family==='wafsig')note('This fixed JSON import needs an enrolled controller. Choose Single device and Offline only to preview it. The offline model covers policy removal only.');
+     else if(fixed?.family==='wafgraph')note('This two-stage example requires an enrolled controller. Choose Single device and Offline only to preview the change before requesting a live review.');
+     else if(fixed?.family==='attach')note(local?'Preview the attachment and its rollback here. A live review requires an enrolled controller.':
+      'Choose Single device and Offline only to preview the attachment. At review, check the existing listener and iRule on the enrolled BIG-IP.');
+     else note(local?'All checks run locally. Target and rollout choices are saved as planning details only.':'Every executable change requires a verified rollback. The isolated VE checks supported LTM transactions only. For live review, select Single device on an enrolled controller.');
      next('Choose targets');
    }else if(step===3){
      if(strategy==='Single device'&&livePlans?.())note('For live review, enter the enrolled BIG-IP management address. Studio checks that it matches.');
      if(strategy==='HA group')note('Enter one HA group. Peers and active roles must be independently confirmed.');
      if(strategy==='Canary'||strategy==='Rolling fleet')note('List devices in order, separated by commas. The first device is checked before proceeding.');
      field('Planned device names or groups'+(strategies.indexOf(strategy)<3?' (optional)':''),targets,v=>targets=v,null,'lab-west, app-test');
-     note('Planning labels never select a live device. '+(model==='Offline only'?'No file or device is needed for the built-in rule check.':'Only the VE pinned at WSL startup can be validated. You must inspect and confirm it separately.'));
+     const fixed=ve107Proposal(edits);
+     if(fixed?.merge||['attach','udp','waft','wafgraph','wafsig','ldap'].includes(fixed?.family))note('Planning labels never select a live device. The enrolled controller checks the actual provisioning and object inventory before approval.');
+     else note('Planning labels never select a live device. '+(model==='Offline only'?'No file or device is needed for the built-in rule check.':'Only the VE pinned at WSL startup can be validated. You must inspect and confirm it separately.'));
      next('Repository',()=>{assert(/^[\w., /:-]*$/.test(targets),'Use device labels only.');rollout(strategy,targets.split(',').map(t=>t.trim()).filter(Boolean));go(4)});
    }else if(step===4){
      field('Provider',provider,v=>provider=v,providers);
@@ -906,7 +982,10 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
    }else{
      const {changes,holds,rollbackOrder}=prepare(simple?quick:edits,levels);
      const extended=changes.some(x=>x.adapter.extension);
-     const qualified=()=>!extended||(changes.length===1&&extendedQualified(changes[0].module,changes[0].task));
+     const fixed=simple?null:ve107Proposal(edits);
+     const qualified=()=>fixed?ve107Proposal(edits)===fixed&&ve107Levels(levels,fixed)&&
+      (fixed.merge||fixed.preview?changes.length===1&&changes[0].preview===(fixed.preview??fixed.merge)&&changes[0].command===null:fixed.change===batch):
+      !extended||(changes.length===1&&extendedQualified(changes[0].module,changes[0].task));
      if(model!=='Offline only'&&changes.some(x=>!x.adapter.mcp.length))holds.push(extended?
       'The trusted VE check does not cover this plan. Choose Offline only to keep the preview.':
       'Use offline simulation. The trusted VE adapter accepts selected LTM and TLS listener changes only.');
@@ -957,8 +1036,8 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
       (simple||strategy==='Single device')&&!evidence?.waf;
      const offerLive=()=>{
        const currentRules=rules,screen=step;
-       planActions(content,api,batch,()=>dialog.open&&step===screen&&view===revisionView&&qualified()&&getEvidence()===evidence&&rules===currentRules&&livePlans(),
-         simple?null:plan.targets[0]);
+       planActions(content,api,fixed?.id??batch,()=>dialog.open&&step===screen&&view===revisionView&&qualified()&&getEvidence()===evidence&&rules===currentRules&&livePlans(),
+         simple?null:plan.targets[0],fixed);
      };
      const {ready,message}=simulationReview(evidence,model,changes.length);
      if(constraint)note(constraint.message);
@@ -969,8 +1048,13 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
        content.append(status);
      }
      if(step===5){
-       heading.textContent=extended?'Review proposed commands':holds.length?'Resolve plan issues':offline?'Review and verify your change':'Review before trusted verification';
+       heading.textContent=extended?(fixed?.family==='ldap'||fixed?.merge||changes.some(usesDeclaration)?'Review proposed configuration':'Review proposed commands'):holds.length?'Resolve plan issues':offline?'Review and verify your change':'Review before trusted verification';
        if(extended){
+         if(fixed){
+           note(fixed.requirement??ve107Requirement);note(fixed.scope);
+           note(fixed.family==='ldap'?'This preview describes the isolated test. No bind value is included. Confirm the target and deletion plan before making changes.':fixed.merge?'The lab verified restoration for this exact configuration file. Review the current target and its recovery plan before approval.':
+            'The recorded restoration applies to these commands on lab copies. Review the current target and its recovery plan before approval.');
+         }
          if(changes.some(x=>moduleScoped(x.module,x.task)))note(moduleRequirement);
          note('No verification has run. The offline engine cannot verify this entire plan or its rollback.');
          if(!holds.length&&!live)note('Use Single device with an enrolled controller and no repository to request a live review.');
@@ -997,14 +1081,19 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
            row.append(el('strong',(i+1)+'. '+x.task+' '+x.object),el('span',summary[x.adapter.validation]));
          }else row.append(el('strong',(i+1)+'. '+x.key),el('span',(x.dependsOn.length?x.dependsOn.join(', ')+' → ':'')+x.value));
          content.append(row);
-         if(extended&&holds.length&&i<32&&(x.preview||x.command))content.append(el('pre',x.preview||x.command));
+         if(extended&&holds.length&&i<32&&(x.preview||x.command)){
+           if(x.previewFormat==='bigip.conf')note('Configuration file preview for offline review only.');
+           content.append(el('pre',x.preview||x.command));
+         }
          if(!simple&&x.adapter.reviewDependencies.length)note('Related configuration includes '+x.adapter.reviewDependencies.map(id=>catalog.find(c=>c[0]===id)?.[1]||id).join(', ')+'.');
        }
        if(!holds.length){
          if(simple){
            const raw=el('details');raw.append(el('summary','View TMSH'),el('pre',batch));content.append(raw);
-         }else content.append(el('pre',batch));
+         }else content.append(el('pre',fixed?.preview??fixed?.merge??batch));
        }
+       if(fixed?.merge||['udp','waft','wafgraph','wafsig','ldap'].includes(fixed?.family))content.append(el('p','Recovery after creation'),el('pre',fixed.undo));
+       if(fixed?.family==='attach')content.append(el('p','Rollback after attachment'),el('pre',fixed.undo));
        const details=el('details');details.append(el('summary','Plan JSON'),el('pre',JSON.stringify(plan,null,2)));content.append(details);
        details.append(btn('Export plan',()=>download('bigip-change-plan.json',JSON.stringify(plan,null,2))));
        if(extended){
@@ -1167,10 +1256,10 @@ export function changeWizard({$,el,work,verifier,download,api,livePlans}){
        });
      }else{
        heading.textContent=approved===evidence?'Simulation complete':'Review this revision again';
-       note('No deployment performed. You can keep the plan and its verified rollback for review.');
+       note('No deployment performed by this simulation. You can keep the plan and its verified rollback for review.');
        content.append(saveProof(true),
          saveProof(false));
-       if(livePlans?.())note('For live review, go back to Approval with a single-device plan. No device changes were made by this simulation.');
+       if(livePlans?.())note('If you started a separate live action, open Deployment status in Studio to check the result. For a new live review, go back to Approval with a single-device plan.');
        else note('Deployment disabled. Verify the target state, live rollback and post-change readback before deploying. No post-change checks ran.');
        const execute=btn('Execute changes',()=>{});execute.disabled=true;buttons.append(execute,btn('Finish',()=>dialog.close(),true));
      }

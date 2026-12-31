@@ -66,7 +66,7 @@ function inventory(raw,kinds,requires){
 }
 
 function create({module,task,kind,objectLabel,valueLabel,object,value,address,
- requires=['ltm'],dependencies=[],edit,validate,inspect,readback:matches}){
+ requires=['ltm'],dependencies=[],edit,validate,inspect,readback:matches,matchListing,separateInverse}){
  const kinds=Object.freeze([kind,...dependencies]);
  const pattern=('create '+kind+' $object'+(edit?' '+edit:'')).split(' ');
  function compile(row){
@@ -99,13 +99,14 @@ function create({module,task,kind,objectLabel,valueLabel,object,value,address,
   return {db,names,key,row};
  }
  return Object.freeze({module,task,kind,objectLabel,valueLabel,object,value,
-  ...(module==='cm'?{candidateOnly:true,deploymentEnabled:false}:{}),
+  ...(module==='cm'||separateInverse?{candidateOnly:true,deploymentEnabled:false}:{}),
   ...(address?{address,addressLabel:'Router IPv4 address'}:{}),
   requires:Object.freeze(requires),inventory:kinds,compile,parse,
   inverse(input,raw,prior=[]){
    const {names,key,row}=verify(input,raw);
    check(!names.has(key.toLowerCase()),'Choose a new object. Deleting an existing object cannot restore it.');
    check(Array.isArray(prior)&&prior.length<=32,'Check the earlier tasks in this transaction.');
+   if(separateInverse)return separateInverse(raw,prior);
    for(const r of prior){
     if(r.module!==module||r.task!==task)continue;
     check(r.object.toLowerCase()!==row.object.toLowerCase(),'Do not create the same object twice.');
@@ -113,9 +114,10 @@ function create({module,task,kind,objectLabel,valueLabel,object,value,address,
    }
    return 'delete '+key;
   },
-  readback(input,raw){
+  readback(input,raw,before){
    try{
     const {row,db,key}=verify(input,raw);
+    if(matchListing)return matchListing(row,db,raw,before)===true;
     return db.has(key)&&matches(row,db.get(key))===true;
    }catch{return false}
   }
@@ -168,13 +170,48 @@ const tenant=create({
  readback:(_,body)=>body===''||body==='default-route-domain 0'
 });
 
+// A root recursive listing on the combined VE showed a nested service
+// and a folder owned by that service. Keep the exact distinction between
+// root-relative names and the absolute app-service reference.
+function serviceMatches({object},db,raw,before){
+ const name=object.slice(8),folder=object+'.app',nested=folder+'/'+name;
+ if(!db.has(app+' '+nested)||!db.has('sys folder '+folder))return false;
+ const inherited='    device-group none\n    inherited-devicegroup true\n    inherited-traffic-group true\n';
+ const group='    traffic-group Common/traffic-group-1\n';
+ const service=app+' '+nested.slice(1)+' {\n'+inherited+
+  '    lists none\n    metadata none\n    strict-updates disabled\n    tables none\n'+group+'    variables none\n}\n';
+ const owned='sys folder '+folder.slice(1)+' {\n    app-service '+nested+'\n'+inherited+group+'}\n';
+ const text=raw.replaceAll('\r\n','\n');
+ const start=text.indexOf(service),end=text.indexOf(owned,start+service.length);
+ if(start<0||end<0||(start&&text[start-1]!=='\n')||text[end-1]!=='\n')return false;
+ const rest=text.slice(0,start)+text.slice(start+service.length,end)+text.slice(end+owned.length);
+ // Reject other references, flat or case-folded names, aliases, and any
+ // other changes when the caller supplies the scoped original listing.
+ if(/qa_app/i.test(rest))return false;
+ return before===undefined||typeof before==='string'&&before.length<=16777216&&rest===before.replaceAll('\r\n','\n');
+}
+const serviceModules=['apm','asm','ltm'];
 const service=create({
  module:'app',task:'Application service',kind:app,object:'/Common/qa_app',value:'none',
  objectLabel:'New empty application service',valueLabel:'Template (none)',edit:'template $value',
  validate:row=>check(row.value==='none','Only a new application service without a template is supported.'),
- inspect:(_,db,key)=>check(![...db.keys()].some(k=>k.toLowerCase().startsWith(key.toLowerCase()+'.app/')),
-  'Choose a name without an existing application folder.'),
- readback:(_,body)=>body==='template none'
+ requires:serviceModules,dependencies:['sys folder'],matchListing:serviceMatches,
+ inspect:(row,db)=>{
+  check(row.object==='/Common/qa_app','Only the measured /Common/qa_app service has a separate removal preview.');
+  for(const [key,level] of db){
+   if(!key.startsWith('sys provision '))continue;
+   const id=key.slice('sys provision '.length);
+   check(/^[a-z][a-z0-9-]*$/.test(id)&&level===(serviceModules.includes(id)?'level nominal':'level none'),
+    'The example requires only APM, ASM and LTM at nominal levels.');
+  }
+ },
+ // The combined create and flat deletion still fail with 01020036:3.
+ // This is a separate post-create preview, never part of that transaction.
+ separateInverse:(raw,prior)=>{
+  check(!prior.length&&!/qa_app/i.test(raw),
+   'Start with a separate change and no existing qa_app service, folder or references.');
+  return 'delete sys application service /Common/qa_app.app/qa_app';
+ }
 });
 
 const router=create({

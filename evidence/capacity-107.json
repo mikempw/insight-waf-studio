@@ -1,0 +1,135 @@
+{
+  "version": "1.07",
+  "source": "fc087086dd46868a2f42fc5d4b11e2d42b6488b9",
+  "grant": "bd1bb3d5960f7123f181195ba568ba7aad6e25265568185ec6900ea6fb1f1cb5",
+  "trial": "5c180301ce20a10f333e22d83d20501b91252e6e4a6d937b7055a42f82449ef4",
+  "scope": "e68083f8200c64e9c14861ab9248a5c0e784736258b1ad02d67699823c50501c",
+  "managementRestored": true,
+  "baselineMatched": true,
+  "results": [
+    {
+      "result": "OBSERVED",
+      "status": "DISCARDED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "asm,ltm",
+      "validationOnly": true,
+      "productionApproved": false,
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "protection",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "carrier",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "fraud",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "edge",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "services",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "combined",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "routing",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "security",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "access",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "reporting",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        }
+      ]
+    },
+    {
+      "result": "OBSERVED",
+      "status": "DISCARDED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "apm,ltm",
+      "validationOnly": true,
+      "productionApproved": false,
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "protection",
+          "forward": "REJECTED 01071008:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "carrier",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "fraud",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "edge",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "services",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "combined",
+          "forward": "REJECTED 01071008:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "routing",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "security",
+          "forward": "REJECTED 01071008:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "access",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "reporting",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        }
+      ]
+    }
+  ]
+}

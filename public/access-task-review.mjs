@@ -28,11 +28,12 @@ function ipv4(ip){
 function choice(value,values){
  check(values.includes(value),'Choose one of '+values.join(', ')+'.');
 }
-function entry({module,task,fixture,evidence,modules,inventory,signals,object,before,after,inspect,recovery}){
+function entry({module,task,fixture,evidence,followup,modules,inventory,signals,object,before,after,inspect,recovery}){
  const example=freeze({object,provisioned:modules,inventory,signals,before,after,
   restore:{originalAvailable:true,dependenciesPreserved:true}});
  function review(input){
   const changes=[],restore=[],blockers=[],warnings=[evidence];
+  if(followup)warnings.push(followup);
   fields(input,Object.keys(example));
   path(input.object);
   fields(input.signals,Object.keys(signals));
@@ -80,7 +81,10 @@ function entry({module,task,fixture,evidence,modules,inventory,signals,object,be
 
 const aaa=entry({
  module:'apm',task:'AAA server',fixture:'access-ldap',modules:['apm','ltm'],object:'/Common/qa_directory',
- evidence:'Both TMSH trials stopped during staging. An earlier LDAP declaration used a temporary bind value and pool use disabled. That separate result cannot verify a directory login.',
+ evidence:'The original LDAP command stopped during TMSH staging on both VEs. On APM + LTM, MCPD rejected both the address-only example and the direct server with pool use disabled (01071175:3).',
+ followup:'Those examples lacked an administrator distinguished name (DN). In the 1.07 retest, adding only the DN led to 01071176:3 on APM + LTM. Both transactions stopped at staging on ASM + LTM. '+
+  'Both VEs rejected the DN-only merge (01071176:3) and accepted the single-server declaration with a temporary bind value for merge validation only. No login, committed change or rollback was tested. '+
+  'Verify the bind DN and protected credential on the device. Keep both out of this plan.',
  inventory:{accessProfiles:['/Common/portal']},signals:{bindConfigured:true,trustVerified:true,backupLoginAvailable:true},
  before:{accessProfile:'/Common/portal',address:'192.0.2.22',port:636,transport:'ldaps'},
  after:{accessProfile:'/Common/portal',address:'192.0.2.23',port:636,transport:'ldaps'},
@@ -90,14 +94,16 @@ const aaa=entry({
    'Use a unicast directory IPv4 address and a port between 1 and 65535.');
   choice(state.transport,['ldaps','starttls','unencrypted']);
   if(state.transport==='unencrypted'||!signals.trustVerified)block('Confirm a protected directory connection and trusted server identity.');
-  if(!signals.bindConfigured||!signals.backupLoginAvailable)block('Check the existing bind configuration and a separate recovery login. Do not include credentials.');
+  if(!signals.bindConfigured)block('Confirm the LDAP administrator DN and protected bind credential on the device. Keep both out of this plan.');
+  if(!signals.backupLoginAvailable)block('Confirm a separate recovery login before changing the directory.');
  },
  recovery:'Restore the original directory and profile binding. Retest allowed and denied logins and the recovery account.'
 });
 
 const request=entry({
  module:'apm',task:'Per-request policy',fixture:'per-request',modules:['apm','ltm'],object:'/Common/request_policy',
- evidence:'Both TMSH trials stopped during staging. No request-level outcome was observed.',
+ evidence:'The original policy type stopped during TMSH staging on both VEs. The perflow and per-flow spellings also stopped during staging on APM + LTM. No MCPD verdict was available for those commands.',
+ followup:'The 1.07 retest of per-request and four additional spellings stopped at staging on both VEs. APM + LTM reported invalid syntax. ASM + LTM reported unexpected syntax. Both VEs later accepted a file with type per-rq-policy and an explicit ending-reject agent during merge validation. Without that agent both returned 01020036:3. The only path leads to Reject. Leave the example unattached. Those validation-only checks did not exercise rollback, authentication or session behavior.',
  inventory:{accessProfiles:['/Common/portal'],subroutines:['/Common/basic_check','/Common/strict_check']},
  signals:{sessionPolicyPresent:true,denyBranchTested:true},
  before:{accessProfile:'/Common/portal',subroutine:'/Common/basic_check',fallback:'deny',timeout:'deny'},
@@ -115,7 +121,8 @@ const request=entry({
 
 const gateway=entry({
  module:'swg',task:'Access profile',fixture:'swg-profile',modules:['apm','ltm','swg'],object:'/Common/qa_swg',
- evidence:'The explicit gateway profile stopped during TMSH staging on ASM + LTM. MCPD rejected it on APM + LTM with 01071146:3. Neither control had SWG provisioned.',
+ evidence:'The explicit gateway profile stopped during TMSH staging on ASM + LTM. On APM + LTM, MCPD rejected the standalone profile (01071146:3) and the profile linked to an access policy and default log setting (01070734:3).',
+ followup:'The linked profile returned a generic configuration error. The cause is unknown. Neither VE had SWG provisioned for these tests. Repeat the check in a lab with SWG provisioned and review the redacted diagnostic before changing settings.',
  inventory:{listeners:['/Common/proxy'],filters:['/Common/standard','/Common/restricted'],accessPolicies:['/Common/signin']},
  signals:{licensed:true,proxyReady:true,authenticationTested:true},
  before:{listener:'/Common/proxy',filter:'/Common/standard',accessPolicy:'/Common/signin'},
@@ -131,6 +138,7 @@ const gateway=entry({
 const bot=entry({
  module:'security',task:'Bot defense',fixture:'bot-defense',modules:['asm','ltm'],object:'/Common/qa_bot',
  evidence:'MCPD rejected the balanced-parent example with 01020036:3 on ASM + LTM. TMSH stopped during staging on APM + LTM. Verify parent visibility separately.',
+ followup:'Both test VEs restored a detached profile with strict API mitigation disabled. Rollback for a listener-bound change remains unverified. Test the parent, listener and client behavior before changing mitigation.',
  inventory:{listeners:['/Common/shop'],parents:['/Common/shop_base']},
  signals:{apiTrafficPresent:true,apiClientsTested:true,browserClientsTested:true},
  before:{listener:'/Common/shop',parent:'/Common/shop_base',strictApiMitigation:false},

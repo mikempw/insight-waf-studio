@@ -2,6 +2,16 @@ import {boundMergeRecovery,accessRecoveryAdvice} from './rollback-evidence.mjs';
 import {mergeExamples} from './merge-examples.mjs';
 import {taskEvidence} from './task-evidence.mjs';
 
+// Both recorded ASM + LTM exports contradicted the requested mode for
+// fixture 44. A modeled inverse alone cannot verify service enforcement.
+const modeMismatch='7f79c00b46c9c71c5bda55c85d7c90b06652edced49b90aee77aa56f7631bcbb';
+function transparentService(result,text){
+ const changes=result.changes??[];
+ return changes.some(c=>c.object?.startsWith('asm policy ')&&c.fields?.includes('blocking-mode'))&&
+  changes.some(c=>c.object?.startsWith('ltm virtual '))&&
+  /\bblocking-mode\s+"?disabled\b/.test(text.replace(/^[ \t]*#.*$/gm,''));
+}
+
 // Edits receive advice from the current worker findings only. Never rewrite a
 // customer's policy, capacity threshold or rate limit to match a lab control.
 const guidance=new Map([
@@ -103,6 +113,18 @@ export function declarationReview({content,module,task,el,verifier,drafts}){
      const recovered=result.target_version==='17.5.1.6'&&result.finding_count===0&&result.findings?.length===0&&
        ['READY_FOR_REVIEW','REVIEW'].includes(result.change_report?.decision)&&await boundMergeRecovery(result,baseline,text);
      if(!valid())return;
+     // Attribute the historical outcome only to the bound proposal on the
+     // original example baseline. Related edits need a new appliance check.
+     const mismatch=recovered&&!access&&result.change_report.sha256.proposal===modeMismatch;
+     if(mismatch||recovered&&transparentService(result,text)){
+       report.replaceChildren(el('h3',mismatch?'Declaration blocked':'Review required'),
+         el('p',mismatch?
+          'Fixture 44 requested transparent mode. Both ASM + LTM VEs on TMOS 17.5.1.6 build 0.0.25 exported blocking mode after the merge.':
+          'No appliance result is attached to this input. A similar service merge changed the requested WAF mode.'),
+         el('p','Check the effective WAF mode in TMSH and the exported policy on a matching sandbox. Test allowed and denied requests before and after rollback.'),
+         el('p','Only the offline model restored its baseline. Keep this declaration out of deployment. No device was changed.'));
+       return;
+     }
      report.replaceChildren(el('h3',result.status==='FAIL'?'Declaration blocked':recovered?'Offline model passed':'Review required'));
      if(alternative){
        report.append(el('p','MCPD accepted this exact lab input for merge validation on ASM + LTM (17.5.1.6 build 0.0.25). The warning still applies.'));

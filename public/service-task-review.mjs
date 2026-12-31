@@ -1,5 +1,5 @@
-// Metadata comparisons only. No password, source code, archive, template
-// body, variable value, device export or executable text belongs here.
+// User input is metadata only. Never accept a password, source code,
+// archive, template body, variable value, device export or executable text.
 import {taskEvidence} from './task-evidence.mjs';
 const check=(ok,message)=>{if(!ok)throw Error(message)};
 function fields(input,spec){
@@ -75,7 +75,12 @@ const user=reviewTask('auth','User role',{
   if(!p.partitions.includes(row.partition)||!p.roles.includes(row.role))r.blockers.push('Resolve the original and proposed roles and partitions in the inventory.');
   if(/^all-partitions$/i.test(row.partition)||/^admin$/i.test(row.role))r.blockers.push('Review global administrator access separately.');
  }
- compare(p,r,{partition:'Partition',role:'Role'});
+ // A separate partition change could temporarily grant the wrong role.
+ if(p.before.partition!==p.after.partition&&p.before.role!==p.after.role){
+  const grant=row=>row.role+' on '+row.partition;
+  r.changes.push('Change one assignment from '+grant(p.before)+' to '+grant(p.after)+'.');
+  r.restore.push('Replace '+grant(p.after)+' with '+grant(p.before)+' in one assignment change.');
+ }else compare(p,r,{partition:'Partition',role:'Role'});
  r.warnings.push('Role names come from the supplied inventory. Verify effective permissions and session revocation separately.');
  r.restore.push('Preserve the full partition assignment and confirm that the original access works after a new sign-in.');
 });
@@ -95,7 +100,10 @@ const provider=reviewTask('auth','Authentication provider',{
   if(!p.available.includes(row.type)||!p.tested.includes(row.type))r.blockers.push('Confirm availability and sign-in tests for '+row.type+'.');
   if(row.type!=='local'&&!p.mapped.includes(row.type))r.blockers.push('Resolve remote role mappings for '+row.type+'.');
   if(row.type!=='local'&&!row.fallback)r.warnings.push('Local fallback is disabled for '+row.type+'. Rehearse provider loss with console access.');
-  if(row.fallback&&!p.available.includes('local'))r.blockers.push('The requested local fallback is absent from the inventory.');
+ }
+ if(p.before.fallback||p.after.fallback){
+  if(!p.available.includes('local'))r.blockers.push('The requested local fallback is absent from the inventory.');
+  else if(!p.tested.includes('local'))r.blockers.push('Confirm a local fallback sign-in before changing or restoring the provider.');
  }
  compare(p,r,{type:'Authentication source',fallback:'Fallback'});
  r.warnings.push('Only source choice and fallback are compared. No authentication request was made.');
@@ -148,6 +156,21 @@ const plugin=reviewTask('ilx','Plugin',{
  ilx(p,r);
 });
 
+// Fixed file preview only. Never interpolate metadata or send it to a tool.
+export function renderTemplateExample(content,el){
+ const example=el('details');
+ example.className='planVerify';
+ example.append(el('summary','View the detached template file checked on both VEs'),
+  el('p','Both VEs accepted this exact bigip.conf file for merge validation on TMOS 17.5.1.6 build 0.0.25. One ran ASM and LTM. The other ran APM and LTM. Neither installed the template during those checks.'),
+  el('pre','sys application template /Common/qa_template { description qa actions { definition { implementation { return } } } }\n'),
+  el('h4','Before testing'),
+  el('p','The definition returns immediately. Check that /Common/qa_template is absent and no service references it. Save the original inventory.'),
+  el('h4','Recovery to verify'),
+  el('p','Remove only the newly created template if its definition and description still match and no service uses it. Stop on drift. Compare the full inventory with the original after removal. Check the application template list separately. The recursive root listing can omit templates.'),
+  el('p','On your target, installation and rollback remain unverified. This read-only example stays outside the change plan and the settings comparison.'));
+ content.append(example);
+}
+
 const definition={revision:'v1',minimum:'17.5.0.0',maximum:'17.5.1.6',modules:['ltm'],variables:['pool'],objects:['/Common/app_pool']};
 const template=reviewTask('app','Template',{
  name:'/Common/application',tmos:'17.5.1.6',availableModules:['ltm'],variableNames:['pool','listener'],
@@ -170,7 +193,8 @@ const template=reviewTask('app','Template',{
  if(p.before.objects.some(o=>!p.after.objects.includes(o)))r.warnings.push('Review consumers of generated objects removed by this revision.');
  compare(p,r,{revision:'Template revision',minimum:'Minimum TMOS',maximum:'Maximum TMOS',modules:'Required modules',
   variables:'Variable names',objects:'Managed objects'});
- r.warnings.push('Only metadata was compared. Both VE template create controls were inconclusive. No template was executed.');
+ r.warnings.push('Studio compared metadata only. On both TMOS 17.5.1.6 VEs, the description-only template command failed without a confirmed MCPD code. File validation rejected the same description-only template with 01070734:3.',
+  'Include a definition action with an implementation. Both VEs accepted the sample file with and without a presentation section. File validation did not install the template, check generated objects or verify rollback.');
  r.restore.push('Recover the previous template, service variables and all owned objects. Compare the entire generated configuration.');
 });
 

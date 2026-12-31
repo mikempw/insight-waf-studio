@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
+import {previewDeclaration} from '../public/operation-exercise.mjs';
 import * as wizard from '../public/change-wizard.mjs';
 import {extendedOperation,extendedQualified,moduleSamples,moduleProfile,moduleScoped} from '../public/extended-operations.mjs';
 
@@ -24,7 +25,7 @@ test('typed forms retain the original offline model boundary and never trust sup
   const command=op.compile(input);
   assert.equal(wizard.compileStep(input),command);
   const {changes:[x],holds}=wizard.prepare([{...input,command:'delete ltm virtual /Common/other',preview:'spoof'}]);
-  assert.equal(x.preview,command);
+  assert.equal(x.preview,previewDeclaration(input)??command);
   assert.equal(x.command,qualified?command:null);
   assert.equal(holds.length===0,qualified);
   assert.throws(()=>wizard.ruleModel([{...x,command}]),/no offline rule model/);
@@ -158,7 +159,7 @@ test('all extended forms render, retain example fields, and reach exactly their 
   assert.equal(ui.input(op.valueLabel).value,op.value);
   if(op.singleton)assert.equal(ui.input(op.objectLabel).readOnly,true);
   if(op.addressLabel)assert.equal(ui.input(op.addressLabel).value,op.address);
-  const command=op.compile(row(op));
+  const command=previewDeclaration(op)??op.compile(row(op));
   assert.ok(ui.all().some(n=>n.className==='commandPreview'&&n.textContent===command));
   ui.click('Add to change plan');
   ui.click('Edit');

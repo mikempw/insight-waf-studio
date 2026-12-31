@@ -3,7 +3,7 @@
 // forward/inverse checks, readback and recovery on the enrolled target.
 const check=(ok,message)=>{if(!ok)throw Error(message)};
 const simple=s=>typeof s==='string'&&/^[A-Za-z][A-Za-z0-9_-]{0,62}$/.test(s)&&!/^(none|all|default)$/i.test(s);
-const path=s=>typeof s==='string'&&s.startsWith('/Common/')&&simple(s.slice(8));
+const path=s=>typeof s==='string'&&s.startsWith('/Common/')&&simple(s.slice(8))&&!/\/(recursive|glob|regex)$/i.test(s);
 function domain(s){
  if(typeof s!=='string'||!s.startsWith('/Common/')||s.length>180)return false;
  const parts=s.slice(8).split('.');
@@ -20,11 +20,11 @@ const absolute=token=>token.startsWith('Common/')?'/'+token:token;
 
 // Parse complete, named objects from the scoped recursive inventory. Never
 // treat a nested reference or text in a quoted description as a declaration.
-function listing(raw,requires,inventory){
+function listing(raw,requires,inventory,scopedResolver){
  const bad='Expected complete DNS inventory from the target.';
  check(typeof raw==='string'&&raw.length<=16777216&&!/[\0\\]/.test(raw),bad);
  const db=new Map();
- let depth=0,key,header=[],body=[];
+ let depth=0,key,header=[],body=[],scoped=false;
  for(const [token] of raw.matchAll(/"(?:[^"\\]|\\.)*"|[{}"]|[^{}"\s]+/g)){
   check(token!=='"',bad);
   if(token==='{'){
@@ -34,6 +34,11 @@ function listing(raw,requires,inventory){
     if(key.startsWith('sys provision ')){
      check(header.length===3,bad);
      key='sys provision '+header[2].replace(/^\/Common\//,'');
+    }else if(scopedResolver&&key===caches[1]+' '+scopedResolver.slice(8)){
+     // Only a read of this exact /Common resolver may use the local name.
+     // Keep the scope to check the corresponding route-domain spelling.
+     key=caches[1]+' '+scopedResolver;
+     scoped=true;
     }else{
      for(const kind of inventory)if(key===kind||key.startsWith(kind+' ')){
       check(/^\/[\w.-]+\/[\w.-]+$/.test(key.slice(kind.length+1)),bad);
@@ -57,7 +62,7 @@ function listing(raw,requires,inventory){
  for(const name of requires){
   check(db.get('sys provision '+name)?.join(' ')==='level nominal','Check nominal '+name+' provisioning on this device.');
  }
- return db;
+ return {db,scoped};
 }
 
 // Permit a different order of top-level properties. Every property and
@@ -97,16 +102,16 @@ function operation({kind,module,task,objectLabel,object,valueLabel,value,address
   }
   try{return compile(row)===command?row:null}catch{return null}
  }
- function inspect(row,base,prior=[]){
+ function inspect(row,base,prior=[],readback=false){
   const command=compile(row);
   check(row.command===undefined||row.command===command,'The DNS command no longer matches this task.');
-  const db=listing(base,requires,types);
+  const {db,scoped}=listing(base,requires,types,readback&&kind===caches[1]?row.object:null);
   const key=kind+' '+row.object;
   check(Array.isArray(prior)&&prior.length<=32,'Check DNS dependencies.');
   for(const earlier of prior){
    const op=operations.find(o=>o.module===earlier.module&&o.task===earlier.task);
    if(!op)continue;
-   check(!(earlier.object===row.object&&(op.kind===kind||caches.includes(kind)&&caches.includes(op.kind)))&&
+   check(!(earlier.object.toLowerCase()===row.object.toLowerCase()&&(op.kind===kind||caches.includes(kind)&&caches.includes(op.kind)))&&
     !(address&&op.kind===kind&&earlier.address===row.address),'Duplicate DNS object or address in this transaction.');
   }
   for(const dependency of dependencies(row)){
@@ -126,7 +131,7 @@ function operation({kind,module,task,objectLabel,object,valueLabel,value,address
    check(other.toLowerCase()!==key.toLowerCase()&&!conflict(row,other,body),
     'The DNS name or destination conflicts with an existing object.');
   }
-  return {key,body:db.get(key)};
+  return {key,body:db.get(key),scoped};
  }
  return Object.freeze({module,task,objectLabel,valueLabel,object,value,kind,
   ...(address?{addressLabel:'Listener IPv4 address (UDP port 53)',address}:{}),
@@ -139,8 +144,8 @@ function operation({kind,module,task,objectLabel,object,valueLabel,value,address
   },
   readback(row,base){
    try{
-    const {body}=inspect(row,base);
-    return !!body&&fields(row).some(expected=>exact(body,expected));
+    const {body,scoped}=inspect(row,base,[],true);
+    return !!body&&fields(row,scoped).some(expected=>exact(body,expected));
    }catch{return false}
   }
  });
@@ -155,8 +160,11 @@ const description={
 const caches=['ltm dns cache transparent','ltm dns cache resolver','ltm dns cache validating-resolver'];
 function cache(task,kind,object,label){
  return operation({...description,module:'ltm-dns',task,kind,object,objectLabel:label,value:'Regional',
+  fields:kind===caches[1]?({value},scoped)=>[
+   ['description '+value,'route-domain '+(scoped?'0':'/Common/0')]
+  ]:description.fields,
   inventory:caches.filter(k=>k!==kind),
-  conflict:({object},other)=>caches.some(k=>other===k+' '+object)});
+  conflict:({object},other)=>caches.some(k=>other.toLowerCase()===k+' '+object.toLowerCase())});
 }
 export const operations=Object.freeze([
  operation({
@@ -199,7 +207,10 @@ export const operations=Object.freeze([
   dependencies:({value})=>['net vlan '+value,'ltm profile udp /Common/udp','ltm profile dns /Common/dns'],
   conflict:({object,address},other,body)=>{
    if(!/^(gtm listener|ltm virtual) /.test(other))return false;
-   return other==='ltm virtual '+object||body.some(token=>token.split('/').at(-1).split(':')[0]===address);
+   // The fixed listener has no route-domain override. An explicit %0
+   // on an existing listener or virtual cannot establish a free address.
+   return other.toLowerCase()==='ltm virtual '+object.toLowerCase()||
+    body.some(token=>token.split('/').at(-1).split(':')[0].replace(/%0$/,'')===address);
   },
   fields:({value,address})=>['53','domain'].map(port=>[
    'address '+address,'port '+port,'ip-protocol udp','profiles { /Common/dns { } /Common/udp { } }',

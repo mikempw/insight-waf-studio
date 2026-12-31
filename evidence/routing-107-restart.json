@@ -1,0 +1,64 @@
+{
+  "version": "1.07",
+  "source": "3c4a595d5d992acaf607283f3632cdab238eec48",
+  "trial": "6b44b28a156bf088f8e6f22c0ab6171347af0d80363fc80b38b204792db4d12d",
+  "slot": 2,
+  "disposableCopy": true,
+  "requests": [
+    {
+      "step": "routing-provision",
+      "grant": "1dbe4e6824fcd9a0d20d5d088962f451bdd645c26bccb71d744c7206e70f4fb2",
+      "started": 1798671491432,
+      "finished": 1798671521858,
+      "grantClosed": true,
+      "result": "REQUESTED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "prior": "apm,ltm",
+      "requested": "gtm,ltm",
+      "forward": "0ea08cc1c1a911f801cc3638f2f5566390b9a12eaea1fc837cff0ebd11c44801",
+      "inverse": "fba5484e240cf0454cbd54e35603911f3e1e681e5da573dfdf4dcf88969856b5",
+      "validatedAndDiscarded": 3,
+      "provisioningVerified": false,
+      "rollbackVerified": false,
+      "productionApproved": false,
+      "deploymentEnabled": false
+    },
+    {
+      "step": "routing-restore",
+      "grant": "935a138d60cd7f4c863aac010768742c629bedbe14fb4485b51a724b3de70342",
+      "started": 1798672133616,
+      "finished": 1798672164781,
+      "grantClosed": true,
+      "result": "REQUESTED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "prior": "gtm,ltm",
+      "requested": "apm,ltm",
+      "forward": "fba5484e240cf0454cbd54e35603911f3e1e681e5da573dfdf4dcf88969856b5",
+      "inverse": "0ea08cc1c1a911f801cc3638f2f5566390b9a12eaea1fc837cff0ebd11c44801",
+      "validatedAndDiscarded": 3,
+      "provisioningVerified": false,
+      "rollbackVerified": false,
+      "productionApproved": false,
+      "deploymentEnabled": false
+    }
+  ],
+  "observed": {
+    "initial": "apm,ltm",
+    "provisioned": "gtm,ltm",
+    "reversed": "apm,ltm",
+    "restart": "gtm,ltm",
+    "repeatAfterRestart": true,
+    "reversedRunningMatched": false,
+    "emptyGtmStanza": true,
+    "changedCategories": [
+      "sslKeys",
+      "provisioning"
+    ],
+    "baseAndCommonFilesMatched": true,
+    "explicitSave": false,
+    "restoredAcrossBoot": false
+  },
+  "deploymentEnabled": false
+}

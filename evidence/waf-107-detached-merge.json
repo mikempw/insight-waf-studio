@@ -1,0 +1,41 @@
+{
+  "version": "1.07",
+  "source": "0781c555d28e2f358d3e49afc610f582d962753d",
+  "slot": 1,
+  "grant": "08ef33642d94f580a50e6f433b65757fe18554d69358e86683498783ab44bf8a",
+  "trial": "5fc2e34fc616731e0e416000c6bc8300cc33969d44658a67933629334915e349",
+  "started": 1798667403695,
+  "guards": [
+    1798667409082,
+    1798667416621,
+    1798667454099,
+    1798667454738,
+    1798667473587
+  ],
+  "finished": 1798667480107,
+  "grantClosed": true,
+  "managementRestored": true,
+  "baselineMatched": true,
+  "result": {
+    "result": "OBSERVED",
+    "status": "RESTORED",
+    "scope": "fe979443d13fe11834c558b80232bb73b174dd56ab90939579b71b14229d9e23",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "modules": "asm,ltm",
+    "proposal": "00bb8c61a50011604299a3d3affe43244ab82af6f0ee0135b67772752986b1cf",
+    "inverse": "2746f662a19d706d4ddaffe05e1b8c434e1251b31df896510413157710e10c49",
+    "requested": "disabled",
+    "observed": "enabled",
+    "enforcementMode": "blocking",
+    "matched": false,
+    "postStateInverse": "CLEAN",
+    "reconciled": false,
+    "cleanup": true,
+    "disposableCopy": true,
+    "serviceAttached": false,
+    "trafficVerified": false,
+    "productionApproved": false,
+    "deploymentEnabled": false
+  }
+}

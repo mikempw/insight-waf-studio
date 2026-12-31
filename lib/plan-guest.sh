@@ -21,6 +21,10 @@ inventory(){
 }
 # Bind all other objects even for creates with appliance-assigned defaults.
 other(){
+ if [[ -n ${paired_kind:-} ]];then paired_other "$1";return $?;fi
+ if [[ ${extension_kind:-} = 'security bot-defense profile' || ${extension_kind:-} = 'apm url-filter' ]];then
+  protection_other "$1";return $?
+ fi
  local result media=${2:-raw} category=none
  if [[ ${extension_kind:-} = 'sys url-db url-category' || ${extension_kind:-} = 'auth partition' ]]; then
   category=$(tmsh -q list sys provision level | awk '
@@ -114,16 +118,38 @@ untouched_after(){
  [[ $format = 2 && -n ${interface_refs:-} ]] &&
  value=$(other changed active) && [[ $value = "$untouched" ]]
 }
+# The raw snapshot does not cover the separately scoped peer inventory.
+# Recheck it after controller waits and inverse rehearsal, and after undo.
+has_scoped_peers(){
+ [[ -n ${paired_kind:-} || ${extension_kind:-} = 'security bot-defense profile' ||
+    ${extension_kind:-} = 'apm url-filter' ]]
+}
+check_scoped_phase(){
+ has_scoped_peers || return 0
+ local value
+ value=$(other "$1") && [[ $value = "$untouched" ]]
+}
+attach_submit_guard(){
+ [[ $# == 1 ]] && guard_submission || return 1
+ if [[ $action = deploy && $phase = original && "$1" = "${forward[0]}" && "$expected" = "$original" ]];then
+  check_scoped_phase original
+ elif [[ $phase = changed && "$1" = "${reverse[0]}" && "$expected" = "$changed" ]];then
+  check_scoped_phase changed
+ else return 1;fi
+}
 expected=$first
 guard_submission || exit 81
 phase=original
 if [[ $action = rollback ]]; then phase=changed; fi
+if [[ ${paired_kind:-} = attach ]];then attach_start || exit 82;fi
+if [[ ${paired_kind:-} = udp ]];then udp_start || exit 82;fi
 rest=$(other "$phase") || exit 82
 if [[ $phase = changed && $rest != "$untouched" ]]; then
  untouched_after || exit 82
  rest=$untouched
 fi
-echo "INFO $boot $rest"
+if [[ ${paired_kind:-} = attach ]];then echo "INFO $boot $rest $attach_stamp"
+else echo "INFO $boot $rest";fi
 inventory | base64 -w0 || exit 83
 echo
 [[ $action != inspect ]] || { guard_submission && echo CLOSED; exit; }
@@ -131,8 +157,15 @@ if [[ $action = rollback ]]; then
  [[ $first = "$changed" && $rest = "$untouched" ]] && batch "${reverse[@]}" || exit 84
 else
  [[ $first = "$original" && $rest = "$untouched" ]] || { echo DRIFT; exit 85; }
- batch "${forward[@]}" || { echo FORWARD; exit 85; }
- batch "${forward[@]}" "${reverse[@]}" || { echo INVERSE; exit 85; }
+ if [[ ${paired_kind:-} = udp ]];then
+  udp_preflight || { echo FORWARD; exit 85; }
+ elif [[ ${paired_kind:-} =~ ^(rule|template|lsn|napt|fps|link|request)$ ]];then
+  file107_preflight || { echo FORWARD; exit 85; }
+ elif ! batch "${forward[@]}";then echo FORWARD; exit 85
+ elif [[ -n ${paired_kind:-} ]];then
+  paired_preflight || { echo INVERSE; exit 85; }
+ else batch "${forward[@]}" "${reverse[@]}" || { echo INVERSE; exit 85; }
+ fi
 fi
 guard_submission || exit 86
 echo READY
@@ -145,13 +178,45 @@ restore(){
  [[ $expected = "$changed" && $changed != "$original" ]] &&
  guard_submission && untouched_after && batch "${reverse[@]}" || return 1
  pending=no
+ check_scoped_phase changed || return 1
  commit "${reverse[@]}" || return 1
+ if [[ ${paired_kind:-} = udp ]];then
+  same "$original" || return 1
+  expected=$original
+  check_scoped_phase original && guard_submission && sleep 15 &&
+   check_scoped_phase original && guard_submission
+  return $?
+ fi
+ if [[ ${paired_kind:-} = request ]];then
+  same "$original" || return 1
+  expected=$original
+  check_scoped_phase original && guard_submission && sleep 2 &&
+   check_scoped_phase original && guard_submission
+  return $?
+ fi
+ if [[ ${paired_kind:-} = link ]];then
+  link_recovered && same "$original" || return 1
+  expected=$original
+  check_scoped_phase original && guard_submission && sleep 15 &&
+   check_scoped_phase original && guard_submission
+  return $?
+ fi
+ if [[ ${paired_kind:-} = attach ]];then
+  # Reconstruct both original digests, preserving every sibling and saved
+  # file. The raw snapshot is allowed to advance only after these checks.
+  local candidate
+  candidate=$(snapshot) && [[ $candidate == "17.5.1.6 0.0.25 nominal Standalone "* ]] &&
+   check_scoped_phase original && same "$candidate" || return 1
+  expected=$candidate
+  guard_submission
+  return $?
+ fi
  if [[ $format = 2 && -n $monitor_keys$reverse_monitor_keys${interface_refs:-} ]]; then
   monitor_keys="$reverse_monitor_keys" wait_monitors "$original" || return 1
  else same "$original" || return 1
  fi
  expected=$original
- guard_submission
+ check_scoped_phase original && guard_submission
 }
 # A dropped controller channel rolls back only a known, stable post-image.
 cleanup(){
@@ -165,7 +230,11 @@ read_verb(){ IFS= read -r -u 3 -t 110 verb; }
 read_verb && guard_submission || exit 87
 if [[ $action = review && $verb = CLOSE ]];then echo CLOSED; exit 0; fi
 if [[ $action = deploy && $verb = APPLY ]];then
- commit "${forward[@]}" || exit 88
+ check_scoped_phase original || exit 87
+ if [[ ${paired_kind:-} =~ ^(rule|template|lsn|napt|fps|link|request)$ ]];then
+  file107_apply || exit 88
+ else commit "${forward[@]}" || exit 88
+ fi
  # A monitor can report "checking" during its first interval. Do not
  # retain that transient state. A settled failure still needs the exact
  # changed snapshot, guarded inverse and controller restoration receipt.
@@ -174,8 +243,15 @@ if [[ $action = deploy && $verb = APPLY ]];then
   wait_monitors || readiness=MONITOR_FAILED
   if [[ -n ${interface_refs:-} ]]; then wait_interfaces || readiness=INVENTORY_FAILED; fi
  fi
+ if [[ ${paired_kind:-} = link ]];then link_persisted || exit 89;fi
  changed=$(snapshot) && [[ $changed != "$original" ]] && untouched_after || exit 89
  expected=$changed
+ phase=changed
+ if [[ ${paired_kind:-} = udp ]];then
+  # A listener leaves the GTM file untouched, unlike a detached link.
+  sleep 15 && guard_submission && check_scoped_phase changed || exit 89
+ fi
+ if [[ ${paired_kind:-} = request ]];then sleep 2 && guard_submission && check_scoped_phase changed || exit 89;fi
  pending=yes
  guard_submission || exit 90
  echo "APPLIED $changed"
@@ -185,7 +261,14 @@ if [[ $action = deploy && $verb = APPLY ]];then
  guard_submission || { echo POST_DRIFT; exit 92; }
  echo "$readiness"
  read_verb && guard_submission || exit 93
- if [[ $verb = RETAIN && $readiness = REVERSIBLE ]];then pending=no; echo RETAINED; exit 0; fi
+ if [[ $verb = RETAIN && $readiness = REVERSIBLE ]];then
+  if has_scoped_peers;then check_scoped_phase changed && guard_submission || exit 93;fi
+  pending=no; echo RETAINED; exit 0
+ fi
 fi
 [[ $verb = RESTORE && ( $action = rollback || $pending = yes ) ]] && restore || exit 94
+if [[ ${paired_kind:-} = attach || ${paired_kind:-} = link || ${paired_kind:-} = request || ${paired_kind:-} = udp ]];then
+ echo DETACHED
+ read_verb && [[ $verb = CONFIRM ]] && guard_submission && check_scoped_phase original && guard_submission || exit 95
+fi
 echo RESTORED

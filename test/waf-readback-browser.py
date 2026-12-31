@@ -34,11 +34,17 @@ def exercise(browser, origin, width, rows):
     at('#vLabProfile').select_option('asm,ltm')
     at('#vUseLab').click()
     disabled = rows[12]['text']
+    standalone = disabled.splitlines()[1] + '\n'
     cases = [
         (rows[0]['text'], 'none'),
         (disabled, 'hold'),
         (rows[13]['text'], 'caution'),
+        (standalone, 'detached'),
+        (standalone.rstrip(), 'caution'),
         (disabled.rstrip(), 'caution'),
+        (disabled.replace('blocking-mode disabled', '# { old rule\n    blocking-mode disabled'), 'caution'),
+        (disabled.replace('blocking-mode disabled', '# } old rule\n    blocking-mode disabled'), 'caution'),
+        (rows[0]['text'].replace('blocking-mode enabled', '# { blocking-mode disabled }\n    blocking-mode enabled'), 'none'),
         (disabled.replace('blocking-mode disabled', '\n    blocking-mode\t  disabled\n   '), 'caution'),
         (rows[0]['text'].replace('blocking-mode enabled', 'blocking-mode enabled # blocking-mode disabled\n   '), 'none'),
     ]
@@ -60,20 +66,22 @@ def exercise(browser, origin, width, rows):
         assert report['tx']['rollback_gate']['verified'] and not report['sendable']
         note = at('#vItems').get_by_text('WAF blocking mode differs on readback', exact=True)
         caution = at('#vItems').get_by_text('Confirm WAF blocking mode', exact=True)
-        if outcome == 'hold':
+        if outcome in ('hold', 'detached'):
+            detached = outcome == 'detached'
             expect(caution).to_have_count(0)
             expect(at('#vState')).to_have_text('Change blocked')
             expect(at('#vRisk')).to_have_text('WAF mode mismatch')
             expect(at('#vBack')).to_have_text('Model only')
             expect(note).to_be_visible()
-            expect(note.locator('..')).to_contain_text('Both ASM + LTM lab VEs')
+            expect(note.locator('..')).to_contain_text('One ASM + LTM lab VE' if detached else 'Both ASM + LTM lab VEs')
             expect(note.locator('..')).to_contain_text('enabled in TMSH and enforcementMode set to blocking in the full JSON policy export')
             expect(note.locator('..')).to_contain_text('tmsh list asm policy /Common/qa_guard blocking-mode')
             assert note.locator('..').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
             hold = report['wafReadback']
-            assert hold['proposal'] == digest == rows[12]['sha256'] and hold['blocked'] and not hold['deploymentEnabled']
-            assert (hold['requested'], hold['observed'], hold['readings']) == ('disabled', 'enabled', 4)
-            assert hold['targets'] == 2 and hold['exportModeCompared'] and hold['enforcementMode'] == 'blocking'
+            expected_digest = '00bb8c61a50011604299a3d3affe43244ab82af6f0ee0135b67772752986b1cf' if detached else rows[12]['sha256']
+            assert hold['proposal'] == digest == expected_digest and hold['blocked'] and not hold['deploymentEnabled']
+            assert (hold['requested'], hold['observed'], hold['readings']) == ('disabled', 'enabled', 2 if detached else 4)
+            assert hold['targets'] == (1 if detached else 2) and hold['exportModeCompared'] and hold['enforcementMode'] == 'blocking'
             assert not hold['trafficVerified'] and 'wafModeCaution' not in report
             for selector in ['#vSaveUndo', '#vDownloadConf']:
                 expect(at(selector)).to_be_disabled()

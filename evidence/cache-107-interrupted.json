@@ -1,0 +1,85 @@
+{
+  "version": "1.07",
+  "source": "269204ee8b56803246caadb3dfe0cfadc6bd9f34",
+  "grant": "32db63683a8190b0225dea1c16c469b61ebe72124ee64171b1188f9e00b3de04",
+  "trial": "1d6e5e1bea0b78de2e4748155fef27710509b210b0b01bee83947c12b8a7df04",
+  "slot": 2,
+  "disposableCopy": true,
+  "boot": {
+    "classification": "PROTECTED_FIELDS_ONLY",
+    "changedRows": [
+      "raw",
+      "sslKeys"
+    ],
+    "before": {
+      "stability": "STABLE",
+      "startup": "STABLE",
+      "startupRows": []
+    },
+    "after": {
+      "stability": "STABLE",
+      "startup": "UNSTABLE",
+      "startupRows": [
+        "raw",
+        "sslMasked",
+        "rest"
+      ]
+    }
+  },
+  "exit": 87,
+  "events": [
+    "READY CREATE"
+  ],
+  "target": {
+    "fields": [
+      "description"
+    ],
+    "descriptionMatches": true,
+    "remainderMatches": true
+  },
+  "counts": [
+    {
+      "query": "rootNested",
+      "matches": 0,
+      "exactDescription": false
+    },
+    {
+      "query": "common",
+      "matches": 1,
+      "exactDescription": true
+    },
+    {
+      "query": "absolute",
+      "matches": 1,
+      "exactDescription": true
+    },
+    {
+      "query": "rootFull",
+      "matches": 1,
+      "exactDescription": true
+    }
+  ],
+  "managementRestored": true,
+  "rollbackVerified": false,
+  "productionApproved": false,
+  "originalDiskUnchanged": true,
+  "savedMatched": true,
+  "copyRemoved": true,
+  "returned": {
+    "classification": "PROTECTED_FIELDS_ONLY",
+    "changedRows": [
+      "raw",
+      "sslKeys"
+    ],
+    "before": {
+      "stability": "STABLE",
+      "startup": "STABLE",
+      "startupRows": []
+    },
+    "after": {
+      "stability": "STABLE",
+      "startup": "STABLE",
+      "startupRows": []
+    }
+  }
+}

@@ -1,0 +1,175 @@
+{
+  "version": "1.07",
+  "source": "eab7cd54daf713fc977bb0da6c07cbb02e84532b",
+  "grant": "7732fac3788256a313c84ab86cf059c36c83756f7b42587ec0e27c5a5e9ea8dd",
+  "trial": "81807e44496998b2bb2512bb701b3e6af47bc274b4aa8c5577b30531f11a9470",
+  "scope": "7d5ed4f5ae4c54cc4485675dd59547197af25f7b60991e97d99e60b022be037e",
+  "managementRestored": true,
+  "baselineMatched": true,
+  "results": [
+    {
+      "result": "OBSERVED",
+      "status": "DISCARDED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "asm,ltm",
+      "validationOnly": true,
+      "productionApproved": false,
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "irule",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "irule-body",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "irule-compact",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "irule-quoted",
+          "forward": "SUBMIT_FAILURE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "lsn-members",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "lsn",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "fps",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "pem",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "bot-strict",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "access-ldap",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "per-request",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "per-request-policy",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "url-filter",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "template",
+          "forward": "SUBMIT_FAILURE",
+          "combined": "SKIPPED"
+        }
+      ]
+    },
+    {
+      "result": "OBSERVED",
+      "status": "DISCARDED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "apm,ltm",
+      "validationOnly": true,
+      "productionApproved": false,
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "irule",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "irule-body",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "irule-compact",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "irule-quoted",
+          "forward": "SUBMIT_FAILURE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "lsn-members",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "lsn",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "fps",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "pem",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "bot-strict",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "access-ldap",
+          "forward": "STAGE_SYNTAX",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "per-request",
+          "forward": "STAGE_SYNTAX_INVALID",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "per-request-policy",
+          "forward": "STAGE_SYNTAX_INVALID",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "url-filter",
+          "forward": "CLEAN",
+          "combined": "CLEAN"
+        },
+        {
+          "id": "template",
+          "forward": "SUBMIT_FAILURE",
+          "combined": "SKIPPED"
+        }
+      ]
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 // Synthetic recursive listings. Exercise the guest's real digest pipeline,
-// replacing only the read-only tmsh listing with fixture bytes on stdin.
+// replacing only the read-only tmsh listing with fixture bytes. Feed the
+// script over stdin to avoid truncating long -c arguments on Windows.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -22,7 +23,7 @@ const keys=networkBatches.flatMap(compileProposal).flatMap(row=>row.create&&row.
 const script=['set -o pipefail',digest,read('lib/plan-times.sh'),read('lib/plan-domain.sh'),source.slice(start,end),
  `tmsh(){
   [[ $# = 3 && $1 = -q && $2 = -c && $3 = 'cd /; list recursive' ]] || return 91
-  cat && [[ $complete = yes ]]
+  printf '%s' "$listing" && [[ $complete = yes ]]
  }
  format=2
  if [[ $phase = original ]];then other original;else untouched_after;fi`].join('\n');
@@ -97,8 +98,8 @@ net vlan Common/studio_trial_transit {
 sys global-settings`);
 const untouched=createHash('sha256').update(base.replace('2026-12-23:11:23:00','<device-time>')).digest('hex');
 function run(input,phase='changed',complete='yes'){
- const result=spawnSync(bash,['--noprofile','--norc','-c',script],
-  {input,encoding:'utf8',windowsHide:true,timeout:20000,env:{...process.env,keys,phase,complete,untouched}});
+ const result=spawnSync(bash,['--noprofile','--norc','-s'],
+  {input:script+'\n',encoding:'utf8',windowsHide:true,timeout:20000,env:{...process.env,listing:input,keys,phase,complete,untouched}});
  assert.ifError(result.error);
  assert.equal(result.stderr,'');
  return result;

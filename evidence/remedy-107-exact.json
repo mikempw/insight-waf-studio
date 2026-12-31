@@ -1,0 +1,447 @@
+{
+  "version": "1.07",
+  "source": "c541caf5e11b224ddf92a98026687cfd861015b7",
+  "grant": "b8a9d492792593be814e6f37238acd0f4803542ba0845baa7a92c95f1888c619",
+  "trial": "b56a05afc3c5bca2997409b3ca0c5465b9adc62a95cefe2be23aa890fe6bcee7",
+  "scope": "923115528a83df683143f13b64e4852d826f47db40110e98c19c60be5884e239",
+  "managementRestored": true,
+  "baselineMatched": true,
+  "results": [
+    {
+      "result": "OBSERVED",
+      "status": "DISCARDED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "asm,ltm",
+      "validationOnly": true,
+      "productionApproved": false,
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "irule-quoted",
+          "forward": "SUBMIT_FAILURE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "irule-local",
+          "forward": "SUBMIT_FAILURE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "template",
+          "forward": "SUBMIT_FAILURE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "template-module",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "template-version",
+          "forward": "SUBMIT_FAILURE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "ldap-address",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "ldap-dn",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "request-control",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "request-flow-access",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "request-flow-policy",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "request-flow",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "request-access",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "link-description",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "link-datacenter",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "link-router",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "lsn-members",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "lsn-napt-control",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "lsn-napt",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "fps-default",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "fps-description",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "pem-status",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "pem-gate",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "rule-detached",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "rule-missing",
+          "merge": "REJECTED 01070341:3"
+        },
+        {
+          "id": "rule-listener",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "template-merge",
+          "merge": "REJECTED 01070734:3"
+        },
+        {
+          "id": "ldap-merge",
+          "merge": "REJECTED 01071176:3"
+        },
+        {
+          "id": "ldap-bind-merge",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "link-alone",
+          "merge": "REJECTED 01070178:3"
+        },
+        {
+          "id": "link-pair",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "lsn-merge",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "fps-merge",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "pem-merge",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "dns-merge",
+          "merge": "INCONCLUSIVE"
+        },
+        {
+          "id": "rule-vip-missing",
+          "merge": "REJECTED 01070341:3"
+        },
+        {
+          "id": "rule-vip",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "fps-form",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "pem-form",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "napt-original",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "napt-range",
+          "merge": "INCONCLUSIVE"
+        },
+        {
+          "id": "dns-no-vlan",
+          "merge": "INCONCLUSIVE"
+        },
+        {
+          "id": "dns-vlan",
+          "merge": "INCONCLUSIVE"
+        },
+        {
+          "id": "template-action",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "template-presentation",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "telemetry-form",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "telemetry-defaults",
+          "merge": "ACCEPTED"
+        }
+      ]
+    },
+    {
+      "result": "OBSERVED",
+      "status": "DISCARDED",
+      "version": "17.5.1.6",
+      "build": "0.0.25",
+      "modules": "apm,ltm",
+      "validationOnly": true,
+      "productionApproved": false,
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "irule-quoted",
+          "forward": "SUBMIT_FAILURE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "irule-local",
+          "forward": "SUBMIT_FAILURE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "template",
+          "forward": "SUBMIT_FAILURE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "template-module",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "template-version",
+          "forward": "SUBMIT_FAILURE",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "ldap-address",
+          "forward": "REJECTED 01071175:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "ldap-dn",
+          "forward": "REJECTED 01071176:3",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "request-control",
+          "forward": "STAGE_SYNTAX_INVALID",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "request-flow-access",
+          "forward": "STAGE_SYNTAX_INVALID",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "request-flow-policy",
+          "forward": "STAGE_SYNTAX_INVALID",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "request-flow",
+          "forward": "STAGE_SYNTAX_INVALID",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "request-access",
+          "forward": "STAGE_SYNTAX_INVALID",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "link-description",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "link-datacenter",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "link-router",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "lsn-members",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "lsn-napt-control",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "lsn-napt",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "fps-default",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "fps-description",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "pem-status",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "pem-gate",
+          "forward": "STAGE_SYNTAX_UNEXPECTED",
+          "combined": "SKIPPED"
+        },
+        {
+          "id": "rule-detached",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "rule-missing",
+          "merge": "REJECTED 01070341:3"
+        },
+        {
+          "id": "rule-listener",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "template-merge",
+          "merge": "REJECTED 01070734:3"
+        },
+        {
+          "id": "ldap-merge",
+          "merge": "REJECTED 01071176:3"
+        },
+        {
+          "id": "ldap-bind-merge",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "link-alone",
+          "merge": "REJECTED 01070178:3"
+        },
+        {
+          "id": "link-pair",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "lsn-merge",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "fps-merge",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "pem-merge",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "dns-merge",
+          "merge": "INCONCLUSIVE"
+        },
+        {
+          "id": "rule-vip-missing",
+          "merge": "REJECTED 01070341:3"
+        },
+        {
+          "id": "rule-vip",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "fps-form",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "pem-form",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "napt-original",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "napt-range",
+          "merge": "INCONCLUSIVE"
+        },
+        {
+          "id": "dns-no-vlan",
+          "merge": "INCONCLUSIVE"
+        },
+        {
+          "id": "dns-vlan",
+          "merge": "INCONCLUSIVE"
+        },
+        {
+          "id": "template-action",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "template-presentation",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "telemetry-form",
+          "merge": "ACCEPTED"
+        },
+        {
+          "id": "telemetry-defaults",
+          "merge": "ACCEPTED"
+        }
+      ]
+    }
+  ]
+}

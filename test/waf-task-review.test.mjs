@@ -130,6 +130,19 @@ test('the editor handoff is explicit, guarded and scoped to the reviewed workspa
  }
 });
 
+test('the release panel compares the active draft and clears obsolete observations after a local edit',()=>{
+ const ui=panel(mode.task,()=>true);
+ ui.trigger('Check release and recovery');
+ assert.ok(ui.find('Resolve the release blockers'));
+ assert.equal(ui.find('Supplied fields match through recovery. Review required.'),undefined);
+ ui.trigger('Preview local change');
+ ui.trigger('Apply reviewed change to draft');
+ assert.equal(ui.find('Resolve the release blockers'),undefined);
+ ui.trigger('Check release and recovery');
+ assert.ok(ui.find('Supplied fields match through recovery. Review required.'));
+ assert.deepEqual(ui.calls,['commit']);
+});
+
 test('signature review uses only the selected inline override and file buttons reuse existing controls',()=>{
  const ui=panel(signature.task,()=>true);
  ui.find('Existing signature ID').children[0].value='200000001';

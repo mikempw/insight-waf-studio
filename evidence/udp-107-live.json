@@ -1,0 +1,111 @@
+{
+  "version": "1.07",
+  "trials": [
+    {
+      "source": "554d400bd935aef10d830971b2b2fa3691f4e5d7",
+      "slot": 1,
+      "disposableCopy": true,
+      "grant": "d3b0284925acd93a5ef84f8beb5db8dd5e5bf7109d9d34f71d9f2d28475d062a",
+      "trial": "ee8eb6c29dec9ed6189f399e80249d541bd29fddbf6fe14620ce7c98f2a75acd",
+      "started": 1798681371175,
+      "guards": [
+        1798681376912,
+        1798681413830,
+        1798681444534,
+        1798681486556,
+        1798681520769,
+        1798681554308
+      ],
+      "finished": 1798681561540,
+      "grantClosed": true,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "status": "RESTORED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "gtm,ltm",
+        "family": "udp",
+        "scope": "81d7998acdbfcbbab5f82a27a2e640adfc46039377400294dead099e001beec8",
+        "proposal": "cd2053464ce88f26f779b162f9f3e28272c874b426ed01258fa00cd7740bf100",
+        "inverse": "f79ab3322c073520c854a2b1e48fd0a08c759ee2d9ca8bd00a7d5d583297f802",
+        "fixtureProposal": "4005dae46eaba108a7e04d7b042d09574736dd89f8ebe8829fd799f5728c8586",
+        "fixtureInverse": "82fd75928879cd2b174c815d25ff11a18e2f047626c3265f5ba6cd8711b145f0",
+        "missingDnsProfile": "REJECTED 01020036:3",
+        "events": [
+          "READY VLAN",
+          "BASELINE",
+          "READY CREATE",
+          "READBACK",
+          "INVERSE_VALIDATED",
+          "READY DELETE",
+          "BASELINE_RESTORED",
+          "READY UNVLAN",
+          "RESTORED"
+        ],
+        "postStateInverse": "CLEAN",
+        "gtmSavedRestored": true,
+        "cleanup": true,
+        "disposableCopy": true,
+        "trafficVerified": false,
+        "rollbackVerified": true,
+        "productionApproved": false,
+        "deploymentEnabled": false
+      }
+    },
+    {
+      "source": "554d400bd935aef10d830971b2b2fa3691f4e5d7",
+      "slot": 2,
+      "disposableCopy": true,
+      "grant": "e403557d3cbc1ff074e7136271376312d32f19bd5bbbdd101432169232ed6c4c",
+      "trial": "ee8eb6c29dec9ed6189f399e80249d541bd29fddbf6fe14620ce7c98f2a75acd",
+      "started": 1798682399908,
+      "guards": [
+        1798682405432,
+        1798682442609,
+        1798682473693,
+        1798682516036,
+        1798682548451,
+        1798682579126
+      ],
+      "finished": 1798682585616,
+      "grantClosed": true,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "status": "RESTORED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "gtm,ltm",
+        "family": "udp",
+        "scope": "81d7998acdbfcbbab5f82a27a2e640adfc46039377400294dead099e001beec8",
+        "proposal": "cd2053464ce88f26f779b162f9f3e28272c874b426ed01258fa00cd7740bf100",
+        "inverse": "f79ab3322c073520c854a2b1e48fd0a08c759ee2d9ca8bd00a7d5d583297f802",
+        "fixtureProposal": "4005dae46eaba108a7e04d7b042d09574736dd89f8ebe8829fd799f5728c8586",
+        "fixtureInverse": "82fd75928879cd2b174c815d25ff11a18e2f047626c3265f5ba6cd8711b145f0",
+        "missingDnsProfile": "REJECTED 01020036:3",
+        "events": [
+          "READY VLAN",
+          "BASELINE",
+          "READY CREATE",
+          "READBACK",
+          "INVERSE_VALIDATED",
+          "READY DELETE",
+          "BASELINE_RESTORED",
+          "READY UNVLAN",
+          "RESTORED"
+        ],
+        "postStateInverse": "CLEAN",
+        "gtmSavedRestored": true,
+        "cleanup": true,
+        "disposableCopy": true,
+        "trafficVerified": false,
+        "rollbackVerified": true,
+        "productionApproved": false,
+        "deploymentEnabled": false
+      }
+    }
+  ]
+}

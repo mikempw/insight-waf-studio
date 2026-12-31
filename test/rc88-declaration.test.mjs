@@ -5,6 +5,7 @@ import {runInNewContext} from 'node:vm';
 import {declarationReview} from '../public/declaration-review.mjs';
 import {warningExamples} from '../public/verified-alternatives.mjs';
 import {mergeExamples} from '../public/merge-examples.mjs';
+import {asm34} from './rc34-asm.mjs';
 
 const worker={TextEncoder,TextDecoder,atob,postMessage:r=>worker.result=r};
 runInNewContext(readFileSync('public/offline-worker.js','utf8'),worker);
@@ -75,6 +76,36 @@ test('edited versions of all 47 warnings identify the affected object and select
  }
  assert.equal(count,47);
  assert.deepEqual([...codes].sort(),Object.keys(advice).sort());
+});
+
+test('the generic declaration panel holds the known WAF mode mismatch and distinguishes edited proposals',async()=>{
+ const transparent=asm34[12].text;
+ for(const key of ['asm/Policy attachment','ltm/Create virtual server']){
+  const {report,run}=editor(key);
+  await run(transparent);
+  assert.equal(worker.result.status,'PASS');
+  assert.match(report.text(),/Declaration blocked/);
+  assert.match(report.text(),/Fixture 44.*transparent.*blocking/);
+  assert.doesNotMatch(report.text(),/Offline model passed|No appliance result|View modeled rollback/);
+  for(const change of [transparent.trimEnd(),transparent.replaceAll('qa_','new_'),transparent.replace('blocking-mode disabled','blocking-mode   disabled')]){
+   await run(change);
+   assert.match(report.text(),/Review required/);
+   assert.match(report.text(),/No appliance result is attached/);
+   assert.match(report.text(),/Check the effective WAF mode/);
+   assert.doesNotMatch(report.text(),/Fixture 44|Offline model passed|View modeled rollback/);
+  }
+  await run(asm34[0].text);
+  assert.match(report.text(),/Offline model passed/);
+  assert.doesNotMatch(report.text(),/Fixture 44|Check the effective WAF mode/);
+ }
+ const forged=editor('asm/Policy attachment',async text=>{
+  const result=await checkDeclaration(text,false);
+  result.change_report.sha256.proposal=asm34[12].sha256;
+  return result;
+ });
+ await forged.run(asm34[0].text);
+ assert.doesNotMatch(forged.report.text(),/Fixture 44|Offline model passed/);
+ assert.match(forged.report.text(),/Rollback is unverified/);
 });
 
 test('findings beyond six remain accessible while noncandidate and invalid lines have no jump action',async()=>{

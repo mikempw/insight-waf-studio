@@ -33,6 +33,28 @@ function typed(draft){
  return {op,row};
 }
 
+// In these held forms the appliance parser accepts configuration text
+// where it refused an inline command. Keep these bytes out of TMSH batches.
+const formats=new Map([
+ ['ltm/iRule',()=> 'when HTTP_REQUEST { return }'],
+ ['irules/Rule reference',()=> 'when HTTP_REQUEST { return }'],
+ ['cgnat/LSN pool',r=>'members { '+r.value+' }'],
+ ['lc/Link',r=>'datacenter '+r.value+' router-addresses { '+r.address+' }'],
+ ['cgnat/Translation settings',r=>'mode napt members { '+r.value+' } translation-port-range 4000-5000 client-connection-limit 100'],
+ ['pem/Enforcement policy',r=>'status enabled rules { '+r.value+' { precedence 10 gate-status enabled } }'],
+ ['fps/Protection profile',r=>'description '+r.value]
+]);
+export function usesDeclaration(input){
+ return formats.has(input.module+'/'+input.task);
+}
+export function previewDeclaration(input){
+ if(!usesDeclaration(input))return null;
+ const {op,row}=typed(input);
+ const body=formats.get(op.module+'/'+op.task)(row);
+ const key=op.kind+' '+row.object;
+ return op.kind==='ltm rule'?key+' {\n    '+body+'\n}\n':key+' { '+body+' }\n';
+}
+
 // Validate each prerequisite independently. Only built-in example rows can
 // supply dependencies that must be created earlier in the same batch.
 export function exerciseOperation(draft,before,after){
@@ -71,6 +93,20 @@ export function exerciseOperation(draft,before,after){
   nativeVerified:false,rollbackVerified:false,productionApproved:false,deploymentEnabled:false};
 }
 
+// Only the worked example can show this recorded sequence. Keep the two
+// transactions separate from the draft, report.inverse and delivery plan.
+function accessExample(el){
+ const panel=el('details');
+ const steps=['Access policy','Access profile'].map(task=>typed(extendedOperation('apm',task)).row.command);
+ panel.append(el('summary','How both lab VEs restored the linked APM example'),
+  el('p','The lab created both objects in one transaction. The profile also requires the default log setting.'),
+  el('pre',steps.join('\n')),
+  el('p','After confirming all 13 generated objects, Studio validated a separate inverse. The profile must be removed first.'),
+  el('pre','delete apm profile access /Common/qa_ap\ndelete apm policy access-policy /Common/qa_access'),
+  el('p','Both TMOS 17.5.1.6 lab copies returned to their original configuration. The lab did not test sign-in or existing sessions. This record applies only to these example objects.'));
+ return panel;
+}
+
 export function renderExercise({content,el,op,read}){
  const sample=sampleFor(op);
  if(!sample)return ()=>{};
@@ -103,14 +139,25 @@ export function renderExercise({content,el,op,read}){
    check(draft?.module===op.module&&draft.task===op.task,'Reopen this task and retry.');
    const report=exerciseOperation(draft,example?sample.before:before.value,example?sample.after:after.value);
    const title=example?'Worked example · ':'Draft comparison · ';
+   const declaration=previewDeclaration(draft);
    output.append(el('h3',title+(report.status==='MATCH'?'Local fields matched':'Review needed')),
-    el('p','Typed command preview'),el('pre',report.commands.join('\n')));
-   if(report.inverse.length)output.append(el('p','Proposed inverse in reverse order'),el('pre',report.inverse.join('\n')));
+    el('p',declaration?'Configuration file preview':'Typed command preview'),el('pre',declaration??report.commands.join('\n')));
+   if(report.inverse.length)output.append(el('p',declaration?'Possible removal for a new object only. This comparison did not run a live rollback.':'Proposed inverse in reverse order'),el('pre',report.inverse.join('\n')));
    for(const message of report.findings)output.append(el('p',message));
+   if(example&&op.module==='lc'&&op.task==='Link'){
+    const pair=el('details');
+    pair.append(el('summary','Why the link needs a data center'),
+     el('p','Both lab VEs returned 01070178:3 when the referenced data center was missing. They accepted these two declarations together during validation. Nothing was installed.'),
+     el('pre','gtm datacenter '+op.value+' { description qa }\n'+declaration),
+     el('p','The download assumes the data center already exists. It includes only the link. Leave an existing data center in place during recovery.'));
+    output.append(pair);
+   }
+   if(example&&op.module==='apm'&&['Access policy','Access profile'].includes(op.task))
+    output.append(accessExample(el));
    if(report.controls.unchangedRefused&&report.controls.duplicateRefused)
     output.append(el('p','The unchanged and duplicate listings were both rejected.'));
    if(report.controls.existingRefused)output.append(el('p','The changed listing was rejected as a new starting state.'));
-   output.append(el('p','Only selected fields were compared. No command ran, no device was contacted and rollback remains unverified.'));
+   output.append(el('p','Only selected fields were compared for this draft. No command ran, no device was contacted and rollback remains unverified.'));
   }catch{
    output.append(el('p','Check the draft fields and use complete, sanitized listings of at most 65,536 characters each. No result is available.'));
   }

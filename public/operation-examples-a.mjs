@@ -21,7 +21,7 @@ export const examples=Object.freeze([
  create('ltm-dns','Cache',ltm,
   'ltm dns cache transparent /Common/studio_cache { description Regional }'),
  create('ltm-dns','Resolver',ltm,
-  'ltm dns cache resolver /Common/studio_resolver { description Regional }'),
+  'ltm dns cache resolver /Common/studio_resolver { description Regional route-domain /Common/0 }'),
  create('gtm','DNS pool',gtm,pool.trimEnd()),
  create('gtm','Wide IP',gtm+pool,
   'gtm wideip a /Common/shop.example.invalid { pools { /Common/studio_dns_pool { order 0 } } }'),
@@ -40,7 +40,25 @@ export const examples=Object.freeze([
   '    key /Common/default.key\n    chain /Common/ca-bundle.crt\n}'),
  create('auth','Partition',ltm+'auth partition Common { default-route-domain 0 }\n',
   'auth partition qa_studio { default-route-domain 0 }'),
- create('app','Application service',ltm,'sys application service /Common/qa_app { template none }'),
+ create('app','Application service',ltm+'sys provision apm { level nominal }\nsys provision asm { level nominal }\n',
+  `sys application service Common/qa_app.app/qa_app {
+    device-group none
+    inherited-devicegroup true
+    inherited-traffic-group true
+    lists none
+    metadata none
+    strict-updates disabled
+    tables none
+    traffic-group Common/traffic-group-1
+    variables none
+}
+sys folder Common/qa_app.app {
+    app-service /Common/qa_app.app/qa_app
+    device-group none
+    inherited-devicegroup true
+    inherited-traffic-group true
+    traffic-group Common/traffic-group-1
+}`),
  create('lc','Link',ltm+'sys provision lc { level nominal }\ngtm datacenter /Common/qa_dc { description qa }\n',
   'gtm link /Common/qa_link { datacenter /Common/qa_dc router-addresses { 192.0.2.36 } }'),
  create('cm','Traffic group',ltm,'cm traffic-group /Common/qa_group { description qa }'),

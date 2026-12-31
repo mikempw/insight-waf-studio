@@ -1,0 +1,223 @@
+{
+  "version": "1.07",
+  "trials": [
+    {
+      "source": "0781c555d28e2f358d3e49afc610f582d962753d",
+      "slot": 1,
+      "grant": "559da723c7b03434e1d98a981d1220784d050aa4d65b8ebd21a8eb876485c920",
+      "trial": "5fc2e34fc616731e0e416000c6bc8300cc33969d44658a67933629334915e349",
+      "started": 1798667668161,
+      "guards": [
+        1798667673406,
+        1798667676910,
+        1798667684640,
+        1798667689072,
+        1798667693504,
+        1798667698023,
+        1798667702467,
+        1798667707029,
+        1798667711602,
+        1798667716480,
+        1798667721041,
+        1798667725771,
+        1798667730440,
+        1798667735395,
+        1798667739945,
+        1798667744713,
+        1798667749328,
+        1798667754080,
+        1798667758927,
+        1798667764335,
+        1798667769118,
+        1798667774513,
+        1798667779421,
+        1798667788957
+      ],
+      "finished": 1798667795394,
+      "grantClosed": true,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "result": "OBSERVED",
+        "status": "DISCARDED",
+        "scope": "89d083911124d89ad63e76fcca3dabea609e2569b1e6586536301abf91244a19",
+        "modules": "gtm,ltm",
+        "disposableCopy": true,
+        "checks": [
+          {
+            "id": "minimal",
+            "forward": "CLEAN",
+            "combined": "SUBMIT_FAILURE"
+          },
+          {
+            "id": "udp-profiles",
+            "forward": "CLEAN",
+            "combined": "SUBMIT_FAILURE"
+          },
+          {
+            "id": "missing-vlan",
+            "forward": "REJECTED 01070335:3",
+            "combined": "SUBMIT_FAILURE"
+          },
+          {
+            "id": "wizard",
+            "forward": "CLEAN",
+            "combined": "SUBMIT_FAILURE"
+          },
+          {
+            "id": "missing-dns-profile",
+            "forward": "REJECTED 01020036:3",
+            "combined": "SUBMIT_FAILURE"
+          },
+          {
+            "id": "duplicate",
+            "forward": "REJECTED 01020066:3",
+            "combined": "SUBMIT_FAILURE"
+          },
+          {
+            "id": "lab-network",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "lab-fallback",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "lab-udp",
+            "forward": "CLEAN",
+            "combined": "SUBMIT_FAILURE"
+          },
+          {
+            "id": "lab-tcp",
+            "forward": "CLEAN",
+            "combined": "SUBMIT_FAILURE"
+          },
+          {
+            "id": "lab-both",
+            "forward": "CLEAN",
+            "combined": "SUBMIT_FAILURE"
+          }
+        ],
+        "validationOnly": true,
+        "cleanup": true,
+        "rollbackVerified": false,
+        "trafficVerified": false,
+        "productionApproved": false,
+        "deploymentEnabled": false
+      }
+    },
+    {
+      "source": "df4993c3f98754a56166745c44035dc8ce0e6e29",
+      "slot": 2,
+      "grant": "bc05f912d520e91cc1c45c1d47a39394e3428957e676cf8c5b1f2378bcd29ec4",
+      "trial": "a199cbd3dde82f88e66df63c3c6363a3a1e315fca6569b54ee0997557dedb594",
+      "started": 1798668777597,
+      "guards": [
+        1798668783700,
+        1798668788256,
+        1798668798449,
+        1798668804292,
+        1798668809916,
+        1798668815765,
+        1798668821633,
+        1798668827662,
+        1798668833328,
+        1798668839408,
+        1798668845384,
+        1798668851319,
+        1798668857014,
+        1798668862853,
+        1798668868564,
+        1798668874240,
+        1798668879695,
+        1798668885642,
+        1798668891555,
+        1798668897766,
+        1798668903560,
+        1798668909842,
+        1798668916097,
+        1798668927443
+      ],
+      "finished": 1798668934623,
+      "grantClosed": true,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "result": "OBSERVED",
+        "status": "DISCARDED",
+        "scope": "89d083911124d89ad63e76fcca3dabea609e2569b1e6586536301abf91244a19",
+        "modules": "gtm,ltm",
+        "disposableCopy": true,
+        "checks": [
+          {
+            "id": "minimal",
+            "forward": "CLEAN",
+            "combined": "SUBMIT_FAILURE"
+          },
+          {
+            "id": "udp-profiles",
+            "forward": "CLEAN",
+            "combined": "SUBMIT_FAILURE"
+          },
+          {
+            "id": "missing-vlan",
+            "forward": "REJECTED 01070335:3",
+            "combined": "SUBMIT_FAILURE"
+          },
+          {
+            "id": "wizard",
+            "forward": "CLEAN",
+            "combined": "SUBMIT_FAILURE"
+          },
+          {
+            "id": "missing-dns-profile",
+            "forward": "REJECTED 01020036:3",
+            "combined": "SUBMIT_FAILURE"
+          },
+          {
+            "id": "duplicate",
+            "forward": "REJECTED 01020066:3",
+            "combined": "SUBMIT_FAILURE"
+          },
+          {
+            "id": "lab-network",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "lab-fallback",
+            "forward": "CLEAN",
+            "combined": "CLEAN"
+          },
+          {
+            "id": "lab-udp",
+            "forward": "CLEAN",
+            "combined": "SUBMIT_FAILURE"
+          },
+          {
+            "id": "lab-tcp",
+            "forward": "CLEAN",
+            "combined": "SUBMIT_FAILURE"
+          },
+          {
+            "id": "lab-both",
+            "forward": "CLEAN",
+            "combined": "SUBMIT_FAILURE"
+          }
+        ],
+        "validationOnly": true,
+        "cleanup": true,
+        "rollbackVerified": false,
+        "trafficVerified": false,
+        "productionApproved": false,
+        "deploymentEnabled": false
+      }
+    }
+  ]
+}

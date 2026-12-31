@@ -1,0 +1,78 @@
+{
+  "version": "1.07",
+  "slot": 2,
+  "source": "4604a36b21002b9b9f7ebf8ab11ee1eba156712e",
+  "supervisor": "cd9352f26999f668739eeb3df4267fe9ddc020a5",
+  "trial": "a44ca4b9224c94230a15c087510e74d6d25dbdefdc64f984e98dd85b03ef83fc",
+  "grant": "77dbd61b7bee42da06a44f477ff02856f0d16fac81d65638b20953d1826c34f2",
+  "disposableCopy": true,
+  "platform": "linux",
+  "modules": "apm,asm,ltm",
+  "survey": {
+    "result": "OBSERVED",
+    "status": "DISCARDED",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "modules": "apm,asm,ltm",
+    "validationOnly": true,
+    "productionApproved": false,
+    "cleanup": true,
+    "checks": [
+      {
+        "id": "filter",
+        "forward": "CLEAN",
+        "combined": "CLEAN"
+      },
+      {
+        "id": "filter-collision",
+        "forward": "REJECTED 01020066:3",
+        "combined": "SKIPPED"
+      },
+      {
+        "id": "bot-strict",
+        "forward": "CLEAN",
+        "combined": "CLEAN"
+      },
+      {
+        "id": "bot-strict-collision",
+        "forward": "REJECTED 01020066:3",
+        "combined": "SKIPPED"
+      }
+    ]
+  },
+  "attempts": [
+    {
+      "index": 0,
+      "proposal": "0deb132b0247fc1d0b53e27aca88e5c5b271c24d097a28b51a53209720575e52",
+      "history": [
+        "REVIEWED",
+        "DISPATCHING",
+        "RETAINED",
+        "RESTORING",
+        "RESTORED"
+      ]
+    },
+    {
+      "index": 1,
+      "proposal": "aea8d57edc93fee089188ebfceb2a04a1a9c684367b84ca7eb779981550342cd",
+      "history": [
+        "REVIEWED",
+        "DISPATCHING"
+      ]
+    }
+  ],
+  "exit": 89,
+  "profileLines": 83,
+  "unindentedBodyLines": 24,
+  "remainingDigestMatched": false,
+  "status": "UNCONFIRMED",
+  "productionApproved": false,
+  "restoration": {
+    "originalDiskUnchanged": true,
+    "originalStarted": true,
+    "savedMatched": true,
+    "runningMatched": false,
+    "managementRestored": true,
+    "temporaryStorageRemoved": true
+  }
+}

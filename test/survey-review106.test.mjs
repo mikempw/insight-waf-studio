@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import detail from '../evidence/stage-107-controls.json' with {type:'json'};
 import stages from '../evidence/stage-106-controls.json' with {type:'json'};
 import initial from '../evidence/extended-106-initial.json' with {type:'json'};
 import corrections from '../evidence/extended-106-corrections.json' with {type:'json'};
@@ -97,20 +98,40 @@ test('staging failure is not an MCPD verdict and nearby controls cannot cover di
   assert.match(outcome(...row),/staging.*MCPD verdict/);
   assert.doesNotMatch(outcome(...row),/MCPD rejected/);
  }
- for(const row of [['irules','Rule attachment'],['afm','Rule list'],['afm','Firewall policy'],['gtm','DNS listener'],
+ for(const row of [['irules','Rule attachment'],['afm','Rule list'],['afm','Firewall policy'],
    ['gtm','Wide IP']])assert.match(outcome(...row),/did not test|no paired survey result/);
+ const dns=outcome('gtm','DNS listener');
+ assert.match(dns,/Both GTM and LTM copies accepted the listener command with its VLAN during validation/);
+ assert.match(dns,/01070335:3.*01020036:3.*01020066:3/);
+ assert.match(dns,/combined creation and removal did not pass/);
  assert.deepEqual(visibility.profiles.map(p=>p.namespaces['gtm pool a']),['HIDDEN','HIDDEN']);
 });
 
-test('both VEs distinguish syntax errors from a quoted iRule with inconclusive validation',()=>{
+test('both VEs distinguish syntax errors from a quoted iRule with a validation failure message',()=>{
  for(const id of ['lsn-members','lsn','pem','fps','irule','irule-body','irule-compact']){
   verify(stages,id,['STAGE_SYNTAX_UNEXPECTED','SKIPPED']);
  }
  verify(stages,'irule-quoted',['INCONCLUSIVE','SKIPPED']);
+ for(const id of ['irule-quoted','template'])verify(detail,id,['SUBMIT_FAILURE','SKIPPED']);
  assert.match(outcome('cgnat','LSN pool'),/unexpected token during staging/);
  for(const pair of [['irules','Rule reference'],['ltm','iRule']]){
-  assert.match(outcome(...pair),/three inline.*quoted body.*inconclusive/);
+  assert.match(outcome(...pair),/three inline.*quoted body.*failure messages without a confirmed MCPD code/);
  }
+});
+
+test('attachment guidance requires the empty rule list restored by the preview',()=>{
+ const op=extendedOperation('irules','Rule attachment');
+ const sample=b.find(row=>row.module===op.module&&row.task===op.task);
+ const {outcome,remedy}=surveyReview(op.module,op.task);
+ assert.match(outcome,/did not test attachment to an existing virtual server/);
+ assert.match(remedy,/existing return-only HTTP_REQUEST rule/);
+ assert.match(remedy,/TCP and HTTP profiles and no rules attached/);
+ assert.match(remedy,/keeps the original rule/);
+ assert.equal(op.inverse(op,sample.before),'modify ltm virtual /Common/qa_vip rules none');
+ assert.throws(()=>op.inverse(op,sample.after));
+ assert.throws(()=>op.inverse(op,sample.before.replace('/Common/http { }','')));
+ assert.throws(()=>op.inverse(op,sample.before.replace('HTTP_REQUEST','CLIENT_ACCEPTED')));
+ assert.equal(extendedQualified(op.module,op.task),false);
 });
 
 test('discarded and inconclusive controls cannot stand in for a live recovery receipt',()=>{

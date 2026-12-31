@@ -149,3 +149,25 @@ test('worked example stays separate from draft, errors hide rejected snippets, e
  click('Check draft against listings');
  assert.match(text(),/No result/);
 });
+
+import {createHash} from 'node:crypto';
+import linked from '../evidence/detached-107-live.json' with {type:'json'};
+test('the APM record matches both live transaction digests and never supplies a draft inverse',()=>{
+ const trials=linked.trials.filter(row=>row.result.family==='linked');
+ assert.deepEqual(trials.map(row=>row.slot).sort(),[1,2]);
+ for(const name of ['Access policy','Access profile']){
+  const op=form(get(name)),content=el('section');
+  renderExercise({content,el,op,read:()=>draft(op)});
+  const click=text=>nodes(content).find(n=>n.tag==='button'&&n.text===text).onclick();
+  const result=nodes(content).find(n=>n.attributes.role==='status');
+  click('Run worked example');
+  const details=nodes(result).find(n=>n.tag==='details');
+  const commands=nodes(details).filter(n=>n.tag==='pre').map(n=>n.text);
+  assert.equal(commands.length,2);
+  const hashes=commands.map(s=>createHash('sha256').update(s).digest('hex'));
+  for(const {result} of trials)assert.deepEqual(hashes,[result.proposal,result.inverse]);
+  click('Check draft against listings');
+  assert.ok(!nodes(result).some(n=>n.tag==='details'||n.text.includes('delete apm')));
+  assert.deepEqual(exerciseOperation(draft(op),get(name).before,get(name).after).inverse,[]);
+ }
+});

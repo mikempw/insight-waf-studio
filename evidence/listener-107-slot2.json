@@ -1,0 +1,57 @@
+{
+  "version": "1.07",
+  "trials": [
+    {
+      "source": "3c4a595d5d992acaf607283f3632cdab238eec48",
+      "slot": 2,
+      "disposableCopy": true,
+      "grant": "4480cfff641c49438b4f7d4977dc5407cb89999850ce2b5420157edbba4e423b",
+      "trial": "6b44b28a156bf088f8e6f22c0ab6171347af0d80363fc80b38b204792db4d12d",
+      "started": 1798671862144,
+      "guards": [
+        1798671868217,
+        1798671919354,
+        1798671926271,
+        1798671943797,
+        1798671969068,
+        1798671989209,
+        1798672000284,
+        1798672001036,
+        1798672010301,
+        1798672023004,
+        1798672035365,
+        1798672069200,
+        1798672079949,
+        1798672085908
+      ],
+      "finished": 1798672093054,
+      "grantClosed": true,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "status": "RESTORED",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "gtm,ltm",
+        "family": "listener",
+        "scope": "22beb0ad50108301569e2b342ff4b44a599400844eb2fb11930469bcd1ea0c16",
+        "proposal": "3757545105bf0a797a7f87503ae31f593375bd03b206937bb2ef7309b4b9cc70",
+        "inverse": "da4e513a91229ee3fe44a58136d9debc4b48496ed2e9fd4f063d3316a9652ae0",
+        "samples": [
+          "SILENT",
+          "AAAAAAAAAAAAAAAA",
+          "SILENT"
+        ],
+        "postStateInverse": "CLEAN",
+        "gtmSavedRestored": true,
+        "cleanup": true,
+        "disposableCopy": true,
+        "trafficVerified": true,
+        "rollbackVerified": true,
+        "productionApproved": false,
+        "deploymentEnabled": false
+      }
+    }
+  ]
+}

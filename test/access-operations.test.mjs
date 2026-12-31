@@ -70,6 +70,14 @@ for(const [i,op] of [filter,fraud,pem,lsn,napt].entries()){
  });
 }
 
+test('carrier previews reject object names and PEM gates excluded by the controller',()=>{
+ for(const token of ['recursive','GLOB','Regex']){
+  for(const op of [fraud,pem,lsn,napt])assert.throws(()=>op.compile({...op,object:'/Common/'+token}));
+  assert.throws(()=>pem.compile({...pem,value:token}));
+  assert.doesNotThrow(()=>fraud.compile({...fraud,value:token}));
+ }
+});
+
 test('client translation rejects overlap, unknown masks, noncanonical addresses and unmodeled settings',()=>{
  const base=nominal(['cgnat']);
  const before=base+'ltm lsn-pool Common/other { members { 192.0.2.16/28 } }';

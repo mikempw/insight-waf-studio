@@ -1,0 +1,75 @@
+{
+  "version": "1.07",
+  "source": "561ee49d87f7db2d52a6683057f6b96cb3839727",
+  "step": "report-survey",
+  "row": 42,
+  "slot": 1,
+  "grant": "8306b1b67e59feed4ea2454150d0039fc13d6d6fadd7f2e3a1808aeba81032a5",
+  "trial": "4b5c66984a3e3cb76c113bd39685bb2774d6c1310909d00560244aa2603c8c6b",
+  "started": 1798733271558,
+  "guards": [
+    1798733277931,
+    1798733282464,
+    1798733289848,
+    1798733295917,
+    1798733302256,
+    1798733308133,
+    1798733314421,
+    1798733320472,
+    1798733326680,
+    1798733335320
+  ],
+  "finished": 1798733342485,
+  "grantClosed": true,
+  "managementRestored": true,
+  "baselineMatched": true,
+  "result": {
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "result": "OBSERVED",
+    "status": "DISCARDED",
+    "scope": "c273c072cf42ca87e25380d2beb247f8458b19357cc87b28f5984b42f69722ff",
+    "modules": "afm,asm,avr,gtm,ltm",
+    "disposableCopy": true,
+    "checks": [
+      {
+        "id": "mail",
+        "verdict": "CLEAN"
+      },
+      {
+        "id": "missing-mail",
+        "verdict": "REJECTED 01071523:3"
+      },
+      {
+        "id": "disabled",
+        "verdict": "CLEAN"
+      },
+      {
+        "id": "baseline",
+        "verdict": "CLEAN"
+      },
+      {
+        "id": "duplicate",
+        "verdict": "REJECTED 01020066:3"
+      },
+      {
+        "id": "change",
+        "verdict": "CLEAN"
+      },
+      {
+        "id": "restore",
+        "verdict": "CLEAN"
+      },
+      {
+        "id": "cleanup",
+        "verdict": "CLEAN"
+      }
+    ],
+    "validationOnly": true,
+    "cleanup": true,
+    "rollbackVerified": false,
+    "deliveryVerified": false,
+    "productionApproved": false,
+    "deploymentEnabled": false
+  }
+}

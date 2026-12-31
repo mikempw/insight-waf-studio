@@ -1,0 +1,111 @@
+{
+  "version": "1.07",
+  "trials": [
+    {
+      "source": "26cc5f5ef14bca090b557dbabd504faec23a4734",
+      "slot": 2,
+      "disposableCopy": true,
+      "grant": "2363aedaf7d32479e64a758b9ef44dfbe47e8bc811a00eb95251dc47c2dce828",
+      "trial": "df364fd29ec2b1c9821c76347138b67e2fc1df59f36d8f24621344e9baf12b34",
+      "started": 1798676707565,
+      "guards": [
+        1798676713366,
+        1798676749651,
+        1798676771512,
+        1798676784115
+      ],
+      "finished": 1798676791256,
+      "grantClosed": true,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "status": "RESTORED",
+        "family": "request",
+        "scope": "f69a5021ed5862e91dc36fc89d1984e665350e26783e144b163253caa6cd21ea",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,ltm",
+        "disposableCopy": true,
+        "proposal": "cc6dccd158eee67f0b46c7f0a15f9aae91b0d7c19b24bc9dca8e352724e1a5e8",
+        "inverse": "2ebf3f59d6324923ae5552432c209fea8e55f7998e2b9ec2ee292fad2656bef4",
+        "events": [
+          "READY CREATE",
+          "READBACK",
+          "INVERSE_VALIDATED",
+          "READY DELETE",
+          "RESTORED"
+        ],
+        "missingDelete": "REJECTED 01020036:3",
+        "missingObjects": [
+          "REJECTED 01020036:3",
+          "REJECTED 01020036:3",
+          "REJECTED 01020036:3",
+          "REJECTED 01020036:3"
+        ],
+        "missingAgent": "REJECTED 01020036:3",
+        "sessionVerified": false,
+        "attached": false,
+        "combined": "MERGE_ONLY",
+        "postStateInverse": "CLEAN",
+        "cleanup": true,
+        "trafficVerified": false,
+        "productionApproved": false,
+        "deploymentEnabled": false
+      }
+    },
+    {
+      "source": "26cc5f5ef14bca090b557dbabd504faec23a4734",
+      "slot": 1,
+      "disposableCopy": true,
+      "grant": "96f06ffa350a57d0139f5580ab666c7f55556d63da2211d9fc373395e44829a4",
+      "trial": "df364fd29ec2b1c9821c76347138b67e2fc1df59f36d8f24621344e9baf12b34",
+      "started": 1798677681591,
+      "guards": [
+        1798677688350,
+        1798677730437,
+        1798677756138,
+        1798677769325
+      ],
+      "finished": 1798677776999,
+      "grantClosed": true,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "status": "RESTORED",
+        "family": "request",
+        "scope": "f69a5021ed5862e91dc36fc89d1984e665350e26783e144b163253caa6cd21ea",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,ltm",
+        "disposableCopy": true,
+        "proposal": "cc6dccd158eee67f0b46c7f0a15f9aae91b0d7c19b24bc9dca8e352724e1a5e8",
+        "inverse": "2ebf3f59d6324923ae5552432c209fea8e55f7998e2b9ec2ee292fad2656bef4",
+        "events": [
+          "READY CREATE",
+          "READBACK",
+          "INVERSE_VALIDATED",
+          "READY DELETE",
+          "RESTORED"
+        ],
+        "missingDelete": "REJECTED 01020036:3",
+        "missingObjects": [
+          "REJECTED 01020036:3",
+          "REJECTED 01020036:3",
+          "REJECTED 01020036:3",
+          "REJECTED 01020036:3"
+        ],
+        "missingAgent": "REJECTED 01020036:3",
+        "sessionVerified": false,
+        "attached": false,
+        "combined": "MERGE_ONLY",
+        "postStateInverse": "CLEAN",
+        "cleanup": true,
+        "trafficVerified": false,
+        "productionApproved": false,
+        "deploymentEnabled": false
+      }
+    }
+  ]
+}

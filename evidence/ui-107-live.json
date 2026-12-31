@@ -1,0 +1,663 @@
+{
+  "version": "1.07",
+  "trials": [
+    {
+      "slot": 2,
+      "disposableCopy": true,
+      "grant": "b55d0db40e017bdc9be22aa04f561510e0e5bf6d807d8915f80feac78c3c264d",
+      "trial": "3eff52cde7a0318a5786a68c05bab7a629bf5072968f01425c54c14b9cfbe121",
+      "started": 1798557127326,
+      "finished": 1798557375614,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,asm,ltm",
+        "platform": "linux",
+        "wave": "ui-filter",
+        "batches": [
+          {
+            "group": "ui-filter",
+            "index": 0,
+            "digest": "0deb132b0247fc1d0b53e27aca88e5c5b271c24d097a28b51a53209720575e52",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ],
+            "delivery": [
+              "RETAINED",
+              "RESTORED"
+            ],
+            "signOut": true
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED",
+        "result": "OBSERVED"
+      },
+      "source": "69bab1bc3e6ebe80a4a3c3ac30950eb44ce057f9"
+    },
+    {
+      "slot": 2,
+      "disposableCopy": true,
+      "grant": "23116a12546e07804c9b98b0ea27c51f43519159447b09737e94d1c965b9186e",
+      "trial": "3eff52cde7a0318a5786a68c05bab7a629bf5072968f01425c54c14b9cfbe121",
+      "started": 1798557701554,
+      "finished": 1798557955848,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,asm,ltm",
+        "platform": "linux",
+        "wave": "ui-bot",
+        "batches": [
+          {
+            "group": "ui-bot",
+            "index": 0,
+            "digest": "aea8d57edc93fee089188ebfceb2a04a1a9c684367b84ca7eb779981550342cd",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ],
+            "delivery": [
+              "RETAINED",
+              "RESTORED"
+            ],
+            "signOut": true
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED",
+        "result": "OBSERVED"
+      },
+      "source": "69bab1bc3e6ebe80a4a3c3ac30950eb44ce057f9"
+    },
+    {
+      "slot": 2,
+      "disposableCopy": true,
+      "grant": "c0d11f8fcf3c151a1b9738f9ce2f5434a4e47e23338efe2bda73030fd73b4f92",
+      "trial": "3eff52cde7a0318a5786a68c05bab7a629bf5072968f01425c54c14b9cfbe121",
+      "started": 1798559736188,
+      "finished": 1798560006122,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,asm,ltm",
+        "platform": "linux",
+        "wave": "ui-cache",
+        "batches": [
+          {
+            "group": "ui-cache",
+            "index": 0,
+            "digest": "553c4c5c90e851a98571fc24b14ed43c60b36b4842dda4df4f6469a2e74b69fc",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ],
+            "delivery": [
+              "RETAINED",
+              "RESTORED"
+            ],
+            "signOut": true
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED",
+        "result": "OBSERVED"
+      },
+      "source": "69bab1bc3e6ebe80a4a3c3ac30950eb44ce057f9"
+    },
+    {
+      "slot": 2,
+      "disposableCopy": true,
+      "grant": "d4035be12dd6103f79af196247ff920ae74cb9153284fcfd6838836d6d427b3b",
+      "trial": "3eff52cde7a0318a5786a68c05bab7a629bf5072968f01425c54c14b9cfbe121",
+      "started": 1798560355338,
+      "finished": 1798560625202,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,asm,ltm",
+        "platform": "linux",
+        "wave": "ui-resolver",
+        "batches": [
+          {
+            "group": "ui-resolver",
+            "index": 0,
+            "digest": "036c8a32fa1fcdb24669a39bd03ea312f79c69280f5ad5a3ff82aa35babaa5de",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ],
+            "delivery": [
+              "RETAINED",
+              "RESTORED"
+            ],
+            "signOut": true
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED",
+        "result": "OBSERVED"
+      },
+      "source": "69bab1bc3e6ebe80a4a3c3ac30950eb44ce057f9"
+    },
+    {
+      "slot": 2,
+      "disposableCopy": true,
+      "grant": "5b311a303f8a4660e12ecfeb75debf910830eccf53f9a7b6df08b5af7119c94f",
+      "trial": "3eff52cde7a0318a5786a68c05bab7a629bf5072968f01425c54c14b9cfbe121",
+      "started": 1798560925845,
+      "finished": 1798561197151,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,asm,ltm",
+        "platform": "linux",
+        "wave": "ui-app",
+        "batches": [
+          {
+            "group": "ui-app",
+            "index": 0,
+            "digest": "4fdfa901ed447f9227fdc1a52ba5d25ad8974e390b600da836ce76dcf77769cd",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ],
+            "delivery": [
+              "RETAINED",
+              "RESTORED"
+            ],
+            "signOut": true
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED",
+        "result": "OBSERVED"
+      },
+      "source": "69bab1bc3e6ebe80a4a3c3ac30950eb44ce057f9"
+    },
+    {
+      "slot": 2,
+      "disposableCopy": true,
+      "grant": "241f507ae2294d7c3808fbf61157636913e34b60bdbc3bea4c5c0921dc1e198d",
+      "trial": "3eff52cde7a0318a5786a68c05bab7a629bf5072968f01425c54c14b9cfbe121",
+      "started": 1798561547003,
+      "finished": 1798561810398,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,asm,ltm",
+        "platform": "linux",
+        "wave": "ui-dos",
+        "batches": [
+          {
+            "group": "ui-dos",
+            "index": 0,
+            "digest": "2fd82fbb44706e94bd00a4d54aa4f5a859b69eaaa459859dc652be644c397926",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ],
+            "delivery": [
+              "RETAINED",
+              "RESTORED"
+            ],
+            "signOut": true
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED",
+        "result": "OBSERVED"
+      },
+      "source": "69bab1bc3e6ebe80a4a3c3ac30950eb44ce057f9"
+    },
+    {
+      "slot": 2,
+      "disposableCopy": true,
+      "grant": "ba34f81130156038e3e54fdf0b5f63d68a24edf4d8dd9b1a91d53261f52de23e",
+      "trial": "3eff52cde7a0318a5786a68c05bab7a629bf5072968f01425c54c14b9cfbe121",
+      "started": 1798562159293,
+      "finished": 1798562434753,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,asm,ltm",
+        "platform": "linux",
+        "wave": "ui-linked",
+        "batches": [
+          {
+            "group": "ui-linked",
+            "index": 0,
+            "digest": "d05f20ca0aa5caa09f5e42b2fef0209f8d3af9ccfdf6ca38b03c585df40a3ae5",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ],
+            "delivery": [
+              "RETAINED",
+              "RESTORED"
+            ],
+            "signOut": true
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED",
+        "result": "OBSERVED"
+      },
+      "source": "69bab1bc3e6ebe80a4a3c3ac30950eb44ce057f9"
+    },
+    {
+      "slot": 1,
+      "disposableCopy": true,
+      "grant": "7eb94f59fd95f7a53ed5f154a0b3aa08b4094827a6d2c8c599cab6bb4a948a73",
+      "trial": "3eff52cde7a0318a5786a68c05bab7a629bf5072968f01425c54c14b9cfbe121",
+      "started": 1798563335660,
+      "finished": 1798563583159,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,asm,ltm",
+        "platform": "linux",
+        "wave": "ui-filter",
+        "batches": [
+          {
+            "group": "ui-filter",
+            "index": 0,
+            "digest": "0deb132b0247fc1d0b53e27aca88e5c5b271c24d097a28b51a53209720575e52",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ],
+            "delivery": [
+              "RETAINED",
+              "RESTORED"
+            ],
+            "signOut": true
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED",
+        "result": "OBSERVED"
+      },
+      "source": "69bab1bc3e6ebe80a4a3c3ac30950eb44ce057f9"
+    },
+    {
+      "slot": 1,
+      "disposableCopy": true,
+      "grant": "b317cdfd205f28298d2443910bf3b52cade6eb0273c145e0ceb284fb285337c6",
+      "trial": "3eff52cde7a0318a5786a68c05bab7a629bf5072968f01425c54c14b9cfbe121",
+      "started": 1798563620333,
+      "finished": 1798563866798,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,asm,ltm",
+        "platform": "linux",
+        "wave": "ui-bot",
+        "batches": [
+          {
+            "group": "ui-bot",
+            "index": 0,
+            "digest": "aea8d57edc93fee089188ebfceb2a04a1a9c684367b84ca7eb779981550342cd",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ],
+            "delivery": [
+              "RETAINED",
+              "RESTORED"
+            ],
+            "signOut": true
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED",
+        "result": "OBSERVED"
+      },
+      "source": "69bab1bc3e6ebe80a4a3c3ac30950eb44ce057f9"
+    },
+    {
+      "slot": 1,
+      "disposableCopy": true,
+      "grant": "5f94da003cc104c087d08d371d35bc8e1c9c9808f221eb368f9bf6c96bceae8c",
+      "trial": "3eff52cde7a0318a5786a68c05bab7a629bf5072968f01425c54c14b9cfbe121",
+      "started": 1798563907117,
+      "finished": 1798564179202,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,asm,ltm",
+        "platform": "linux",
+        "wave": "ui-cache",
+        "batches": [
+          {
+            "group": "ui-cache",
+            "index": 0,
+            "digest": "553c4c5c90e851a98571fc24b14ed43c60b36b4842dda4df4f6469a2e74b69fc",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ],
+            "delivery": [
+              "RETAINED",
+              "RESTORED"
+            ],
+            "signOut": true
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED",
+        "result": "OBSERVED"
+      },
+      "source": "69bab1bc3e6ebe80a4a3c3ac30950eb44ce057f9"
+    },
+    {
+      "slot": 1,
+      "disposableCopy": true,
+      "grant": "96bb3ae1fe123b322521a58e67270200ed65c7477601bdfd6a2144f8790a2ef3",
+      "trial": "3eff52cde7a0318a5786a68c05bab7a629bf5072968f01425c54c14b9cfbe121",
+      "started": 1798564216144,
+      "finished": 1798564489525,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,asm,ltm",
+        "platform": "linux",
+        "wave": "ui-resolver",
+        "batches": [
+          {
+            "group": "ui-resolver",
+            "index": 0,
+            "digest": "036c8a32fa1fcdb24669a39bd03ea312f79c69280f5ad5a3ff82aa35babaa5de",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ],
+            "delivery": [
+              "RETAINED",
+              "RESTORED"
+            ],
+            "signOut": true
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED",
+        "result": "OBSERVED"
+      },
+      "source": "69bab1bc3e6ebe80a4a3c3ac30950eb44ce057f9"
+    },
+    {
+      "slot": 1,
+      "disposableCopy": true,
+      "grant": "8f71e30b74c949a8ac61153d45fca2e7554541c598213b1d9ea20829daebeec5",
+      "trial": "3eff52cde7a0318a5786a68c05bab7a629bf5072968f01425c54c14b9cfbe121",
+      "started": 1798564526512,
+      "finished": 1798564797475,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,asm,ltm",
+        "platform": "linux",
+        "wave": "ui-app",
+        "batches": [
+          {
+            "group": "ui-app",
+            "index": 0,
+            "digest": "4fdfa901ed447f9227fdc1a52ba5d25ad8974e390b600da836ce76dcf77769cd",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ],
+            "delivery": [
+              "RETAINED",
+              "RESTORED"
+            ],
+            "signOut": true
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED",
+        "result": "OBSERVED"
+      },
+      "source": "69bab1bc3e6ebe80a4a3c3ac30950eb44ce057f9"
+    },
+    {
+      "slot": 1,
+      "disposableCopy": true,
+      "grant": "db41cb26d68a0c710affee7fcd9e6eaa3fadac5831670f776bc403b47f619476",
+      "trial": "3eff52cde7a0318a5786a68c05bab7a629bf5072968f01425c54c14b9cfbe121",
+      "started": 1798592662208,
+      "finished": 1798592930663,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,asm,ltm",
+        "platform": "linux",
+        "wave": "ui-dos",
+        "batches": [
+          {
+            "group": "ui-dos",
+            "index": 0,
+            "digest": "2fd82fbb44706e94bd00a4d54aa4f5a859b69eaaa459859dc652be644c397926",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ],
+            "delivery": [
+              "RETAINED",
+              "RESTORED"
+            ],
+            "signOut": true
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED",
+        "result": "OBSERVED"
+      },
+      "source": "69bab1bc3e6ebe80a4a3c3ac30950eb44ce057f9"
+    },
+    {
+      "slot": 1,
+      "disposableCopy": true,
+      "grant": "9563e7e449af608b33f89d42234edf43475bc1cbf5e390edaa380cb3abbd9ad6",
+      "trial": "3eff52cde7a0318a5786a68c05bab7a629bf5072968f01425c54c14b9cfbe121",
+      "started": 1798592974890,
+      "finished": 1798593240018,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,asm,ltm",
+        "platform": "linux",
+        "wave": "ui-linked",
+        "batches": [
+          {
+            "group": "ui-linked",
+            "index": 0,
+            "digest": "d05f20ca0aa5caa09f5e42b2fef0209f8d3af9ccfdf6ca38b03c585df40a3ae5",
+            "samples": [
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA",
+              "AAAAAAAAAAAAAAAA"
+            ],
+            "history": [
+              "REVIEWED",
+              "DISPATCHING",
+              "RETAINED",
+              "RESTORING",
+              "RESTORED"
+            ],
+            "delivery": [
+              "RETAINED",
+              "RESTORED"
+            ],
+            "signOut": true
+          }
+        ],
+        "cleanup": true,
+        "productionApproved": false,
+        "status": "OBSERVED",
+        "result": "OBSERVED"
+      },
+      "source": "69bab1bc3e6ebe80a4a3c3ac30950eb44ce057f9"
+    }
+  ]
+}

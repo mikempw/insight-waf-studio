@@ -1,0 +1,42 @@
+{
+  "version": "1.07",
+  "source": "0b88e627a0ec44050e9ea49cd84f6ae6525bd9df",
+  "trial": "e9c2bf5fbc0ddfb35343a5518fe3204470e8fbf5cb1a2413f0959f5062b401b2",
+  "trials": [
+    {
+      "slot": 2,
+      "disposableCopy": true,
+      "grant": "342b88166a2c0434999429bc6211db7fe231af81b0cfb64774b191f1abb3ff97",
+      "trial": "e9c2bf5fbc0ddfb35343a5518fe3204470e8fbf5cb1a2413f0959f5062b401b2",
+      "started": 1798505521543,
+      "finished": 1798505626270,
+      "managementRestored": true,
+      "baselineMatched": true,
+      "result": {
+        "result": "OBSERVED",
+        "status": "RESTORED",
+        "family": "cache",
+        "scope": "f73d66fd67dc9b86ec8460f24b72ac035864977c0811813a8a3920c67e5affd9",
+        "version": "17.5.1.6",
+        "build": "0.0.25",
+        "modules": "apm,asm,ltm",
+        "disposableCopy": true,
+        "proposal": "553c4c5c90e851a98571fc24b14ed43c60b36b4842dda4df4f6469a2e74b69fc",
+        "inverse": "6141e4d9876a0e379d34f16cd0055356828927b707fd88ea0a049ea4f5bfc98f",
+        "events": [
+          "READY CREATE",
+          "READBACK",
+          "INVERSE_VALIDATED",
+          "READY DELETE",
+          "RESTORED"
+        ],
+        "combined": "REJECTED 01020036:3",
+        "postStateInverse": "CLEAN",
+        "cleanup": true,
+        "trafficVerified": false,
+        "productionApproved": false,
+        "deploymentEnabled": false
+      }
+    }
+  ]
+}
