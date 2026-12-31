@@ -181,7 +181,7 @@ restore(){
  check_scoped_phase changed || return 1
  commit "${reverse[@]}" || return 1
  if [[ ${paired_kind:-} = udp ]];then
-  udp_wait original && same "$original" || return 1
+  same "$original" || return 1
   expected=$original
   check_scoped_phase original && guard_submission && sleep 15 &&
    check_scoped_phase original && guard_submission
@@ -243,14 +243,13 @@ if [[ $action = deploy && $verb = APPLY ]];then
   wait_monitors || readiness=MONITOR_FAILED
   if [[ -n ${interface_refs:-} ]]; then wait_interfaces || readiness=INVENTORY_FAILED; fi
  fi
- if [[ ${paired_kind:-} = udp ]];then udp_wait changed || exit 89;fi
  if [[ ${paired_kind:-} = link ]];then link_persisted || exit 89;fi
  changed=$(snapshot) && [[ $changed != "$original" ]] && untouched_after || exit 89
  expected=$changed
  phase=changed
  if [[ ${paired_kind:-} = udp ]];then
-  [[ "$changed" = "17.5.1.6 0.0.25 nominal Standalone $udp_observed "* ]] &&
-   sleep 2 && guard_submission && check_scoped_phase changed || exit 89
+  # A listener leaves the GTM file untouched, unlike a detached link.
+  sleep 15 && guard_submission && check_scoped_phase changed || exit 89
  fi
  if [[ ${paired_kind:-} = request ]];then sleep 2 && guard_submission && check_scoped_phase changed || exit 89;fi
  pending=yes

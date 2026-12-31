@@ -84,8 +84,8 @@ export const waft107=Object.freeze({change:'create asm policy /Common/qa_guard a
 if(pairedUdp107)forms.push(Object.freeze({
  family:'udp',...udp107,commands:Object.freeze([udp107.change]),separate:true,
  rows:Object.freeze([Object.freeze({...row('gtm','DNS listener','/Common/studio_dns_udp','/Common/studio_client'),address:'192.0.2.53'})]),
- requirement:'Requires a standalone BIG-IP on TMOS 17.5.1.6 build 0.0.25 with only GTM and LTM nominal and LC unprovisioned. Requires one empty VLAN named /Common/studio_client with no interfaces, self IPs, virtual servers or other listeners.',
- scope:'Create one UDP listener at 192.0.2.53 on port 53. Rollback removes only the listener and keeps the VLAN. GTM automatically saves configuration changes. The separate lab service uses different addresses.'
+ requirement:'Requires a standalone BIG-IP on TMOS 17.5.1.6 build 0.0.25 with only GTM and LTM nominal and LC unprovisioned. Use one empty /Common/studio_client VLAN without interfaces. Start with no self IPs, nodes, pools, virtual servers or listeners.',
+ scope:'Create one UDP listener at 192.0.2.53 on port 53. BIG-IP generates a virtual server and virtual address. Rollback removes the listener and its generated objects and keeps the existing VLAN. Studio requires the saved GTM file to remain unchanged. The separate lab service uses different addresses.'
 }));
 if(pairedWaft107)forms.push(Object.freeze({
  family:'waft',...waft107,commands:Object.freeze([waft107.change]),separate:true,

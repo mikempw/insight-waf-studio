@@ -58,8 +58,9 @@ cache_remainder(){
 # owned has already checked the actual template namespace minus our object.
 file107_peers() (
  set -o pipefail
- local ltm saved107 templates107 network
- [[ $# = 1 ]] || exit 1
+ local ltm saved107 templates107 network prior107
+ if [[ $paired_kind = udp ]];then [[ $# = 2 ]] || exit 1
+ else [[ $# = 1 ]] || exit 1;fi
  case "$paired_kind" in
   rule|lsn|napt|fps|attach|request) templates107=none ;;
   udp) templates107=$udp_original ;;
@@ -70,12 +71,20 @@ file107_peers() (
   *) exit 1 ;;
  esac
  if [[ $paired_kind = attach ]];then ltm=$(attach_ltm) || exit 1
+ elif [[ $paired_kind = udp ]];then ltm=$(udp_ltm_snapshot) || exit 1
  else ltm=$(scoped_ltm | digest) || exit 1
  fi
  saved107=$(sha256sum /config/bigip.conf /config/bigip_base.conf | digest) || exit 1
  ltm=$(printf "%s %s %s" "$ltm" "$saved107" "$templates107" | digest) || exit 1
  network=$(tmsh -q -c 'cd /; list net vlan recursive; list net route-domain recursive; list net self recursive' 2>/dev/null | digest) || exit 1
- [[ "$ltm $network" = "$1" ]]
+ [[ "$ltm $network" = "$1" ]] || exit 1
+ if [[ $paired_kind = udp ]];then
+  # The active snapshot binds the real generated service. Reconstruct
+  # the empty baseline independently with the same saved files and VLAN.
+  prior107=$(udp_empty_ltm) &&
+   prior107=$(printf "%s %s %s" "$prior107" "$saved107" "$templates107" | digest) &&
+   [[ "$prior107 $network" = "$2" ]] || exit 1
+ fi
 )
 paired_other() (
  local baseline=${original:-$first} running extras scoped actual
