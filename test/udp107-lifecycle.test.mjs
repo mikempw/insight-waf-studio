@@ -53,6 +53,11 @@ const vlan='net vlan Common/studio_client {\n    tag 71\n}\n';
 const listing='gtm listener Common/studio_dns_udp {\n    address 192.0.2.53\n    ip-protocol udp\n    port domain\n'+
  '    profiles {\n        Common/dns { }\n        Common/udp { }\n    }\n    translate-address disabled\n'+
  '    translate-port disabled\n    vlans {\n        Common/studio_client\n    }\n    vlans-enabled\n}\n';
+const generated=listing.replace('gtm listener','ltm virtual')
+ .replace('address 192.0.2.53','destination Common/192.0.2.53:domain')
+ .replace('    port domain',[
+ '    creation-time 2026-12-30:00:01:02','    last-modified-time 2026-12-30:00:01:02',
+ '    mask 255.255.255.255','    serverssl-use-sni disabled','    source 0.0.0.0/0','    vs-index 2'].join('\n'));
 function project(view,mode,baseline,data){
  const result=spawnSync(process.platform==='win32'?'python':'python3',['-E','-S','-B','-c',projection,view,mode,hash(baseline)],
   {input:data,encoding:'utf8',windowsHide:true,timeout:7500});
@@ -64,7 +69,10 @@ test('only the exact UDP stanza can be removed from the retained inventory and G
  assert.equal(project('local','empty','',''),0);
  assert.equal(project('local','owned','',listing.replaceAll('Common/','')),0);
  assert.equal(project('root','empty',vlan,vlan),0);
- assert.equal(project('root','owned',vlan,vlan+listing),0);
+ assert.equal(project('root','owned',vlan,vlan+listing+generated),0);
+ for(const bad of ['',generated+generated,generated.replace('domain','https'),generated.replace('0.0.0.0/0','1.0.0.0/8'),
+  generated.replace('serverssl-use-sni disabled','serverssl-use-sni enabled'),generated.replace('vs-index 2','vs-index 2 extra')])
+  assert.notEqual(project('root','owned',vlan,vlan+listing+bad),0);
  assert.equal(project('saved','owned',gtm,gtm+listing.replaceAll('Common/','/Common/')),0);
  assert.equal(project('saved','empty',gtm,gtm),0);
  for(const bad of [listing+listing,listing.slice(0,-1),listing.replace('port domain','port 54'),
@@ -75,7 +83,7 @@ test('only the exact UDP stanza can be removed from the retained inventory and G
   listing.replace('vlans-enabled','vlans-enabled extra'),listing.replace('Common/studio_dns_udp','Common/other'),
   listing+'ltm virtual Common/unexpected { }\n','\n'+listing])
   assert.notEqual(project('saved','owned',gtm,gtm+bad),0);
- assert.notEqual(project('root','owned',vlan,vlan.replace('71','72')+listing),0);
+ assert.notEqual(project('root','owned',vlan,vlan.replace('71','72')+listing+generated),0);
  assert.notEqual(project('root','empty',vlan,vlan+listing),0);
 });
 
@@ -109,10 +117,11 @@ udp_read(){
  case "$1" in
   local) [[ "$2" != owned || "$fault" != local ]] ;;
   root) [[ "$2" != owned || "$fault" != root ]] ;;
-  saved) [[ "$3" = "$normal" && ( "$2" != owned || "$fault" != saved ) ]] ;;
+  saved) [[ "$3" = "$normal" && ( ! -f live || "$fault" != saved ) ]] ;;
   *) return 1 ;;
  esac
 }
+udp_address(){ [[ "$1" != owned || ( -f live && $fault != address ) ]]; }
 udp_vlan(){ [[ "$fault" != vlan && "$(<stage)" != EMPTY ]]; }
 interactive_check(){
  if [[ "$1" = "$vlan" && $# -gt 1 ]];then
@@ -144,12 +153,12 @@ commit_udp(){
   CREATE)
    [[ "$1" = "$change" ]] || return 1
    echo LIVE >stage; : >live
-   if [[ $fault != no_save ]];then echo active >file;fi
+   if [[ $fault = unexpected_save ]];then echo active >file;fi
    if [[ $fault = uncertain ]];then return 1;fi ;;
   DELETE)
    [[ "$1" = "$remove" && -f live ]] || return 1
    echo BASE >stage; : >removed
-   if [[ $fault != delayed && $fault != stuck ]];then echo original >file;fi ;;
+   if [[ $fault = stuck ]];then echo drift >file;else echo original >file;fi ;;
   UNVLAN)
    [[ "$1" = "$unvlan" && -f removed ]] || return 1
    if [[ $fault != leftover ]];then echo EMPTY >stage;fi ;;
@@ -166,7 +175,7 @@ function runShell(fault,status,expected){
   const values={fault,running:hash('start'),normal:hash('normal'),changed:hash('active'),other:hash('other'),
    first:ref+hash('start')+' '+ltm+' '+hash('net0'),
    base:ref+hash('base')+' '+ltm+' '+net,
-   live:ref+hash('live')+' '+(fault==='ltm'?hash('extra'):ltm)+' '+net,
+   live:ref+hash('live')+' '+(fault==='ltm'?ltm:hash('generated'))+' '+net,
    change:udp107.change,remove:udp107.undo,vlan:udp107.vlan,unvlan:udp107.unvlan};
   const sequence=['VLAN','CREATE','DELETE','UNVLAN'].map(x=>'SUBMIT '+x).join('\n')+'\n';
   const input=Object.entries(values).map(([key,v])=>key+"='"+v+"'").join('\n')+
@@ -188,8 +197,8 @@ test('fixture, independent proposal and both separate inverses must restore thei
 });
 test('wrong ownership, changed arguments, drift, stale permits and ambiguous writes stop the trial',{skip},()=>{
  for(const [fault,status,count] of [['occupied',102,0],['fixture',136,0],['vlan',106,1],['missing',118,1],['validate',108,1],
-  ['changed',109,1],['uncertain',109,2],['ltm',110,2],['drift',111,2],['root',111,2],['saved',111,2],
-  ['local',111,2],['no_save',111,2],['inverse',112,2],['permit',113,2],['stuck',114,3],['late',114,3],['leftover',117,4]])
+  ['changed',109,1],['uncertain',109,2],['ltm',110,2],['drift',120,2],['root',123,2],['saved',124,2],
+  ['address',121,2],['local',122,2],['unexpected_save',124,2],['inverse',112,2],['permit',113,2],['stuck',114,3],['late',114,3],['leftover',117,4]])
   runShell(fault,status,['VLAN','CREATE','DELETE','UNVLAN'].slice(0,count));
 });
 

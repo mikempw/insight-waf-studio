@@ -9,11 +9,13 @@ clean(){
  local result
  result=$(interactive_check "$@") && [[ "$result" = CLEAN ]]
 }
+# The listener creates a runtime LTM virtual and virtual address. It
+# does not add a saved GTM stanza on the measured standalone profile.
 gtm_state(){
- local digest1 digest2 want=$udp_original
- if [[ "$1" = owned ]];then want=$udp_changed;fi
- digest1=$(udp_gtm) && [[ "$digest1" = "$want" ]] && udp_read saved "$1" "$udp_original" &&
-  digest2=$(udp_gtm) && [[ "$digest2" = "$want" ]]
+ local digest1 digest2
+ digest1=$(udp_gtm) && [[ "$digest1" = "$udp_original" ]] &&
+  udp_read saved empty "$udp_original" && udp_address "$1" &&
+  digest2=$(udp_gtm) && [[ "$digest2" = "$udp_original" ]]
 }
 state(){
  stable || return 1
@@ -28,26 +30,7 @@ state(){
  esac
 }
 wait_gtm(){
- local i current
- for i in {1..20};do
-  stable && current=$(udp_gtm) && [[ "$current" =~ ^[a-f0-9]{64}$ ]] || return 1
-  if [[ "$1" = LIVE ]];then
-   if [[ "$current" != "$udp_original" ]];then
-    udp_changed=$current
-    state LIVE
-    return
-   fi
-  elif [[ "$1" = BASE ]];then
-   if [[ "$current" = "$udp_original" ]];then
-    state BASE && sleep 15 && state BASE
-    return
-   fi
-   [[ "$current" = "$udp_changed" ]] || return 1
-  else return 1
-  fi
-  sleep 2 || return 1
- done
- return 1
+ state "$1" && sleep 15 && state "$1"
 }
 guard_submission(){
  local permit
@@ -108,10 +91,16 @@ echo "MISSING $missing" || exit 107
 clean "$change" && state BASE || exit 108
 apply_udp CREATE || exit 109
 with_listener=$(snapshot) || exit 110
-read -r _ _ _ _ live_running _ _ <<< "$with_listener"
+read -r _ _ _ _ live_running live_ltm live_net <<< "$with_listener"
 [[ "$live_running" =~ ^[a-f0-9]{64}$ && "$live_running" != "$running" && "$live_running" != "$base_running" &&
-   "$with_listener" = "17.5.1.6 0.0.25 nominal Standalone $live_running $prior_ltm $base_net" ]] || exit 110
+   "$live_ltm" =~ ^[a-f0-9]{64}$ && "$live_ltm" != "$prior_ltm" && "$live_net" = "$base_net" &&
+   "$with_listener" = "17.5.1.6 0.0.25 nominal Standalone $live_running $live_ltm $base_net" ]] || exit 110
 expected=$with_listener
+stable && udp_vlan || exit 120
+udp_address owned || exit 121
+udp_read local owned "$base_running" || exit 122
+udp_read root owned "$base_running" || exit 123
+gtm_state owned || exit 124
 wait_gtm LIVE && sleep 2 && state LIVE || exit 111
 echo READBACK || exit 111
 clean "$remove" && state LIVE || exit 112

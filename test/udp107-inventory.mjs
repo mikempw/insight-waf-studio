@@ -17,7 +17,7 @@ stream=getattr(sys.stdin,"buffer",sys.stdin)
 def paths(name):
  if view=="local": return (name,)
  return (b"Common/"+name,b"/Common/"+name)
-def listener(block):
+def listener(block,virtual):
  words=block.split()
  def pop():
   need(words)
@@ -27,9 +27,12 @@ def listener(block):
   key=pop()
   need(key not in fields)
   fields.add(key)
-  if key==b"address": need(pop() in (b"192.0.2.53",b"192.0.2.53%0"))
+  if key==b"destination" and virtual: need(pop() in paths(b"192.0.2.53:domain")+paths(b"192.0.2.53:53"))
+  elif key==b"source" and virtual: need(pop() in (b"0.0.0.0/0",b"0.0.0.0%0/0"))
+  elif key==b"serverssl-use-sni" and virtual: need(pop()==b"disabled")
+  elif key==b"address" and not virtual: need(pop() in (b"192.0.2.53",b"192.0.2.53%0"))
   elif key==b"ip-protocol": need(pop()==b"udp")
-  elif key==b"port": need(pop() in (b"domain",b"53"))
+  elif key==b"port" and not virtual: need(pop() in (b"domain",b"53"))
   elif key==b"profiles":
    need(pop()==b"{")
    profiles=set()
@@ -46,10 +49,13 @@ def listener(block):
   elif key in (b"creation-time",b"last-modified-time"): need(re.match(br"^[0-9:-]{1,32}\Z",pop()))
   elif key==b"vs-index": need(re.match(br"^[0-9]{1,10}\Z",pop()))
   else: need(False)
- need(set(b"address ip-protocol port profiles vlans vlans-enabled translate-address translate-port".split())<=fields)
+ need(set(b"ip-protocol profiles vlans vlans-enabled translate-address translate-port".split())<=fields)
+ if virtual:
+  need(set(b"destination source mask serverssl-use-sni vs-index creation-time last-modified-time".split())<=fields)
+ else: need(set(b"address port".split())<=fields)
 rest=hashlib.sha256()
 size=lines=depth=0
-seen=quoted=owned=False
+seen=quoted=owned=generated=virtual=False
 keys=set()
 tokens=re.compile(br"\x5c.|[\x22{}]")
 while True:
@@ -68,15 +74,20 @@ while True:
   key=match.group(1)
   need(key.count(b"\x22")%2==0 and key not in keys and len(keys)<100000)
   keys.add(key)
-  owned=key.startswith(b"gtm listener ")
+  virtual=key.startswith(b"ltm virtual ")
+  owned=virtual or key.startswith(b"gtm listener ")
   if owned:
-   need(mode=="owned" and not seen and not match.group(2))
-   need(key in [b"gtm listener "+p for p in paths(b"studio_dns_udp")])
+   need(mode=="owned" and not match.group(2))
+   if virtual:
+    need(view=="root" and not generated and key in [b"ltm virtual "+p for p in paths(b"studio_dns_udp")])
+    generated=True
+   else:
+    need(not seen and key in [b"gtm listener "+p for p in paths(b"studio_dns_udp")])
+    seen=True
    block=b""
-   seen=True
   if not match.group(2): depth=1
  elif not quoted and depth==1 and line==b"}\n":
-  if owned: listener(block)
+  if owned: listener(block,virtual)
   depth=0
  else:
   if not quoted and depth==1: need(line.startswith((b" ",b"\t")) or key.startswith(b"ltm rule "))
@@ -93,7 +104,7 @@ while True:
   need(view!="local" and not re.search(br"studio_dns_udp|192\.0\.2\.53",line,re.I))
   rest.update(line)
 need(not quoted and not depth and seen==(mode=="owned"))
-if view=="root": need(len(keys)>int(seen))
+if view=="root": need(generated==seen and len(keys)>2*int(seen))
 if view!="local": need(rest.hexdigest()==original)
 `;
 
@@ -103,6 +114,15 @@ export function udpInventory107(){
  [[ -f /config/bigip_gtm.conf && ! -L /config/bigip_gtm.conf ]] &&
   digest </config/bigip_gtm.conf
 }
+udp_address() (
+ set -o pipefail
+ [[ $# = 1 && ( "$1" = empty || "$1" = owned ) ]] || return 1
+ timeout -k 1 15 tmsh -q -c 'cd /; list ltm virtual-address recursive' </dev/null 2>&1 |
+  LC_ALL=C awk -v mode="$1" '
+  {for(i=1;i<=NF;i++)s=s " " $i}
+  END{if(mode=="empty")exit NR!=0
+   exit s!=" ltm virtual-address Common/192.0.2.53 { address 192.0.2.53 inherited-traffic-group true mask 255.255.255.255 traffic-group Common/traffic-group-1 }"}'
+)
 udp_vlan(){
  timeout -k 1 15 tmsh -q -c 'cd /; list net vlan recursive' </dev/null 2>&1 |
   LC_ALL=C awk '
