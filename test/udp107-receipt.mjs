@@ -24,7 +24,7 @@ const actions=['BEGIN','VLAN','CREATE','DELETE','UNVLAN','RESTORED'];
 
 function expected({missingDnsProfile}){
  check(same(udpGuards,actions));
- check(typeof missingDnsProfile==='string'&&/^REJECTED 01[0-9a-fA-F]{6}:3$/.test(missingDnsProfile));
+ check(missingDnsProfile==='REJECTED 01020036:3');
  const scope=udpLifecycleFixture();
  return {result:'OBSERVED',status:'RESTORED',version:'17.5.1.6',build:'0.0.25',modules:'gtm,ltm',
   family:'udp',scope,proposal,inverse,fixtureProposal,fixtureInverse,missingDnsProfile,
