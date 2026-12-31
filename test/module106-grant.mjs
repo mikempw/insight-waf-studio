@@ -118,7 +118,7 @@ export function asmTarget(grant,side,step,fixture){
  return ref;
 }
 export function routingScope(side,step,ref,fixture){
- check(arguments.length===4&&['1','2'].includes(side)&&['routing-provision','routing-restore','link-lifecycle','listener-survey','listener-lifecycle'].includes(step)&&
+ check(arguments.length===4&&['1','2'].includes(side)&&['routing-provision','routing-restore','link-lifecycle','listener-survey','listener-lifecycle','udp-lifecycle'].includes(step)&&
   ref?.name==='F5BIGIP'+side&&ref.disposableCopy===true&&digest(fixture));
  return hash(JSON.stringify(['107/routing',side,step,ref,fixture]));
 }

@@ -30,6 +30,7 @@ const check=ok=>{if(!ok)throw Error('Attended exercise unconfirmed')};
 const root=userInfo().homedir+'/.local/state/insight-studio';
 export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
+  'udp107-inventory.mjs','udp107-lifecycle.mjs','udp107-lifecycle.sh',
   'listener107-survey.mjs','rc29-dns-lab.mjs','listener107-lifecycle.mjs','listener107-lifecycle.sh','listener107-dns.mjs',
   'waf107-bind.mjs','waf107-bind.sh','waf107-policy.mjs','waf107-policy.sh',
   'waf107-merge.mjs','waf107-merge.sh','waf107-mode.mjs','waf107-split.mjs',
@@ -144,6 +145,24 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   }
   record(key+'-result',result);
   return {...result,result:'OBSERVED'};
+ }
+ if(step==='udp-lifecycle'){
+  check(scope==='workflow94'&&current()&&grant.expires>Date.now()+1050000);
+  const {udpLifecycle,udpLifecycleFixture,udpGuards,udpObserved107}=await import('./udp107-lifecycle.mjs');
+  const fixture=udpLifecycleFixture(),key=step+side;
+  const ref=routingTarget(grant,side,step,fixture);
+  record(key+'-intent',{side,step,fixture:grant.wizardFixture});
+  const guards=[];
+  const result=await isolatedModule(links[index],index,ref,'guard',async(guest,client,confirm)=>
+   udpLifecycle(guest,async action=>{
+    check(action===udpGuards[guards.length]&&current());await confirm();check(current());
+    guards.push(action);
+    record(key+'-guard-'+guards.length,{action,fixture});
+    return true;
+   },ref));
+  check(current()&&same(guards,udpGuards)&&same(result,udpObserved107(result.missingDelete)));
+  record(key+'-result',result);
+  return result;
  }
  if(step==='listener-lifecycle'){
   check(scope==='workflow94'&&current()&&grant.expires>Date.now()+1050000);
