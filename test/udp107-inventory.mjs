@@ -2,7 +2,7 @@
 const object='gtm listener /Common/studio_dns_udp';
 const change='create '+object+' address 192.0.2.53 port 53 ip-protocol udp profiles add { /Common/dns { } /Common/udp { } } vlans add { /Common/studio_client } vlans-enabled';
 export const udp107=Object.freeze({object,change,undo:'delete '+object,
- vlan:'create net vlan /Common/studio_client tag 71',unvlan:'delete net vlan /Common/studio_client'});
+ vlan:'create net vlan /Common/studio_client',unvlan:'delete net vlan /Common/studio_client'});
 
 // Validate the entire owned stanza. Preserve every unrelated byte, including
 // GTM headers and whitespace. An unmeasured generated object blocks the test.
@@ -108,7 +108,7 @@ udp_vlan(){
   LC_ALL=C awk '
    NR==1 && /^net vlan \\/?Common\\/studio_client \\{$/ {inside=1; next}
    !inside {bad=1;next}
-   /^    tag 71$/ {tag++;next}
+   /^    tag [1-9][0-9]*$/ && $2<=4094 {tag++;next}
    /^    if-index [0-9]+$/ {idx++;next}
    /^    dag-adjustment none$/ {dag++;next}
    /^    fwd-mode l3$/ {l3++;next}

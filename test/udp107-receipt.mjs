@@ -18,7 +18,7 @@ const names=(value,list)=>same(Reflect.ownKeys(value).sort(),list.split(' ').sor
 // Qualify only the single UDP command. Track both fixture hashes separately.
 const proposal='cd2053464ce88f26f779b162f9f3e28272c874b426ed01258fa00cd7740bf100';
 const inverse='f79ab3322c073520c854a2b1e48fd0a08c759ee2d9ca8bd00a7d5d583297f802';
-const fixtureProposal='96ee149da8dd540327d4793d774d9736be07a62e3bcc9a4eeef4176c5d12eeee';
+const fixtureProposal='4005dae46eaba108a7e04d7b042d09574736dd89f8ebe8829fd799f5728c8586';
 const fixtureInverse='82fd75928879cd2b174c815d25ff11a18e2f047626c3265f5ba6cd8711b145f0';
 const actions=['BEGIN','VLAN','CREATE','DELETE','UNVLAN','RESTORED'];
 

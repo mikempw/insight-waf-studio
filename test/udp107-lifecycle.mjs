@@ -24,7 +24,7 @@ const events=['READY VLAN','BASELINE','READY CREATE','READBACK','INVERSE_VALIDAT
 export const udpGuards=Object.freeze(['BEGIN','VLAN','CREATE','DELETE','UNVLAN','RESTORED']);
 export function udpLifecycleFixture(){
  check(!arguments.length&&hash(JSON.stringify(trial))==='159ecb253216be62d6ac658416f818252317606c42b6496b9d4ded2b8e3256fd'&&
-  same(trial,{id:'wizard',commands:[vlan,change],undo:[undo,unvlan]})&&
+  same(trial,{id:'wizard',commands:[vlan+' tag 71',change],undo:[undo,unvlan]})&&
   submit.includes('commit_udp() (\n  (( $# == 1 ))')&&
   submit.includes('guard_submission "$@" && send_line \'submit cli transaction\''));
  return hash(JSON.stringify(['107/udp-lifecycle','gtm,ltm',trial,listenerFixture(),udpGuards,
@@ -98,9 +98,7 @@ export async function udpLifecycle(guest,confirm,ref){
   check(typeof first==='string'&&/^PTY 17\.5\.1\.6 0\.0\.25 nominal Standalone(?: [a-f0-9]{64}){3}$/.test(first)&&
    first.split(' ')[5]===copy.running);
   for(const event of events){
-   const value=await next();
-   if(event==='READY VLAN'&&typeof value==='string'&&/^CONTROL (?:CLEAN|REJECTED 01[0-9a-fA-F]{6}:3|SUBMIT_FAILURE|STAGE_[A-Z_]+@[1-4])(?: \/ (?:CLEAN|REJECTED 01[0-9a-fA-F]{6}:3|SUBMIT_FAILURE|STAGE_[A-Z_]+@[1-4])){3}$/.test(value))console.error('UDP',value);
-   check(value===event);
+   check(await next()===event);
    if(event==='BASELINE'){
     const control=await next();
     check(typeof control==='string'&&/^MISSING REJECTED 01[0-9a-fA-F]{6}:3$/.test(control));

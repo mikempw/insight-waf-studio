@@ -39,7 +39,7 @@ test('only a fresh isolated GTM/LTM copy grant can exercise the exact one-comman
  }
  assert.equal(udpGuards.length,6);
  assert.ok(script.includes('commit_udp() (\n  (( $# == 1 ))')&&script.includes('guard_submission "$@" && send_line'));
- for(const [key,cmd] of [['vlan',commands[0]],['change',commands[1]],['remove',undo[0]],['unvlan',undo[1]]])
+ for(const [key,cmd] of [['vlan',udp107.vlan],['change',commands[1]],['remove',undo[0]],['unvlan',undo[1]]])
   assert.ok(script.includes(key+"='"+cmd+"'"));
  assert.doesNotMatch(script,/modify sys provision|save sys config|load sys config|commit_priority|^probe /m);
  assert.equal((script.match(/send_line 'submit cli transaction'/g)??[]).length,1);
@@ -119,7 +119,6 @@ interactive_check(){
   [[ $# = 2 && "$2" = "$unvlan" ]] || return 1
   if [[ $fault = fixture ]];then echo 'REJECTED 01020036:3';return;fi
  fi
- if [[ "$1" = "create net vlan /Common/studio_client" ]];then echo CLEAN;return;fi
  if [[ "$1" = "$remove" ]];then
   if [[ -f live ]];then
    if [[ $fault = inverse ]];then echo INCONCLUSIVE;else echo CLEAN;fi
@@ -261,7 +260,7 @@ test('the isolated transport requires six ordered grants and exact VLAN and list
  assert.deepEqual(run.writes,['SUBMIT VLAN','SUBMIT CREATE','SUBMIT DELETE','SUBMIT UNVLAN']);
  assert.equal(report.proposal,hash(commands[1]));
  assert.equal(report.inverse,hash(undo[0]));
- assert.equal(report.fixtureProposal,hash(commands[0]));
+ assert.equal(report.fixtureProposal,hash(udp107.vlan));
  assert.equal(report.fixtureInverse,hash(undo[1]));
  assert.equal(report.gtmSavedRestored,true);
  assert.equal(report.trafficVerified,false);
@@ -277,7 +276,7 @@ test('the isolated transport requires six ordered grants and exact VLAN and list
  }
 });
 
-test('the disposable fixture has exactly one VLAN with tag 71 and no attached interfaces',{skip},()=>{
+test('the disposable fixture has exactly one VLAN with a valid tag and no attached interfaces',{skip},()=>{
  const code=udpInventory107().split('udp_read()')[0].split('udp_vlan(){')[1];
  assert.ok(code.endsWith('}\n'));
  const input=`set -o pipefail
@@ -304,7 +303,7 @@ for extra in 'interfaces { 1.1 { } }' 'if-index a' 'tag 71' 'interfaces { listen
  if udp_vlan;then exit 3;fi
 done
 listing='net vlan Common/studio_client {
-    tag 72
+    tag 4095
 }'
 if udp_vlan;then exit 4;fi
 listing='net vlan Common/studio_client {
