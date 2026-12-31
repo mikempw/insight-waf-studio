@@ -142,6 +142,7 @@ guard_submission || exit 81
 phase=original
 if [[ $action = rollback ]]; then phase=changed; fi
 if [[ ${paired_kind:-} = attach ]];then attach_start || exit 82;fi
+if [[ ${paired_kind:-} = udp ]];then udp_start || exit 82;fi
 rest=$(other "$phase") || exit 82
 if [[ $phase = changed && $rest != "$untouched" ]]; then
  untouched_after || exit 82
@@ -156,7 +157,9 @@ if [[ $action = rollback ]]; then
  [[ $first = "$changed" && $rest = "$untouched" ]] && batch "${reverse[@]}" || exit 84
 else
  [[ $first = "$original" && $rest = "$untouched" ]] || { echo DRIFT; exit 85; }
- if [[ ${paired_kind:-} =~ ^(rule|template|lsn|napt|fps|link|request)$ ]];then
+ if [[ ${paired_kind:-} = udp ]];then
+  udp_preflight || { echo FORWARD; exit 85; }
+ elif [[ ${paired_kind:-} =~ ^(rule|template|lsn|napt|fps|link|request)$ ]];then
   file107_preflight || { echo FORWARD; exit 85; }
  elif ! batch "${forward[@]}";then echo FORWARD; exit 85
  elif [[ -n ${paired_kind:-} ]];then
@@ -177,6 +180,13 @@ restore(){
  pending=no
  check_scoped_phase changed || return 1
  commit "${reverse[@]}" || return 1
+ if [[ ${paired_kind:-} = udp ]];then
+  udp_wait original && same "$original" || return 1
+  expected=$original
+  check_scoped_phase original && guard_submission && sleep 15 &&
+   check_scoped_phase original && guard_submission
+  return $?
+ fi
  if [[ ${paired_kind:-} = request ]];then
   same "$original" || return 1
   expected=$original
@@ -233,10 +243,15 @@ if [[ $action = deploy && $verb = APPLY ]];then
   wait_monitors || readiness=MONITOR_FAILED
   if [[ -n ${interface_refs:-} ]]; then wait_interfaces || readiness=INVENTORY_FAILED; fi
  fi
+ if [[ ${paired_kind:-} = udp ]];then udp_wait changed || exit 89;fi
  if [[ ${paired_kind:-} = link ]];then link_persisted || exit 89;fi
  changed=$(snapshot) && [[ $changed != "$original" ]] && untouched_after || exit 89
  expected=$changed
  phase=changed
+ if [[ ${paired_kind:-} = udp ]];then
+  [[ "$changed" = "17.5.1.6 0.0.25 nominal Standalone $udp_observed "* ]] &&
+   sleep 2 && guard_submission && check_scoped_phase changed || exit 89
+ fi
  if [[ ${paired_kind:-} = request ]];then sleep 2 && guard_submission && check_scoped_phase changed || exit 89;fi
  pending=yes
  guard_submission || exit 90
@@ -253,7 +268,7 @@ if [[ $action = deploy && $verb = APPLY ]];then
  fi
 fi
 [[ $verb = RESTORE && ( $action = rollback || $pending = yes ) ]] && restore || exit 94
-if [[ ${paired_kind:-} = attach || ${paired_kind:-} = link || ${paired_kind:-} = request ]];then
+if [[ ${paired_kind:-} = attach || ${paired_kind:-} = link || ${paired_kind:-} = request || ${paired_kind:-} = udp ]];then
  echo DETACHED
  read_verb && [[ $verb = CONFIRM ]] && guard_submission && check_scoped_phase original && guard_submission || exit 95
 fi

@@ -22,6 +22,12 @@ paired_environment(){
    }else if(kind=="request"){
     if(n!=2||!active["apm"])exit 1
     print "apm,ltm"
+   }else if(kind=="udp"){
+    count=split("afm apm asm avr cgnat dos fps gtm ilx lc ltm pem sslo swg urldb",required," ")
+    for(i=1;i<=count;i++)if(seen[required[i]]!=1)exit 1
+    for(id in seen)total++
+    if(n!=2||!active["gtm"]||total!=count)exit 1
+    print "gtm,ltm"
    }else if(kind=="link"){
     if(n!=2||!active["gtm"]||active["lc"]||!seen["lc"])exit 1
     print "gtm,ltm"
@@ -56,6 +62,7 @@ file107_peers() (
  [[ $# = 1 ]] || exit 1
  case "$paired_kind" in
   rule|lsn|napt|fps|attach|request) templates107=none ;;
+  udp) templates107=$udp_original ;;
   link) templates107=$link_original ;;
   template)
    templates107=${template_scoped_base:-}
@@ -75,6 +82,10 @@ paired_other() (
  [[ $# == 1 && $baseline == '17.5.1.6 0.0.25 nominal Standalone '* ]] && paired_environment >/dev/null || exit 1
  read -r running extras <<< "${baseline#*Standalone }"
  [[ $running =~ ^[a-f0-9]{64}$ ]] || exit 1
+ if [[ $paired_kind = udp ]];then
+  udp_other "$1" "$extras"
+  exit $?
+ fi
  if [[ $paired_kind = request ]];then
   request_other "$1" "$extras"
   exit $?
@@ -142,7 +153,7 @@ paired_inventory(){
   profile=$(paired_environment) && [[ $profile = cgnat,ltm ]] || return 1
  elif [[ $paired_kind = request ]];then
   profile=$(paired_environment) && [[ $profile = apm,ltm ]] || return 1
- elif [[ $paired_kind = link ]];then
+ elif [[ $paired_kind = link || $paired_kind = udp ]];then
   profile=$(paired_environment) && [[ $profile = gtm,ltm ]] || return 1
  elif [[ $paired_kind = fps ]];then
   profile=$(paired_environment) && [[ $profile = fps,ltm ]] || return 1

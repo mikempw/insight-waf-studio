@@ -6,17 +6,20 @@ import {extendedSamples,additionalSamples,moduleSamples} from '../public/extende
 import {extendedRow} from '../lib/scoped-model106.mjs';
 import {requireExtendedQualification} from '../lib/extended-qualification.mjs';
 import {paired106,reports} from './qualification-106.mjs';
-import {pairedWaftGroup107,pairedGroups107,pairedFiles107,pairedAttachmentGroup107} from './paired-groups107.mjs';
+import {pairedUdpGroup107,pairedWaftGroup107,pairedGroups107,pairedFiles107,pairedAttachmentGroup107} from './paired-groups107.mjs';
 if(!paired106())throw Error('Check the paired 1.06 trial records before packaging');
 for(const change of [...extendedSamples,...additionalSamples,...moduleSamples])requireExtendedQualification([extendedRow(change)]);
 if(!pairedGroups107().verified)throw Error('Check the seven fixed VE proposals, wizard selections and paired evidence before packaging');
 const fileCheck=pairedFiles107();
 if(fileCheck.status==='HOLD')throw Error('Check the fixed file selections, VE profiles and paired rollback evidence before packaging');
 if(!pairedWaftGroup107().verified)throw Error('Check both direct transparent policy receipts before packaging');
+const udpCheck=pairedUdpGroup107();
+if(udpCheck.status==='HOLD')throw Error('Check both UDP listener receipts before packaging');
 const attachmentCheck=pairedAttachmentGroup107();
 if(attachmentCheck.status==='HOLD')throw Error('Check the fixed attachment selection and paired rollback evidence before packaging');
 const files=`
  lib/waft107-qualification.mjs lib/waft107-guest.sh lib/waft107-export.sh evidence/waf-107-direct-1.json evidence/waf-107-direct-2.json
+ UDP-107.md lib/udp107-inventory.mjs lib/udp107-qualification.mjs
  VE-QUALIFICATION-107.md VE-STATUS-107.md ATTACHMENT-107.md lib/attachment107-inventory.mjs lib/attachment107-qualification.mjs lib/request107-inventory.mjs lib/request107-qualification.mjs lib/link107-inventory.mjs lib/link107-qualification.mjs lib/fps107-inventory.mjs lib/cgnat107-inventory.mjs lib/rule107-inventory.mjs lib/fixed-rule106.mjs lib/template107.mjs lib/file107-guest.mjs lib/file107-qualification.mjs lib/cache107-inventory.mjs lib/detached107-inventory.mjs lib/linked107-inventory.mjs lib/validation-probe107.mjs lib/paired107.mjs lib/paired107.sh lib/qualification107.mjs lib/protection-qualification107.mjs evidence/ui-107-live.json evidence/cache-107-live.json evidence/detached-107-live.json evidence/protection-107-live.json
  TASK-LIMITS-106.md VE-BACKLOG-106.md evidence/idle-106-http.json evidence/module-106-live.json evidence/module-106-http.json evidence/module-106-restore.json evidence/module-106-survey.json evidence/recovery-106-names.json evidence/stage-106-controls.json evidence/stage-107-controls.json evidence/remedy-107-controls.json evidence/remedy-107-exact.json evidence/additional-106-live.json evidence/extended-106-live.json evidence/extended-106-initial.json evidence/extended-106-corrections.json
 OPERATOR-1.0.md STUDIO-DEPLOYMENT.md APPLICATIONS.md MCP.md MCP-QUALIFICATION.md studio.mjs studio-mcp.mjs Dockerfile.controller
@@ -38,6 +41,7 @@ OPERATOR-1.0.md STUDIO-DEPLOYMENT.md APPLICATIONS.md MCP.md MCP-QUALIFICATION.md
  offline/src/interactive.sh offline/src/probe.sh offline/src/transport-probe.sh
 `.trim().split(/\s+/);
 files.push(binaryName,sqlName,'HANDOFF-1.06.md','STUDIO-OFFLINE.md',...reports);
+if(udpCheck.verified)files.push('evidence/udp-107-live.json');
 if(attachmentCheck.verified)files.push('evidence/attachment-107-live.json');
 if(fileCheck.verified){
  if(fileCheck.enabled.some(id=>['rule','template'].includes(id)))files.push('evidence/file-107-live.json');

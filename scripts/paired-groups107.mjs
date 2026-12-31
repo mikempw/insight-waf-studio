@@ -1,3 +1,4 @@
+import {udpRow107} from '../lib/udp107-qualification.mjs';
 // Build-time cross-check. Each fixed proposal has historical VE evidence.
 // A group here is neither a new general-purpose operation nor a claim of
 // packaged deployment coverage on Windows, Linux and Docker.
@@ -6,7 +7,7 @@ import {compileProposal,inverseLines} from '../lib/verified-plan.mjs';
 import {requireExtendedQualification} from '../lib/extended-qualification.mjs';
 import {pairedState} from '../lib/paired107.mjs';
 import {catalog,prepare} from '../public/change-wizard.mjs';
-import {pairedWaft107,pairedAttachment107,ve107Command,ve107Form,ve107Profile,ve107Proposal} from '../public/ve-scope107.mjs';
+import {pairedUdp107,pairedWaft107,pairedAttachment107,ve107Command,ve107Form,ve107Profile,ve107Proposal} from '../public/ve-scope107.mjs';
 import {file107Dispatch,file107Proposal,pairedFileFamilies} from '../public/file-scope107.mjs';
 
 const selections=[
@@ -215,4 +216,49 @@ export function pairedWaftGroup107(){
  const verified=groups.length===1;
  return {enabled,verified,status:verified?'VERIFIED':enabled===false&&!offered.length?'DISABLED':'HOLD',
   profiles:[['asm','ltm']],level:'nominal',rowCount:groups.length,groups};
+}
+
+// This is the single UDP wizard command on an already existing isolated
+// VLAN. The six-command DNS service cannot qualify this different plan.
+export function pairedUdpGroup107(){
+ const enabled=pairedUdp107;
+ const offered=catalog.flatMap(([module,,...tasks])=>tasks.filter(task=>ve107Form(module,task)?.family==='udp').map(task=>[module,task]));
+ const groups=[];
+ if(enabled===true&&same(offered,[['gtm','DNS listener']])){
+  try{
+   const form=ve107Form('gtm','DNS listener');
+   const {change,undo,scope}=form;
+   const rows=compileProposal(change);
+   check(same(rows,[udpRow107])&&same(inverseLines(rows,undo),[undo]));
+   check(form.separate===true&&form.merge===undefined&&same(form.commands,[change])&&
+    ve107Command(change)===form&&ve107Proposal(form.rows)===form&&
+    same(form.rows,[{ve107:true,module:'gtm',task:'DNS listener',object:udpRow107.object,
+     value:udpRow107.value,address:udpRow107.address}]));
+   const provisioned=new Map([['gtm','nominal'],['ltm','nominal']]);
+   check(prepare(form.rows,provisioned).holds.length>0);
+   provisioned.set('lc','none');
+   const {changes,holds,rollbackOrder}=prepare(form.rows,provisioned);
+   const [row]=changes;
+   check(!holds.length&&changes.length===1&&row.adapter.mode==='fixed'&&row.adapter.extension&&
+    !row.adapter.apply&&row.command===change&&row.rollbackPreview===undo&&same(rollbackOrder,[row.key]));
+   for(const held of [false,true]){
+    const state='STUDIO107 udp gtm,ltm '+(held?'PRESENT':'ABSENT')+' COMPLETE\n';
+    check(pairedState(rows,state,held)===true);
+   }
+   for(const conflict of [active,['ltm'],['gtm'],['gtm','lc','ltm'],...profiles,...carrierProfiles,...fpsProfiles]){
+    const inventory=new Map(conflict.map(name=>[name,'nominal']));
+    if(!inventory.has('lc'))inventory.set('lc','none');
+    check(prepare(form.rows,inventory).holds.length>0);
+    let rejected=false;
+    try{pairedState(rows,'STUDIO107 udp '+conflict.join(',')+' ABSENT COMPLETE\n',false)}
+    catch{rejected=true}
+    check(rejected);
+   }
+   check(requireExtendedQualification(rows)===true);
+   groups.push({family:'udp',tasks:[{module:'gtm',task:'DNS listener'}],change,undo,scope});
+  }catch{/* Hold on any missing receipt or mismatched wizard selection. */}
+ }
+ const verified=groups.length===1;
+ return {enabled,verified,status:verified?'VERIFIED':enabled===false&&!offered.length?'DISABLED':'HOLD',
+  profiles:[['gtm','ltm']],level:'nominal',rowCount:groups.length,groups};
 }
