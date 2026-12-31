@@ -38,6 +38,12 @@ def run():
   need(f.write(rejected)==len(rejected))
   f.flush()
   r=invoke(True)
+  # Classify only the static negative control, before generating a value.
+  if r.returncode!=1: os._exit(121 if r.returncode==0 else 122)
+  if b"01071176:3:" not in r.stdout:
+   if re.search(br"(?i)file|permission|directory|open|path",r.stdout): os._exit(123)
+   if re.search(br"(?m)^01[0-9a-fA-F]{6}:3:",r.stdout): os._exit(124)
+   os._exit(125)
   need(r.returncode==1 and re.findall(br"(?m)^([0-9a-fA-F]{8}:[0-9]+):",r.stdout)==[b"01071176:3"] and b"warning" not in r.stdout.lower())
   f.seek(0)
   actual=template.replace(b"@EPHEMERAL@",os.urandom(24).hex().encode("ascii"))
