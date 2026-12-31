@@ -2,19 +2,19 @@
 # arbitrary expressions, caller-supplied selectors or output from the VE.
 service_projection(){
  local cmd marker
- cmd='list ltm profile server-ssl /Common/qa_guard_tls defaults-from; list ltm policy /Common/qa_enforce controls requires rules strategy; list ltm node /Common/qa_a address; list ltm node /Common/qa_b address; list ltm pool /Common/qa_pool members monitor load-balancing-mode; list ltm virtual /Common/qa_service destination ip-protocol pool profiles persist policies source-address-translation'
+ cmd='list ltm profile server-ssl /Common/qa_guard_tls defaults-from; list ltm policy /Common/qa_enforce; list ltm node /Common/qa_a address; list ltm node /Common/qa_b address; list ltm pool /Common/qa_pool; list ltm pool /Common/qa_pool load-balancing-mode; list ltm virtual /Common/qa_service'
  marker=$(
   set -o pipefail
   timeout -k 2 35 tmsh -q -c "$cmd" </dev/null 2>&1 | timeout -k 2 40 python3 -I -S -B -c '
 import re,sys
 def shape():
- vocab=set("ltm profile server-ssl qa_guard_tls { defaults-from serverssl } policy qa_enforce controls asm requires http rules qa_default actions 0 enable qa_guard strategy first-match node qa_a address 192.0.2.81 qa_b 192.0.2.82 pool qa_pool members qa_a:8443 qa_b:8443 monitor https load-balancing-mode round-robin virtual qa_service destination 198.51.100.91:80 ip-protocol tcp profiles websecurity context serverside persist cookie default yes policies source-address-translation type automap qa_a:pcsync-https qa_b:pcsync-https 198.51.100.91:http ordinal 1 session monitor-enabled monitor-disabled state up down unchecked checking all Syntax Error unexpected argument property unknown command invalid was not found invalid-property request http-request asm-enabled asm-disabled asm-auto-policy asm-policy is-internal internal external".split())
+ vocab=set("ltm profile server-ssl qa_guard_tls { defaults-from serverssl } policy qa_enforce controls asm requires http rules qa_default actions 0 enable qa_guard strategy first-match node qa_a address 192.0.2.81 qa_b 192.0.2.82 pool qa_pool members qa_a:8443 qa_b:8443 monitor https load-balancing-mode round-robin virtual qa_service destination 198.51.100.91:80 ip-protocol tcp profiles websecurity context serverside persist cookie default yes policies source-address-translation type automap qa_a:pcsync-https qa_b:pcsync-https 198.51.100.91:http ordinal 1 session monitor-enabled monitor-disabled state up down unchecked checking all Syntax Error unexpected argument property unknown command invalid was not found invalid-property request http-request asm-enabled asm-disabled asm-auto-policy asm-policy is-internal internal external creation-time last-modified-time last-modified status published legacy draft description vs-index mask 255.255.255.255 translate-address translate-port enabled source 0.0.0.0/0 partition Common policies cmp-enabled".split())
  def safe(t):
   if t.startswith("/Common/"): t=t[8:]
   if t in vocab: return t
   if t.startswith(chr(34)) and t.endswith(chr(34)) and t.strip(chr(34)).replace("/Common/","") in vocab: return "Q"+t.strip(chr(34)).replace("/Common/","")
   return "X"
- return " ".join(safe(t) for t in raw.decode("ascii","replace").split()[:210])
+ return " ".join(safe(t) for t in raw.decode("ascii","replace").split()[:320])
 def need(ok):
  if not ok:
   print("GRAPH_CHECK",sys._getframe(1).f_lineno,sys._getframe(2).f_lineno if sys._getframe(1).f_back else 0,shape())
@@ -38,7 +38,7 @@ def block(depth=0):
   key=take()
   need(key not in fields and key!="{" and tokens)
   if tokens[0]=="{": value=block(depth+1)
-  elif key in ("asm","http","enable") or tokens[0]=="}": value=True
+  elif key in ("asm","http","enable","request") or tokens[0]=="}": value=True
   else: value=take()
   fields[key]=value
  need(take()=="}")
@@ -69,6 +69,7 @@ need(rule.pop("ordinal","1") in ("0","1"))
 keys(rule,"actions")
 keys(rule["actions"],"0")
 action=rule["actions"]["0"]
+need(action.pop("request",True) is True)
 keys(action,"asm","enable","policy")
 need(action["asm"] is True and action["enable"] is True)
 ref(action,"policy","qa_guard")
@@ -76,8 +77,9 @@ nodes={"qa_a":"192.0.2.81","qa_b":"192.0.2.82"}
 for node in ("qa_a","qa_b"):
  need(obj("ltm node",node)=={"address":nodes[node]})
 pool=obj("ltm pool","qa_pool")
-keys(pool,"members","monitor","load-balancing-mode")
-need(pool["load-balancing-mode"]=="round-robin")
+need(pool.pop("load-balancing-mode","round-robin")=="round-robin")
+keys(pool,"members","monitor")
+need(obj("ltm pool","qa_pool")=={"load-balancing-mode":"round-robin"})
 ref(pool,"monitor","https")
 members=refs(pool["members"])
 need(len(members)==2)
@@ -90,6 +92,12 @@ for key,member in members.items():
  need(member=={"address":nodes.pop(node)})
 need(not nodes)
 vip=obj("ltm virtual","qa_service")
+for key in ("creation-time","last-modified-time"):
+ if key in vip: need(re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}:[0-9]{2}:[0-9]{2}:[0-9]{2}",vip.pop(key)))
+if "vs-index" in vip: need(re.fullmatch(r"[1-9][0-9]{0,9}",vip.pop("vs-index")))
+need(vip.pop("mask","255.255.255.255")=="255.255.255.255")
+need(vip.pop("source","0.0.0.0/0")=="0.0.0.0/0")
+for key in ("translate-address","translate-port"): need(vip.pop(key,"enabled")=="enabled")
 keys(vip,"destination","ip-protocol","pool","profiles","persist","policies","source-address-translation")
 need(name(vip["destination"]) in ("198.51.100.91:http","198.51.100.91:80"))
 need(vip["ip-protocol"]=="tcp" and vip["source-address-translation"]=={"type":"automap"})

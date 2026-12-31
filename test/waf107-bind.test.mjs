@@ -51,13 +51,15 @@ test('synthetic selected-field parser checks every service edge and stops on mal
   else assert.match(r.stdout,/^(?:GRAPH_CHECK [0-9]{1,3} [0-9]{1,3} [A-Za-z0-9._:/{} -]*\r?\n)?$/);
   return r.status;
  }
- const shape=service.change.replaceAll('/Common/','').replaceAll(':8443',':pcsync-https')
+ const serviceView=service.change.replace(' load-balancing-mode round-robin }',' }\nltm pool /Common/qa_pool { load-balancing-mode round-robin }');
+ const shape=serviceView.replaceAll('/Common/','').replaceAll(':8443',':pcsync-https')
   .replace(':80 ',':http ').replace('qa_default {','qa_default { ordinal 1')
   .replace('address 192.0.2.81 } qa_b','address 192.0.2.81 session monitor-enabled state down } qa_b');
- assert.equal(parse(service.change),0);
+ assert.equal(parse(serviceView),0);
  assert.equal(parse(shape),0);
+ assert.equal(parse(shape.replace("asm enable","asm request enable").replace("ip-protocol tcp","ip-protocol tcp vs-index 3 creation-time 2026-12-01:11:00:17")),0);
  for(const [from,to] of [
-  ['serverssl','other'],['asm enable','asm disable'],['policy qa_guard','policy different'],
+  ['ip-protocol tcp','ip-protocol tcp translate-port disabled'],['serverssl','other'],['asm enable','asm disable'],['policy qa_guard','policy different'],
   ['first-match','best-match'],['address 192.0.2.81','address 192.0.2.82'],
   ['monitor https','monitor http'],['round-robin','ratio-member'],['qa_a:pcsync-https','qa_b:pcsync-https'],
   ['session monitor-enabled','session user-disabled'],['qa_b:pcsync-https','qa_b:443'],
