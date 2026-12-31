@@ -40,5 +40,5 @@ if seen:
   fields[tokens[0]]=tokens[1]
  need(fields.get(b"address")==b"192.0.2.22" and fields.get(b"use-pool")==b"disabled")
  need(fields.get(b"admin-dn") in [b"cn=reader,dc=example,dc=invalid",b"\x22cn=reader,dc=example,dc=invalid\x22"])
- need(re.fullmatch(br"\$M\$[A-Za-z0-9=+/.]{16,1024}",fields.get(b"admin-encrypted-password",b"")))
+ need(re.fullmatch(br"\$M\$[A-Za-z0-9=+/.]{1,32}\$[A-Za-z0-9=+/.]{16,1024}",fields.get(b"admin-encrypted-password",b"")))
 print(hashlib.sha256(raw).hexdigest()+" "+hashlib.sha256(b"".join(block)).hexdigest())

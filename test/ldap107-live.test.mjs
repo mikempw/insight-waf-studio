@@ -53,7 +53,7 @@ test('only a fixed guest merge and PTY-checked delete, routed through isolatedMo
 });
 const root='sys global-settings {\n    hostname example.invalid\n}\n';
 const block='apm aaa ldap Common/qa_ldap {\n    address 192.0.2.22\n    admin-dn cn=reader,dc=example,dc=invalid\n'+
- '    admin-encrypted-password $M$'+('X'.repeat(24))+'\n    use-pool disabled\n}\n';
+ '    admin-encrypted-password $M$fixture$'+('X'.repeat(24))+'\n    use-pool disabled\n}\n';
 const local=block.replace('Common/','');
 const projection=read('ldap107-read.py');
 function project(view,mode,text){
@@ -71,7 +71,7 @@ test('no plaintext, unknown fields, duplicates, sibling edits or partial read ca
  assert.ok(project('namespace','owned',block));
  for(const text of [root,block,root+block+block,root+block+'net vlan Common/x { }\n',root+local,
   root+block.slice(0,-1),root+block.replace('disabled','enabled'),root+block.replace('192.0.2.22','192.0.2.23'),
-  root+block.replace('reader','writer'),root+block.replace('$M$',''),root+block.replace('disabled','disabled\n    extra true')])
+  root+block.replace('reader','writer'),root+block.replace('$M$',''),root+block.replace('fixture$',''),root+block.replace('fixture$','extra$fixture$'),root+block.replace('fixture$','$'),root+block.replace('disabled','disabled\n    extra true')])
   assert.equal(project('root','owned',text),false);
  assert.equal(project('root','empty',root+block),false);
  assert.equal(project('namespace','empty',block),false);
