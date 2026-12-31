@@ -11,8 +11,8 @@ import {verifyReportSurveyReceipt,verifyReportLifecycleReceipt,verifyLevelLifecy
 
 const hash=v=>createHash('sha256').update(v).digest('hex');
 const bytes=v=>Buffer.from(JSON.stringify(v));
-const source='146bceb474b8bab2016fd1fcd3eeec43151afb75';
-const code='e156adcd124f90a51ecdbd74cebf22053b83c07ef80eccbbaba345e78db756bf';
+const source='7c461442afd6fbdb9508c186ca3019c2ed7d4401';
+const code='e8954ff2c9911ba977676c5b86ec80df1a2862eee9e8b8a1ffabca62fe2a6a79';
 const S='report-survey',R='report-lifecycle',L='level-lifecycle';
 const readers={[S]:verifyReportSurveyReceipt,[R]:verifyReportLifecycleReceipt,[L]:verifyLevelLifecycleReceipt};
 const scopes={[S]:reportFixture(),[R]:reportLifecycleFixture(),[L]:levelFixture107()};

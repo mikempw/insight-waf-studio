@@ -4,6 +4,7 @@
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual as same} from 'node:util';
 import {validateTrialGrant} from '../lib/rc91-studio-policy.mjs';
+import {secondLevelTarget107} from './level107-prerequisite.mjs';
 import {moduleTarget,levelTarget107} from './module106-grant.mjs';
 
 const hash=v=>createHash('sha256').update(v).digest('hex');
@@ -26,15 +27,16 @@ function decode(buf){
 // operator-supplied implementation digest or a neighboring step as proof.
 const pins={
  'report-survey':[
-  ['146bceb474b8bab2016fd1fcd3eeec43151afb75','e156adcd124f90a51ecdbd74cebf22053b83c07ef80eccbbaba345e78db756bf','c273c072cf42ca87e25380d2beb247f8458b19357cc87b28f5984b42f69722ff'],
-  ['146bceb474b8bab2016fd1fcd3eeec43151afb75','e156adcd124f90a51ecdbd74cebf22053b83c07ef80eccbbaba345e78db756bf','c273c072cf42ca87e25380d2beb247f8458b19357cc87b28f5984b42f69722ff']
+  ['7c461442afd6fbdb9508c186ca3019c2ed7d4401','e8954ff2c9911ba977676c5b86ec80df1a2862eee9e8b8a1ffabca62fe2a6a79','c273c072cf42ca87e25380d2beb247f8458b19357cc87b28f5984b42f69722ff'],
+  ['7c461442afd6fbdb9508c186ca3019c2ed7d4401','e8954ff2c9911ba977676c5b86ec80df1a2862eee9e8b8a1ffabca62fe2a6a79','c273c072cf42ca87e25380d2beb247f8458b19357cc87b28f5984b42f69722ff']
  ],
  'report-lifecycle':[
-  ['146bceb474b8bab2016fd1fcd3eeec43151afb75','e156adcd124f90a51ecdbd74cebf22053b83c07ef80eccbbaba345e78db756bf','cdffde1fe38519d9208698a5d183dd678fc145a066e31eff921003a0a848bb6c'],
-  ['146bceb474b8bab2016fd1fcd3eeec43151afb75','e156adcd124f90a51ecdbd74cebf22053b83c07ef80eccbbaba345e78db756bf','cdffde1fe38519d9208698a5d183dd678fc145a066e31eff921003a0a848bb6c']
+  ['7c461442afd6fbdb9508c186ca3019c2ed7d4401','e8954ff2c9911ba977676c5b86ec80df1a2862eee9e8b8a1ffabca62fe2a6a79','cdffde1fe38519d9208698a5d183dd678fc145a066e31eff921003a0a848bb6c'],
+  ['7c461442afd6fbdb9508c186ca3019c2ed7d4401','e8954ff2c9911ba977676c5b86ec80df1a2862eee9e8b8a1ffabca62fe2a6a79','cdffde1fe38519d9208698a5d183dd678fc145a066e31eff921003a0a848bb6c']
  ],
  'level-lifecycle':[
-  ['146bceb474b8bab2016fd1fcd3eeec43151afb75','e156adcd124f90a51ecdbd74cebf22053b83c07ef80eccbbaba345e78db756bf','235469d58f24902eac3f4f253b9c463e3a1e30b0c2ab2ef1d34e97623edf8122']
+  ['7c461442afd6fbdb9508c186ca3019c2ed7d4401','e8954ff2c9911ba977676c5b86ec80df1a2862eee9e8b8a1ffabca62fe2a6a79','74e3e63da804c07909be35bd49720f0bffe720db08385ec3bb8d6d09eba46c6a'],
+  ['7c461442afd6fbdb9508c186ca3019c2ed7d4401','e8954ff2c9911ba977676c5b86ec80df1a2862eee9e8b8a1ffabca62fe2a6a79','1511893e744f0c20561b4b8677312434fcc0f505630db0340371eb81a58ed07c']
  ]
 };
 const survey=[['mail',1],['missing-mail',1],['disabled',1],['baseline',2],['duplicate',3],['change',3],['restore',4],['cleanup',6]];
@@ -75,9 +77,9 @@ function reportResult(raw,scope){
   postStateInverse:'CLEAN',gtmSavedRestored:true,cleanup:true,disposableCopy:true,
   trafficVerified:false,deliveryVerified:false,rollbackVerified:true,productionApproved:false,deploymentEnabled:false};
 }
-function levelResult(scope){
+function levelResult(scope,slot){
  return {result:'OBSERVED',status:'RESTORED',version,build,modules:'asm,ltm',
-  row:43,slot:1,scope,proposal:'171bdf628423a58ac683422797a56489c32a4bbb244ee5e51a46788fa7e3361e',
+  row:43,slot,scope,proposal:'171bdf628423a58ac683422797a56489c32a4bbb244ee5e51a46788fa7e3361e',
   inverse:'6d32ea72b2c4b7163b643aaf60cd54ff0ba5724acccfc3e39ff7a8bba87ffeac',
   module:'asm',before:'nominal',changed:'minimum',restored:'nominal',
   events:['PREVALIDATED','READY MINIMUM','REQUESTED_MINIMUM','MINIMUM_READY','INVERSE_VALIDATED','READY NOMINAL','REQUESTED_NOMINAL','RESTORED'],
@@ -94,8 +96,9 @@ function reduce(step,args){
   const [source,trial,scope]=pins[step][slot-1];
   check(/^[a-f0-9]{40}$/.test(source)&&digest(trial)&&digest(scope));
   const grant=decode(grantBytes),id=hash(grantBytes);
-  fields(grant,'scope schema issued expires disposableCopies code service deploymentEnabled binding references moduleTrial wizardFixture');
-  fields(proof,'source closure before after');
+  const second=level&&slot===2;
+  fields(grant,'scope schema issued expires disposableCopies code service deploymentEnabled binding references moduleTrial wizardFixture'+(second?' asmIssued asmRequest':''));
+  fields(proof,'source closure before after'+(second?' asm':''));
   const {closure,before,after}=proof;
   check(grant.code===trial&&proof.source===source&&Buffer.isBuffer(closure)&&closure!==grantBytes&&closure.equals(grantBytes));
   fields(grant.binding,'inventory journalDigest pair');
@@ -103,10 +106,11 @@ function reduce(step,args){
   check(digest(inventory)&&digest(journalDigest)&&Array.isArray(pair)&&pair.length===2&&
    pair.every(row=>Array.isArray(row)&&row.length===2&&row.every(digest))&&pair[0][1]!==pair[1][1]);
   for(const ref of grant.references)fields(ref,'name modules target boot saved running config point');
-  const ref=(level?levelTarget107:moduleTarget)(grant,side,step,scope);
+  const ref=second?secondLevelTarget107(grant,side,step,scope,proof.asm):
+   (level?levelTarget107:moduleTarget)(grant,side,step,scope);
   check(before!==after&&same(ref,before)&&same(ref,after));
   const raw=decode(files[key+'-result']).value;
-  const result=level?levelResult(scope):step==='report-survey'?surveyResult(raw,scope):reportResult(raw,scope);
+  const result=level?levelResult(scope,slot):step==='report-survey'?surveyResult(raw,scope):reportResult(raw,scope);
   const frames=[[key+'-intent',{side,step,fixture:grant.wizardFixture}],
    ...events[step].map((action,i)=>[key+'-guard-'+(i+1),{action,fixture:scope}]),[key+'-result',result]];
   fields(files,frames.map(([k])=>k).join(' '));
