@@ -13,7 +13,7 @@ import {deploymentJournal} from '../lib/rc88-deployment-journal.mjs';
 import {connect,isolated,isolatedCopy,isolatedModule,observe} from './rc94-isolated.mjs';
 import {qaScope,exercise106} from './qa106.mjs';
 import {combinedGroups,combinedWave,combinedWorkerTarget,combinedBatches} from './combined107-exercise.mjs';
-import {moduleWave,moduleTarget,moduleWorkerTarget,combinedTarget,fileTarget107,carrierTarget,fraudTarget,routingTarget,requestCopyTarget,asmTarget,apmTarget} from './module106-grant.mjs';
+import {levelTarget107,moduleWave,moduleTarget,moduleWorkerTarget,combinedTarget,fileTarget107,carrierTarget,fraudTarget,routingTarget,requestCopyTarget,asmTarget,apmTarget} from './module106-grant.mjs';
 import {cutScope} from './cut106.mjs';
 import {negativeScope} from './negative106.mjs';
 import {driftScope} from './drift106.mjs';
@@ -30,6 +30,8 @@ const check=ok=>{if(!ok)throw Error('Attended exercise unconfirmed')};
 const root=userInfo().homedir+'/.local/state/insight-studio';
 export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
+  'level107-lifecycle.mjs','level107-lifecycle.sh','level107-inventory.py','rc94-ve-check-original.json',
+  'report107-lifecycle.mjs','report107-lifecycle.sh','report107-inventory.mjs',
   'report107-survey.mjs','rc30-topics.json','../evidence/module-106-live.json',
   'udp107-inventory.mjs','udp107-lifecycle.mjs','udp107-lifecycle.sh',
   'listener107-survey.mjs','rc29-dns-lab.mjs','listener107-lifecycle.mjs','listener107-lifecycle.sh','listener107-dns.mjs',
@@ -185,6 +187,47 @@ export async function exercise(scope,host,sockets,anchor,step,side){
    result.status==='RESTORED'&&result.disposableCopy===true&&result.modules==='gtm,ltm'&&
    result.postStateInverse==='CLEAN'&&result.gtmSavedRestored===true&&result.rollbackVerified===true&&
    result.trafficVerified===true&&same(result.samples,['SILENT','A'.repeat(16),'SILENT'])&&
+   result.productionApproved===false&&result.deploymentEnabled===false);
+  record(key+'-result',result);
+  return result;
+ }
+ if(step==='level-lifecycle'){
+  check(scope==='workflow94'&&side==='1'&&current()&&grant.expires>Date.now()+1050000);
+  const {levelFixture107,levelLifecycle107,levelGuards}=await import('./level107-lifecycle.mjs');
+  const fixture=levelFixture107(),key=step+side;
+  const ref=levelTarget107(grant,side,step,fixture);
+  record(key+'-intent',{side,step,fixture:grant.wizardFixture});
+  let seq=0;
+  const result=await isolatedModule(links[index],index,ref,'guard',async(guest,client,confirm)=>
+   levelLifecycle107(guest,async action=>{
+    check(action===levelGuards[seq]&&current());await confirm();check(current());
+    record(key+'-guard-'+(++seq),{action,fixture});
+    return true;
+   },ref));
+  check(current()&&seq===levelGuards.length&&result.scope===fixture&&result.cleanup===true&&
+   result.status==='RESTORED'&&result.postStateInverse==='CLEAN'&&result.rollbackVerified===true&&
+   result.provisioningVerified===true&&result.promptActive===true&&result.sameBoot===true&&
+   result.runningMatched===true&&result.savedMatched===true&&result.restartVerified===false&&
+   result.trafficVerified===false&&result.productionApproved===false&&result.deploymentEnabled===false);
+  record(key+'-result',result);
+  return result;
+ }
+ if(step==='report-lifecycle'){
+  check(scope==='workflow94'&&current()&&grant.expires>Date.now()+1050000);
+  const {reportLifecycleFixture,reportLifecycle,reportGuards}=await import('./report107-lifecycle.mjs');
+  const fixture=reportLifecycleFixture(),key=step+side;
+  const ref=moduleTarget(grant,side,step,fixture);
+  record(key+'-intent',{side,step,fixture:grant.wizardFixture});
+  let seq=0;
+  const result=await isolatedModule(links[index],index,ref,'guard',async(guest,client,confirm)=>
+   reportLifecycle(guest,async action=>{
+    check(action===reportGuards[seq]&&current());await confirm();check(current());
+    record(key+'-guard-'+(++seq),{action,fixture});
+    return true;
+   },ref));
+  check(current()&&seq===reportGuards.length&&result.scope===fixture&&result.cleanup===true&&
+   result.status==='RESTORED'&&result.postStateInverse==='CLEAN'&&result.rollbackVerified===true&&
+   result.trafficVerified===false&&result.deliveryVerified===false&&result.gtmSavedRestored===true&&
    result.productionApproved===false&&result.deploymentEnabled===false);
   record(key+'-result',result);
   return result;

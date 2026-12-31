@@ -12,7 +12,7 @@ export function moduleScope(side,step,ref,fixtures){
  return hash(JSON.stringify(['106/module-copy',side,step,ref,qualifiedProfile,fixtures]));
 }
 export function moduleTarget(grant,side,step,fixtures){
- check(['1','2'].includes(side)&&['module-provision','module-survey','report-survey'].includes(step)&&digest(fixtures)&&
+ check(['1','2'].includes(side)&&['module-provision','module-survey','report-survey','report-lifecycle'].includes(step)&&digest(fixtures)&&
   !Object.hasOwn(grant,'moduleWorker'));
  return target(grant,side,step,moduleScope(side,step,grant.moduleTrial,fixtures));
 }
@@ -125,6 +125,19 @@ export function routingScope(side,step,ref,fixture){
 export function routingTarget(grant,side,step,fixture){
  check(arguments.length===4&&!Object.hasOwn(grant,'moduleWorker'));
  return target(grant,side,step,routingScope(side,step,grant.moduleTrial,fixture),'gtm,ltm');
+}
+// Only the original ASM+LTM profile on the first VE. Never stage from
+// another module trial, a different startup pair or the original disk.
+export function levelScope107(side,step,ref,fixture){
+ check(arguments.length===4&&side==='1'&&step==='level-lifecycle'&&digest(fixture)&&
+  ref?.name==='F5BIGIP1'&&ref.modules==='asm,ltm'&&ref.disposableCopy===true);
+ return hash(JSON.stringify(['107/asm-existing-level',side,step,ref,fixture]));
+}
+export function levelTarget107(grant,side,step,fixture){
+ check(arguments.length===4&&!Object.hasOwn(grant,'moduleWorker'));
+ const ref=target(grant,side,step,levelScope107(side,step,grant.moduleTrial,fixture),'asm,ltm');
+ check(ref.saved===grant.references[0].saved&&ref.running===grant.references[0].running);
+ return ref;
 }
 function target(grant,side,step,fixture,after=qualifiedProfile){
  const index=+side-1;
