@@ -36,6 +36,7 @@ export function trialCode(){
   'udp107-inventory.mjs','udp107-lifecycle.mjs','udp107-lifecycle.sh',
   'listener107-survey.mjs','rc29-dns-lab.mjs','listener107-lifecycle.mjs','listener107-lifecycle.sh','listener107-dns.mjs',
   'waf107-bind.mjs','waf107-bind.sh','waf107-policy.mjs','waf107-policy.sh',
+  'ldap107-live.mjs','ldap107-live.sh','ldap107-private.py','ldap107-read.py',
   'waf107-signature-live.mjs','waf107-signature-live.sh',
   'waf107-graph.mjs','waf107-projection.sh','waf107-receipt.mjs',
   '../evidence/waf-107-split-1.json','../evidence/waf-107-split-2.json',
@@ -268,6 +269,29 @@ export async function exercise(scope,host,sockets,anchor,step,side){
   check(current()&&seq===2+2*listenerVectors().length&&result.scope===fixture&&result.cleanup===true&&
    result.status==='DISCARDED'&&result.validationOnly===true&&result.rollbackVerified===false&&
    result.trafficVerified===false&&result.productionApproved===false&&result.deploymentEnabled===false);
+  record(key+'-result',result);
+  return result;
+ }
+ if(step==='ldap-copy'){
+  check(scope==='workflow94'&&current()&&grant.expires>Date.now()+1050000);
+  const {ldapTarget107,ldapFixture107,ldapTrial107}=await import('./ldap107-live.mjs');
+  const fixture=ldapFixture107(),ref=ldapTarget107(grant,side,step),key=step+side;
+  record(key+'-intent',{side,step,fixture:grant.wizardFixture});
+  const guards=[];
+  const result=await isolatedModule(links[index],index,ref,'guard',async(guest,client,confirm)=>
+   ldapTrial107(guest,async action=>{
+    check(current());await confirm();check(current());
+    guards.push(action);
+    record(key+'-guard-'+guards.length,{action,fixture});
+    return true;
+   },ref));
+  check(current()&&same(guards,['BEGIN','CREATE','REMOVE','RESTORED'])&&result.scope===fixture&&
+   result.status==='RESTORED'&&result.result==='OBSERVED'&&result.family===step&&result.method==='tmsh-merge'&&
+   result.modules==='apm,ltm'&&result.encryptedMarkerObserved===true&&result.missingBind==='REJECTED 01071176:3'&&
+   result.postStateInverse==='CLEAN'&&result.cleanup===true&&result.disposableCopy===true&&
+   result.applianceLoggingVerified===false&&result.authenticationVerified===false&&
+   result.offlineRollbackVerified===false&&result.serviceAttached===false&&result.trafficVerified===false&&
+   result.productionApproved===false&&result.deploymentEnabled===false);
   record(key+'-result',result);
   return result;
  }
