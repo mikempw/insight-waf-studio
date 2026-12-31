@@ -310,7 +310,7 @@ export async function exercise(scope,host,sockets,anchor,step,side){
    },ref));
   check(current()&&same(guards,['BEGIN','IMPORT','REMOVE','RESTORED no'])&&result.scope===fixture&&
    result.status==='RESTORED'&&result.result==='OBSERVED'&&result.family===step&&result.method==='tmsh-json-load'&&
-   result.modules==='asm,ltm'&&result.signatureId===200000001&&result.installedVendor===true&&
+   result.modules==='asm,ltm'&&result.signatureId===200104718&&result.installedVendor===true&&
    typeof result.revision==='string'&&/^[1-9][0-9]{0,14}$/.test(result.revision)&&
    result.selectedFieldsVerified===true&&result.staging===false&&result.blockingMode==='enabled'&&
    result.enforcementMode==='blocking'&&result.effectiveFlagsMatched===true&&result.postStateInverse==='CLEAN'&&

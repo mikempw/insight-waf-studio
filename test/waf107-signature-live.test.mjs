@@ -52,7 +52,7 @@ test('only one fixed new-policy import with local read-only vendor and rule meta
  assert.ok(script.includes("interactive_check 'delete asm policy /Common/qa_guard'"));
  assert.ok(script.includes('[helper,"-X","GET",path]'));
  assert.doesNotMatch(script,/save sys config|modify sys provision|delete security bot-defense|publish asm policy|create asm policy|load asm policy .*overwrite/);
- assert.deepEqual(JSON.parse(declaration).policy.signatures,[{signatureId:200000001,enabled:true,performStaging:false}]);
+ assert.deepEqual(JSON.parse(declaration).policy.signatures,[{signatureId:200104718,enabled:true,performStaging:false}]);
 });
 const mock=String.raw`
 set -uo pipefail
@@ -156,7 +156,7 @@ test('read-only metadata join requires exactly the selected installed vendor and
   'json.dumps(fixtures[path.split("?")[0]]).encode("ascii")');
  assert.doesNotMatch(source,/subprocess|os\.system|socket/);
  const feed=(fault=()=>{})=>{
-  const vendor={id:'sig',signatureId:200000001,isUserDefined:false,revision:'3'};
+  const vendor={id:'sig',signatureId:200104718,isUserDefined:false,revision:'3'};
   const policy={id:'policy_1',partition:'Common',name:'qa_guard',enforcementMode:'blocking',virtualServers:[]};
   const rule={signatureReference:{link:'https://localhost/mgmt/tm/asm/signatures/sig'},inPolicy:true,enabled:true,
    performStaging:false,alarm:true,block:true};
@@ -167,6 +167,7 @@ test('read-only metadata join requires exactly the selected installed vendor and
  };
  const after=['after','/usr/bin/restcurl'];
  for(const view of ['before','after'])assert.equal(local(source,feed(),[view,after[1]]).stdout.trim(),'VENDOR 3');
+ assert.equal(local(source,feed((v,p,r)=>delete r.inPolicy),after).stdout.trim(),'VENDOR 3');
  const page=d=>d['/tm/asm/policies/policy_1/signatures'];
  const sibling=(v,p,r,d)=>{const t=page(d);t.totalItems++;t.items.unshift({signatureReference:{link:'/mgmt/tm/asm/signatures/neighbor'}})};
  assert.equal(local(source,feed(sibling),after).stdout.trim(),'VENDOR 3');

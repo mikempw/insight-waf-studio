@@ -51,9 +51,9 @@ def resource(row):
  key=row["id"]
  need(type(key) is str and re.fullmatch(r"[A-Za-z0-9_-]{1,160}",key))
  return key
-catalog=one("/tm/asm/signatures?$filter=signatureId%20eq%20200000001&$top=2&$select=id,signatureId,revision,isUserDefined")
+catalog=one("/tm/asm/signatures?$filter=signatureId%20eq%20200104718&$top=2&$select=id,signatureId,revision,isUserDefined")
 vendor=resource(catalog)
-need(str(catalog["signatureId"])=="200000001" and catalog["isUserDefined"] is False)
+need(str(catalog["signatureId"])=="200104718" and catalog["isUserDefined"] is False)
 rev=str(catalog["revision"])
 need(re.fullmatch(r"[1-9][0-9]{0,14}",rev))
 if sys.argv[1]=="after":
@@ -66,7 +66,6 @@ if sys.argv[1]=="after":
  # This VE does not reliably filter policy rules by the numeric vendor ID.
  # Enumerate the fixed local collection. Never follow a returned URL.
  found=[]
- options=[]
  seen=set()
  total=None
  for n in range(80):
@@ -84,46 +83,32 @@ if sys.argv[1]=="after":
    need(m and m.group(1) not in seen)
    seen.add(m.group(1))
    if m.group(1)==vendor: found.append(item)
-   if len(options)<4:
-    options.append((m.group(1),item))
   need(len(seen)<=total and bool(page.get("nextLink"))==(len(seen)<total))
   if len(seen)==total: break
- if len(seen)==total and not found:
-  for rid,sample in options:
-   candidate=page_at("/tm/asm/signatures/"+rid+"?$select=id,signatureId,isUserDefined,revision")
-   code=str(candidate.get("signatureId"))
-   if candidate.get("id")==rid and candidate.get("isUserDefined") is False and re.fullmatch(r"2[0-9]{8}",code):
-    def tri(k):
-     if not k in sample: return "M"
-     if sample[k] is True or sample[k]=="true":return "T"
-     if sample[k] is False or sample[k]=="false":return "F"
-     return "X"
-    print("VENDOR_OPTION",code,"".join(tri(k) for k in ("enabled","performStaging","inPolicy","alarm","block","signatureId")))
-    sys.exit(1)
-  print("CATALOG_CHECK",300,len(options))
-  sys.exit(1)
  need(len(seen)==total and len(found)==1)
  rule=found[0]
- need(rule.get("inPolicy") is True or rule.get("inPolicy")=="true")
+ # TMOS 17.5.1.6 omits inPolicy on the policy-scoped collection.
+ # The unique vendor join above proves inclusion. An explicit denial wins.
+ need("inPolicy" not in rule or rule.get("inPolicy") is True or rule.get("inPolicy")=="true")
  need(rule["performStaging"] is False and rule.get("enabled") is True)
  if "revision" in rule: need(str(rule["revision"])==rev)
  joins=0
  for label in ("signatureId","signatureReference","signature"):
   if label not in rule: continue
   v=rule[label]
-  if label=="signatureId": need(str(v)=="200000001")
+  if label=="signatureId": need(str(v)=="200104718")
   if label=="signatureReference":
    m=re.fullmatch(r"(?:https://localhost)?/mgmt/tm/asm/signatures/([a-zA-Z0-9_-]{1,160})(?:\?ver=[0-9.]+)?",v["link"])
    need(m and m.group(1)==vendor)
   if label=="signature":
    need("signatureId" in v or "id" in v)
    if "id" in v: need(v["id"]==vendor)
-   if "signatureId" in v: need(str(v["signatureId"])=="200000001")
+   if "signatureId" in v: need(str(v["signatureId"])=="200104718")
   joins+=1
  need(joins>0)
 print("VENDOR",rev)
 ' "$view" "$helper" </dev/null 2>/dev/null) || {
-  if [[ $marker =~ ^VENDOR_OPTION[[:space:]]2[0-9]{8}[[:space:]][MTFX]{6}$ || $marker =~ ^CATALOG_CHECK[[:space:]][0-9]{1,3}[[:space:]][0-9]{1,3}$ ]];then echo "$marker";fi
+  if [[ $marker =~ ^CATALOG_CHECK[[:space:]][0-9]{1,3}[[:space:]][0-9]{1,3}$ ]];then echo "$marker";fi
   return 1
  }
  [[ $marker =~ ^VENDOR\ [1-9][0-9]{0,14}$ ]] || return 1

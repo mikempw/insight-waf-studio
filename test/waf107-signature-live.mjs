@@ -16,7 +16,7 @@ const hex=s=>typeof s==='string'&&/^[0-9a-f]{64}$/.test(s);
 const version='17.5.1.6',build='0.0.25',modules='asm,ltm';
 const body=JSON.stringify({policy:{name:'qa_guard',template:{name:'POLICY_TEMPLATE_RAPID_DEPLOYMENT'},
  enforcementMode:'blocking','signature-settings':{signatureStaging:true},
- signatures:[{signatureId:200000001,enabled:true,performStaging:false}]}});
+ signatures:[{signatureId:200104718,enabled:true,performStaging:false}]}});
 const proposal=hash(body),inverse=hash('delete asm policy /Common/qa_guard');
 function exportSource(){
  const source=read('attended-waf-export.sh');
@@ -46,7 +46,7 @@ function exportSource(){
     stage = policy.get("signature-settings")
     block = policy.get("blocking-settings")
     vio=focus(block.get("violations"),"name","VIOL_ATTACK_SIGNATURE") if inline(block) else None
-    sig=focus(policy.get("signatures"),"signatureId","200000001")
+    sig=focus(policy.get("signatures"),"signatureId","200104718")
     diagnostic=" ".join(["FIELDS",flags(stage,"signatureStaging"),flags(vio,"alarm block"),flags(sig,"inPolicy performStaging enabled alarm block")])
     def verify(ok):
         if not ok:
@@ -58,8 +58,8 @@ function exportSource(){
     verify(type(overrides) is list and all(inline(v) for v in overrides))
     ids = [str(v.get("signatureId")) for v in overrides]
     verify(all(all(c in '0123456789' for c in i) and i.isdigit() and not i.startswith("0") and len(i) <= 10 and int(i) <= 4294967295 for i in ids))
-    verify(len(ids) == len(set(ids)) and "200000001" in ids)
-    rule = overrides[ids.index("200000001")]
+    verify(len(ids) == len(set(ids)) and "200104718" in ids)
+    rule = overrides[ids.index("200104718")]
     verify("inPolicy" not in rule or rule.get("inPolicy") is True or rule.get("inPolicy") == "true")
     verify(rule.get("performStaging") is False)
     verify(rule.get("enabled") is True)
@@ -93,7 +93,7 @@ export function wafSignatureFixture(){
   preamble.includes('owned(){')&&preamble.includes('approved(){')&&preamble.includes('readback(){')&&
   recovery.includes('seen["apm"]!=1')&&recovery.includes("interactive_check 'delete asm policy /Common/qa_guard'")&&
   !/load sys config merge file|modify sys provision|delete security bot-defense|publish asm policy|commit_priority|overwrite.*json-file/.test(guestBody)&&
-  proposal==='169ad8121e5cf3d60bd588a84c9a5db90d117ea0326744ff2969faf478d36b21'&&
+  proposal==='e4d336eef243a5eed8b23736c1d746a11c6f67caec7e73dd99495c3a0221fb55'&&
   inverse==='2746f662a19d706d4ddaffe05e1b8c434e1251b31df896510413157710e10c49');
  return hash(JSON.stringify(['107/isolated-asm-signature',version,build,modules,proposal,inverse,hash(probe),hash(guestBody)]));
 }
@@ -156,7 +156,7 @@ export async function wafSignatureTrial(guest,confirm,reference){
   const event=async()=>{
    let message=await next();
    if(typeof message==='string'&&/^FIELDS [MTFYNX-] [MTFYNX-]{1,2} [MTFYNX-]{1,5}$/.test(message)){console.error(message);message=await next()}
-   if(typeof message==='string'&&/^(?:VENDOR_OPTION 2[0-9]{8} [MTFX]{6}|CATALOG_CHECK [0-9]{1,3} [0-9]{1,3})$/.test(message)){console.error(message);message=await next()}
+   if(typeof message==='string'&&/^CATALOG_CHECK [0-9]{1,3} [0-9]{1,3}$/.test(message)){console.error(message);message=await next()}
    if(typeof message==='string'&&/^HOLD (?:CATALOG_HELPER|JSON_LOAD|VENDOR|IMPORT|INVERSE|EXPORT(?: [0-9]{1,3} [01])?|MODE|EFFECTIVE)$/.test(message))
     console.error('WAF signature',message);
    return message;
@@ -171,7 +171,7 @@ export async function wafSignatureTrial(guest,confirm,reference){
   check(await event()==='RESTORED no'&&(await lines.next()).done&&(await closed)[0]===0);
   await permit('RESTORED no');
   return {result:'OBSERVED',status:'RESTORED',scope:wafSignatureFixture(),version,build,modules,
-   family:'waf-signature',method:'tmsh-json-load',proposal,inverse,signatureId:200000001,revision:marker.slice(7),
+   family:'waf-signature',method:'tmsh-json-load',proposal,inverse,signatureId:200104718,revision:marker.slice(7),
    installedVendor:true,selectedFieldsVerified:true,staging:false,blockingMode:'enabled',enforcementMode:'blocking',
    alarmAndBlockVerified:false,effectiveFlagsMatched:true,postStateInverse:'CLEAN',inverseOnly:true,reconciled:false,cleanup:true,disposableCopy:true,
    offlineRollbackVerified:false,policyContentVerified:false,serviceAttached:false,trafficVerified:false,
