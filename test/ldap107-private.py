@@ -1,5 +1,5 @@
 # Guest-only. A disposable synthetic value is never sent to a directory.
-# TMSH requires a regular path. This is a private tmpfs file on a disposable copy.
+# TMSH requires a regular path. This is a private temporary file on a disposable copy.
 import ctypes,hashlib,os,re,resource,stat,subprocess,sys,tempfile
 def need(ok):
  if not ok:raise RuntimeError()
@@ -7,7 +7,7 @@ def private():
  resource.setrlimit(resource.RLIMIT_CORE,(0,0))
  os.umask(0o077)
  need(os.geteuid()==0)
- need(subprocess.check_output(["stat","-f","-c","%T","/dev/shm"],timeout=5).strip()==b"tmpfs")
+ need(os.path.realpath("/var/tmp")=="/var/tmp")
  # The entire helper (including the mapping below) must stay resident on a
  # host with swap. Never alter the appliance's memory or swap configuration.
  with open("/proc/swaps","rb") as f:
@@ -18,9 +18,9 @@ def private():
 def run():
  import mmap
  private()
- folder=os.lstat("/dev/shm")
+ folder=os.lstat("/var/tmp")
  need(stat.S_ISDIR(folder.st_mode) and folder.st_uid==0 and folder.st_mode & stat.S_ISVTX)
- with tempfile.NamedTemporaryFile(dir="/dev/shm",prefix="studio-ldap-",suffix=".conf",mode="w+b") as f:
+ with tempfile.NamedTemporaryFile(dir="/var/tmp",prefix="studio-ldap-",suffix=".conf",mode="w+b") as f:
   meta=os.fstat(f.fileno())
   need(stat.S_ISREG(meta.st_mode) and meta.st_uid==0 and stat.S_IMODE(meta.st_mode)==0o600 and meta.st_nlink==1)
   # No credential can enter an argv, environment, shell expansion, private
@@ -60,8 +60,11 @@ def run():
     need(mem[:]==actual)
     r=invoke(False)
     need(r.returncode==0 and r.stdout.split() in ([],[b"Loading",b"configuration...",path.encode("ascii")]))
-   finally:mem[:]=b"\0"*len(mem)
+   finally:
+    mem[:]=b"\0"*len(mem)
+    mem.flush()
   f.truncate(0)
+  os.fsync(f.fileno())
  need(not os.path.lexists(path))
  print("COMMITTED",flush=True)
 try:run()

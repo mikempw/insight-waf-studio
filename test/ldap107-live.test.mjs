@@ -44,7 +44,7 @@ test('only a fixed guest merge and PTY-checked delete, routed through isolatedMo
  assert.ok(script.includes('interactive_check "$remove"'));
  assert.ok(script.includes('guard_submission "$@" && send_line'));
  assert.ok(script.includes('guard_snapshot(){'));
- assert.doesNotMatch(script,/save sys config|modify sys provision|mktemp |ldapsearch|ldapwhoami|\/var\/tmp|create apm aaa ldap/);
+ assert.doesNotMatch(script,/save sys config|modify sys provision|mktemp |ldapsearch|ldapwhoami|create apm aaa ldap/);
  const branch=read('rc94-attended.mjs').split("if(step==='ldap-copy'){")[1].split("if(step==='waf-signature'){")[0];
  assert.ok(branch.includes("['BEGIN','CREATE','REMOVE','RESTORED']"));
  assert.ok(branch.includes("isolatedModule(links[index],index,ref,'guard'"));
@@ -76,7 +76,7 @@ test('no plaintext, unknown fields, duplicates, sibling edits or partial read ca
  assert.equal(project('root','empty',root+block),false);
  assert.equal(project('namespace','empty',block),false);
 });
-test('synthetic helper never supplies bind data through diagnostics, argv, environment or persistent storage',()=>{
+test('synthetic helper never supplies bind data through diagnostics, argv, environment or controller files',()=>{
  const helper=read('ldap107-private.py');
  const stub=String.raw`
 import sys,os,tempfile,subprocess,types,stat,mmap,ctypes
@@ -86,6 +86,7 @@ class Mem:
  def __init__(self,*a,**kw):self.live=b""
  def __enter__(self):return self
  def __exit__(self,*a):assert not self.live.strip(b"\0")
+ def flush(self):assert not self.live.strip(b"\0")
  def __len__(self):return len(self.live)
  def __getitem__(self,k):return self.live
  def __setitem__(self,k,v):self.live=v
@@ -105,11 +106,13 @@ sys.modules["resource"]=types.SimpleNamespace(RLIMIT_CORE=0,setrlimit=lambda *a:
 ctypes.CDLL=lambda _:types.SimpleNamespace(mlockall=lambda x:-1 if fault=="swap" else 0)
 os.geteuid=lambda:0
 os.getpid=lambda:123
+os.fsync=lambda n:None
+os.path.realpath=lambda p:p if fault!="disk" else "/other"
 os.urandom=lambda n:b"Y"*n
-File.name="/dev/shm/studio-ldap-synthetic.conf"
+File.name="/var/tmp/studio-ldap-synthetic.conf"
 tempfile.NamedTemporaryFile=lambda **k:File()
 os.path.lexists=lambda _:fault=="apply-residue"
-os.lstat=lambda name:types.SimpleNamespace(st_mode=stat.S_IFDIR|0o1777,st_uid=0) if name=="/dev/shm" else os.fstat(11)
+os.lstat=lambda name:types.SimpleNamespace(st_mode=stat.S_IFDIR|0o1777,st_uid=0) if name=="/var/tmp" else os.fstat(11)
 os.fstat=lambda fd:types.SimpleNamespace(st_mode=stat.S_IFREG|0o600,st_uid=0,st_nlink=1+int(fault=="linked"))
 os.stat=lambda f:os.fstat(11)
 os.path.samestat=lambda *a:True

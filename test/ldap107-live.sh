@@ -59,7 +59,7 @@ guard_submission(){
 }
 ldap_create() (
  # Run only a fixed guest helper. The ephemeral value lives solely in that
- # process and a temporary mode-0600 tmpfs file. Neither pipe carries credentials.
+ # process and a temporary mode-0600 file on the disposable disk. Neither pipe carries credentials.
  coproc PRIVATE { timeout -k 2 140 python3 -I -S -B -c @HELPER@ || { rc=$?;echo "LDAP_CHECK helper $rc";exit "$rc"; }; }
  local reader=${PRIVATE[0]} writer=${PRIVATE[1]} pid=$PRIVATE_PID marker
  trap 'exec {writer}>&-; wait "$pid" || :' EXIT
