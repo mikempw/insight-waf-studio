@@ -50,6 +50,13 @@ apply_level(){
  esac
  state "$before" && result=$(commit_level "$approved") && [[ "$result" = CLEAN ]]
 }
+ready_services(){
+ bigstart status asm mcpd tmm sod </dev/null | awk '
+  $1~/^(asm|mcpd|tmm|sod)$/ {
+   if(seen[$1]++ || $2!="run")bad=1
+  }
+  END{exit bad || seen["asm"]!=1 || seen["mcpd"]!=1 || seen["tmm"]!=1 || seen["sod"]!=1}'
+}
 settled(){
  # Poll only health and inventory. Never retry a write or accept one early
  # ready flag. An Active standalone PTY is required after both transitions.
@@ -63,10 +70,18 @@ settled(){
   else
    expected=$first; saved=$original_saved; levels=$nominal_map
   fi
-  if state "$phase";then
-   sleep 15 && state "$phase" && clean && sleep 15 && state "$phase" && clean &&
-    state "$phase" && (( SECONDS<until ))
-   return
+  if ready_services && state "$phase";then
+   # A first ready sample can precede daemon recycling. Start the whole
+   # read-only observation interval again if a service goes away. Never
+   # repeat a write or overlook a change to a previously seen snapshot.
+   for pass in 1 2;do
+    sleep 15 && check_lock || return 1
+    ready_services || { sleep 10 || return 1;continue 2; }
+    state "$phase" || { echo "HOLD SAMPLE $pass";return 1; }
+    clean || { echo "HOLD PTY $pass";return 1; }
+   done
+   state "$phase" && ready_services && (( SECONDS<until )) || { echo "HOLD FINAL 0";return 1; }
+   return 0
   fi
   sleep 10 || return 1
  done

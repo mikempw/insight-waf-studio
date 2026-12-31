@@ -103,7 +103,9 @@ export async function levelLifecycle107(guest,confirm,ref){
   check(typeof first==='string'&&/^PTY 17\.5\.1\.6 0\.0\.25 nominal Standalone(?: [a-f0-9]{64}){3}$/.test(first)&&
    first.split(' ')[5]===copy.running);
   for(const event of events){
-   check(await next()===event);
+   const message=await next();
+   if(typeof message==='string'&&/^HOLD (?:PTY|SAMPLE|FINAL) [012]$/.test(message))console.error('Level',message);
+   check(message===event);
    if(event.startsWith('READY ')){
     const action=event.slice(6);
     await permit(action);
