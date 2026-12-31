@@ -4,7 +4,7 @@ Open **Configure a BIG-IP → BIG-IP DNS / GTM → DNS listener**. Choose **Rehe
 
 ## What the example covers
 
-The editable task proposes one UDP listener on an existing VLAN. Its default address is `192.0.2.53`. The [discarded controls](evidence/listener-107-controls.json) checked a matching proposal with its prerequisite VLAN and included negative controls. The combined create and remove check failed at submission. It gives no verdict on removal after a committed change.
+The editable task proposes one UDP listener on an existing VLAN. Its default address is `192.0.2.53`. The [discarded controls](evidence/listener-107-controls.json) checked a matching proposal with its prerequisite VLAN and included negative controls. The combined create and remove check failed at submission. The [later single-listener trials](UDP-107.md) verified a separate removal after committing that exact listener on both appliances. Only the explicit fixed choice can use those results.
 
 The lab example uses a different address, VLAN and service. It models three ordered pairs of commands on an otherwise empty isolated standalone VE running TMOS 17.5.1.6 build 0.0.25, with only GTM and LTM at nominal level. Each row below assumes the preceding pair completed. The review never offers a partial pair for execution.
 

@@ -4,7 +4,7 @@ This is a development record for the [original 41 VE forms](VE-BACKLOG-106.md). 
 
 ## What passed
 
-**19 of 41 forms now have paired results for sixteen distinct fixed changes.** The table below covers the first seven configurations. The [detached file tests](#detached-file-tests) cover the iRule and template. The [CGNAT trials](#cgnat-provisioning-and-recovery) cover the two pool declarations. The [FPS profile](#fps-profile), [HTTP rule attachment](#existing-irule-attachment) and [detached GTM link](#detached-gtm-link) ran separately. The [detached per-request policy](#detached-per-request-policy) covers a separate APM example. The [status table](VE-STATUS-107.md) lists each remaining gap.
+**20 of 41 forms now have paired results for seventeen distinct fixed changes.** The table below covers the first seven configurations. The [detached file tests](#detached-file-tests) cover the iRule and template. The [CGNAT trials](#cgnat-provisioning-and-recovery) cover the two pool declarations. The [FPS profile](#fps-profile), [HTTP rule attachment](#existing-irule-attachment) and [detached GTM link](#detached-gtm-link) ran separately. The [detached per-request policy](#detached-per-request-policy) covers a separate APM example. The [status table](VE-STATUS-107.md) lists each remaining gap.
 
 The same worker build (`9822dc0`) produced [six paired protection receipts](evidence/protection-107-live.json) and the controller produced [four DNS receipts](evidence/cache-107-live.json). The later [six controller receipts](evidence/detached-107-live.json) add the empty application service, DoS profile and linked access pair. In total **22 committed transactions across seven specific examples** restored their baselines. See the [41-row tracker](VE-STATUS-107.md) for remaining work. No larger configuration, combined change or production adapter inherits their results.
 
@@ -18,7 +18,7 @@ The same worker build (`9822dc0`) produced [six paired protection receipts](evid
 | 17, 18 | One APM policy and profile transaction | Controller restored | Controller restored | Listener, sessions, external storage and packaged delivery |
 | 21 | Detached APM URL filter with the measured description | Linux, Windows, Docker restored | Linux, Windows, Docker restored | SWG provisioning, assignment and filtering |
 
-The [41-row regression](test/ve107-matrix.test.mjs) checks the generator, local comparisons and refusal behavior. The wizard offers a separate fixed choice on nineteen rows including seven distinct file proposals. Of the remaining 22, **one previews a configuration file, two preview TMSH commands and 19 compare inputs locally**. None of these 22 has paired evidence of committed deployment and rollback. The [original matrix](VE-BACKLOG-106.md) preserves the earlier classifications.
+The [41-row regression](test/ve107-matrix.test.mjs) checks the generator, local comparisons and refusal behavior. The wizard offers a separate fixed choice on twenty rows including seven distinct file proposals. Of the remaining 21, **one previews a configuration file, one previews a TMSH command and 19 compare inputs locally**. None of these 21 has paired evidence of committed deployment and rollback. The [original matrix](VE-BACKLOG-106.md) preserves the earlier classifications.
 
 ## Existing iRule attachment
 
@@ -52,6 +52,10 @@ These trials cover only the fixed detached configuration. The editable compariso
 
 GTM saves this change automatically. Studio checked the running state and `/config/bigip_gtm.conf`, validated the inverse after creation and removed the link before its data center. Both trials restored their own running and saved baselines. [The recovery checks](LC-LAB-107.md#gtm-autosave-and-recovery) cover the two detached objects only. The trials did not exercise gateway reachability, monitoring, traffic failover, packaged delivery or a provisioned LC module.
 
+## Single UDP listener
+
+Use the [isolated UDP example](UDP-107.md) with GTM and LTM nominal, LC explicitly unprovisioned and a single empty VLAN. Both VEs generated the listener, its virtual server and its virtual address. Both rejected a missing DNS profile. Neither persisted this change to the GTM file. The [paired trials](evidence/udp-107-live.json) verified separate deletion of the listener, removal of generated objects and restoration of the original VLAN state. They did not test DNS answers on this isolated VLAN.
+
 ## Standalone transparent policy
 
 With only ASM and LTM nominal, choose WAF policy and open the fixed example. It creates an unattached /Common/qa_guard on a clean standalone inventory. The controller checks its identity and transparent mode with TMSH and a temporary local export before validating deletion. The [first](evidence/waf-107-direct-1.json) and [second](evidence/waf-107-direct-2.json) real VE tests restored the original configuration. This does not validate edited policy content, an attached service or traffic. Keep management isolated throughout the transaction.
@@ -60,7 +64,7 @@ With only ASM and LTM nominal, choose WAF policy and open the fixed example. It 
 
 Use standalone TMOS 17.5.1.6 build 0.0.25. For **APM → Per-request policy**, use only APM and LTM nominal. Keep the fixed policy detached. For **LC → Link**, use only GTM and LTM nominal with LC explicitly at level none. Start with no GTM links or data centers. GTM writes the change to disk automatically. For the detached protection profile, use only FPS and LTM nominal. For either CGNAT pool, use exactly CGNAT and LTM at nominal level. For the fixed attachment, detached iRule or application template, use only ASM and LTM or only APM and LTM at nominal level. For the seven command proposals in the table, use exactly APM, ASM and LTM at nominal level. The controller needs Temporal, a matching enrollment and a healthy HTTP service to check.
 
-1. Start an empty **Configure a BIG-IP** plan. Select a task from the table, Rule attachment or a fixed file example and open **Fixed configuration tested on both VEs**.
+1. Start an empty **Configure a BIG-IP** plan. Select a task from the table, Rule attachment, DNS listener, WAF policy or a fixed file example and open **Fixed configuration tested on both VEs**.
 2. Check the object names and the recovery commands. Choose **Add fixed configuration**. Your editable draft stays separate. Either DoS label selects the same change. The APM Access policy and Access profile choices both select the same linked pair. The Per-request policy choice is separate.
 3. Continue to the enrolled target. Choose **Check on enrolled BIG-IP**. Review the live result, the expected change and the rollback. Creation requires an absent object. The attachment requires the exact existing rule and a listener with no rules.
 4. Confirm the management address and choose **Approve and deploy** only for the displayed plan. Wait for **Running configuration changed**. For a test, choose **Roll back** on the same device and wait for **Configuration and service restored**.

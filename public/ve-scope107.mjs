@@ -74,7 +74,7 @@ define('bot',[row('security','Bot defense','/Common/qa_bot','disabled')],
  'delete security bot-defense profile /Common/qa_bot',
  'Creates a detached profile with strict API mitigation disabled. The comparison below stays separate. This action does not change a listener or apply comparison settings.');
 
-export const pairedUdp107=false;
+export const pairedUdp107=true;
 export const pairedWaft107=true;
 export const udp107=Object.freeze({
  change:'create gtm listener /Common/studio_dns_udp address 192.0.2.53 port 53 ip-protocol udp profiles add { /Common/dns { } /Common/udp { } } vlans add { /Common/studio_client } vlans-enabled',

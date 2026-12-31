@@ -1,8 +1,8 @@
 # Studio 1.07 VE status
 
-**Sixteen specific examples completed a committed change and rollback on both VEs.** They relate to nineteen of the [41 original open forms](VE-BACKLOG-106.md) because rows 7 and 8 select the same declaration, rows 15 and 16 issue the same command and rows 17 and 18 run as a linked pair. The other 22 forms still lack a paired result for the requested change. None of these results grants general production deployment.
+**Seventeen specific examples completed a committed change and rollback on both VEs.** They relate to twenty of the [41 original open forms](VE-BACKLOG-106.md) because rows 7 and 8 select the same declaration, rows 15 and 16 issue the same command and rows 17 and 18 run as a linked pair. The other 21 forms still lack a paired result for the requested change. None of these results grants general production deployment.
 
-In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-107.md#deploy-a-fixed-configuration-on-an-enrolled-ve) on the nineteen paired rows. Changes to names, values, bindings or combinations still require separate qualification.
+In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-107.md#deploy-a-fixed-configuration-on-an-enrolled-ve) on the twenty paired rows. Changes to names, values, bindings or combinations still require separate qualification.
 
 ## Latest workflow checks
 
@@ -32,7 +32,7 @@ At `6822c5a` the Linux regression suite passed 1,152 tests. The [Chrome walkthro
 
 - [Two detached APM policy trials](evidence/request-107-live.json) checked the four declared objects and the generated customization objects on APM and LTM copies. Both restored their original inventories. The policy stayed unattached.
 
-Of the **22 open rows**, one previews a `bigip.conf` declaration (32), two preview commands (2, 29) and 19 compare inputs locally. These previews remain outside deployment.
+Of the **21 open rows**, one previews a `bigip.conf` declaration (32), one previews a command (2) and 19 compare inputs locally. These previews remain outside deployment.
 
 The [first correction checks](evidence/remedy-107-controls.json) covered 34 cases per VE. The [expanded run](evidence/remedy-107-exact.json) repeated those 34 and added 12 declarations. Both VEs accepted the same 15 of 24 declarations for merge validation. No command passed the forward check in either run. [See the paired outcomes](VE-QUALIFICATION-107.md#paired-correction-checks) for the rejected and inconclusive cases. Neither run committed a change or demonstrated rollback.
 
@@ -62,7 +62,7 @@ Numbers and names follow the original backlog. Gaps in numbering preserve its re
 | 20 | apm | Per-request policy | **Paired** [detached reject-only policy](evidence/request-107-live.json) with both items and the explicit ending agent. MCPD rejected a missing agent with 01020036:3. | Keep the example unattached. Authentication, sessions, request behavior and editable subroutine changes remain unverified. |
 | 21 | swg | URL filter | **Paired** detached APM filter with a description on all three platforms. | Provision SWG and test categories, fallback and restoration of the assigned filter. |
 | 22 | swg | Access profile | The APM original rejected both standalone and linked profiles. | Confirm SWG allocation, associations and authentication. Restore the previous gateway binding. |
-| 29 | gtm | DNS listener | [Both GTM copies](evidence/listener-107-controls.json) validated the wizard command with its VLAN and rejected missing dependencies and a duplicate. Same-batch removal failed. A [separate offline rehearsal](LISTENER-107.md) models three pairs of commands. | Verify removal of the editable UDP listener after commit. The [separate dual-protocol service](evidence/listener-107-live.json) passed on both copies. Its controller still needs live recovery from each stage. |
+| 29 | gtm | DNS listener | **Paired** [standalone UDP listener](evidence/udp-107-live.json). The controller checks the generated virtual server and address. The saved GTM file must stay unchanged. Both tests validated removal after creation and restored the original VLAN state. | The [dual-protocol service](evidence/listener-107-live.json) used a different configuration. Traffic on this listener, editable settings and arbitrary VLANs remain unverified. |
 | 30 | lc | Link | **Paired** [data center and detached GTM link](LC-LAB-107.md). Both VEs rejected the standalone link with `01070178:3`. The fixed file creates its data center first. Rollback removes the link first. | Verify LC entitlement, gateway reachability, monitoring and routing failover separately. |
 | 31 | lc | Inbound load balancing | No measured multi-link selection. | Test selection, withdrawal and recovery. Restore the original routing. |
 | 32 | pem | Enforcement policy | Both VEs accepted the gate rule declaration. The commands failed staging and the six-module copy reported an unlicensed PEM feature. | Confirm entitlement and startup, then verify rule order, session behavior and removal. |

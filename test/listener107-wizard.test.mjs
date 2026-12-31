@@ -21,9 +21,10 @@ test('the fixed model uses the exact lab service and never qualifies its editabl
  assert.equal(command,vectors.find(row=>row.id==='wizard').commands[1]);
  assert.ok(!lab.commands.includes(command));
  assert.equal(extendedQualified('gtm','DNS listener'),false);
- assert.equal(ve107Form('gtm','DNS listener'),null);
+ assert.equal(ve107Form('gtm','DNS listener').family,'udp');
+ assert.equal(ve107Command(command),ve107Form('gtm','DNS listener'));
  assert.equal(ve107Proposal([listener107]),null);
- for(const text of [listener107.id,listener107.change,...lab.commands,command])
+ for(const text of [listener107.id,listener107.change,...lab.commands])
   assert.equal(ve107Command(text),null);
  const {changes,holds}=prepare([draft]);
  assert.ok(holds.length);
@@ -105,7 +106,7 @@ test('the wizard rehearses the fixed service without editing or deploying the si
   assert.deepEqual(shown(),[change,undo]);
   assert.equal(preview(),edited);
  }
- assert.ok(!all().some(n=>n.textContent?.includes('Fixed configuration tested on both VEs')));
+ assert.equal(all().filter(n=>n.textContent==='Fixed configuration tested on both VEs').length,1);
  click('Add to change plan');
  click('Continue to dry run');
  set('Strategy (planning only)','Single device');
