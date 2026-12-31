@@ -11,7 +11,7 @@ export const attachment107=Object.freeze({
  undo:'modify ltm virtual /Common/qa_vip rules none'
 });
 export const ve107Requirement='Requires a standalone BIG-IP on TMOS 17.5.1.6 build 0.0.25 with only APM, ASM and LTM at nominal level.';
-export const file107Module=family=>family==='lsn'||family==='napt'?'cgnat':family==='fps'?'fps':family==='request'?'apm':null;
+export const file107Module=family=>family==='lsn'||family==='napt'?'cgnat':family==='fps'?'fps':family==='request'||family==='ldap'?'apm':null;
 const linkProfile=Object.freeze(['gtm','ltm']);
 export function file107Profile(family){
  if(family==='link'||family==='udp')return linkProfile;
@@ -98,6 +98,17 @@ export const wafGraph107=Object.freeze({
 });
 if(pairedWafGraph107)forms.push(wafGraph107);
 // The identifier only selects the fixed operation. It is never TMSH.
+export const pairedLdap107=true;
+const ldapId='studio-apm107-ldap';
+export const ldap107=Object.freeze({
+ family:'ldap',separate:true,id:ldapId,change:ldapId,undo:'delete apm aaa ldap /Common/qa_ldap',
+ commands:Object.freeze([]),preview:'Detached LDAP test server /Common/qa_ldap\nServer 192.0.2.22 · Server pool disabled\nTest identity cn=reader,dc=example,dc=invalid\nThe appliance generates a temporary test value locally.',
+ rows:Object.freeze([row('apm','AAA server','/Common/qa_ldap','192.0.2.22')]),
+ requirement:'Requires an isolated standalone BIG-IP on TMOS 17.5.1.6 build 0.0.25 with only APM and LTM nominal. Start with no LDAP objects, VLANs, self IPs, nodes, pools or listeners.',
+ scope:'Create one unattached test server. A private temporary file on the appliance holds the synthetic value during validation and creation. The server keeps an encrypted value until rollback. No LDAP connection or sign-in is tested. Recovery deletes only the new server.'
+});
+if(pairedLdap107)forms.push(ldap107);
+
 export const pairedWafSignature107=true;
 const signatureId='studio-waf107-signature';
 const signaturePayload=JSON.stringify({policy:{name:'qa_guard',template:{name:'POLICY_TEMPLATE_RAPID_DEPLOYMENT'},
@@ -162,7 +173,7 @@ export function ve107Proposal(rows){
   if(!input||Object.getPrototypeOf(input)!==Object.prototype||
     Reflect.ownKeys(input).length!==Object.keys(expected).length||
     !Object.keys(expected).every(k=>Object.getOwnPropertyDescriptor(input,k)?.value===expected[k]))return null;
-  if(!['bot','waft','wafgraph','wafsig'].includes(form.family)){
+  if(!['bot','waft','wafgraph','wafsig','ldap'].includes(form.family)){
    const op=extendedOperation(expected.module,expected.task);
    if(!op||op.compile(expected)!==form.commands[i])return null;
   }

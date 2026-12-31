@@ -1,8 +1,8 @@
 # Studio 1.07 VE status
 
-**Nineteen specific examples completed a committed change and rollback on both VEs.** They relate to 22 of the [41 original open forms](VE-BACKLOG-106.md) because rows 7 and 8 select the same declaration, rows 15 and 16 issue the same command and rows 17 and 18 run as a linked pair. The other 19 forms still lack a paired result for the requested change. None of these results grants general production deployment.
+**Twenty specific examples completed a committed change and rollback on both VEs.** They relate to 23 of the [41 original open forms](VE-BACKLOG-106.md) because rows 7 and 8 select the same declaration, rows 15 and 16 issue the same command and rows 17 and 18 run as a linked pair. The other 18 forms still lack a paired result for the requested change. None of these results grants general production deployment.
 
-In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-107.md#deploy-a-fixed-configuration-on-an-enrolled-ve) on the 22 paired rows. Changes to names, values, bindings or combinations still require separate qualification.
+In the 1.07 development wizard, use [Add fixed configuration](VE-QUALIFICATION-107.md#deploy-a-fixed-configuration-on-an-enrolled-ve) on the 23 paired rows. Changes to names, values, bindings or combinations still require separate qualification.
 
 ## Latest workflow checks
 
@@ -32,7 +32,7 @@ At `071a88e` the Linux regression suite passed 1,203 tests without skips. The fo
 
 - [Two detached APM policy trials](evidence/request-107-live.json) checked the four declared objects and the generated customization objects on APM and LTM copies. Both restored their original inventories. The policy stayed unattached.
 
-Of the **19 open rows**, one previews a `bigip.conf` declaration (32), one previews a command (2) and 17 compare inputs locally. These previews remain outside deployment.
+Of the **18 open rows**, one previews a `bigip.conf` declaration (32), one previews a command (2) and 16 compare inputs locally. These previews remain outside deployment.
 
 The [first correction checks](evidence/remedy-107-controls.json) covered 34 cases per VE. The [expanded run](evidence/remedy-107-exact.json) repeated those 34 and added 12 declarations. Both VEs accepted the same 15 of 24 declarations for merge validation. No command passed the forward check in either run. [See the paired outcomes](VE-QUALIFICATION-107.md#paired-correction-checks) for the rejected and inconclusive cases. Neither run committed a change or demonstrated rollback.
 
@@ -58,7 +58,7 @@ Numbers and names follow the original backlog. Gaps in numbering preserve its re
 | 16 | security | DoS protection | **Paired** through the same profile as row 15. | Test thresholds and availability on controlled traffic, then restore the original binding. |
 | 17 | apm | Access policy | **Paired** linked creation, all 13 generated objects confirmed, then separate reversal. | Check allow, deny and timeout branches on a listener. |
 | 18 | apm | Access profile | **Paired** with row 17. The profile was removed before the policy. | Check sign-in, sign-out, logging and recovery of existing sessions. |
-| 19 | apm | AAA server | Both VEs rejected the LDAP declaration without a bind value with `01071176:3`. A temporary value and disabled pool use passed merge validation. | Use a protected bind identity and isolated directory. Check success, denial, failure and cleanup. |
+| 19 | apm | AAA server | **Paired** both [VE 1](evidence/ldap-107-1.json) and [VE 2](evidence/ldap-107-2.json) rejected a missing bind value with `01071176:3`. Each accepted the fixed unattached LDAP server, returned an encrypted value and restored all three inventory views after deletion. | A random placeholder has no directory account. Directory authentication, failure handling and appliance log contents were outside the trial. |
 | 20 | apm | Per-request policy | **Paired** [detached reject-only policy](evidence/request-107-live.json) with both items and the explicit ending agent. MCPD rejected a missing agent with 01020036:3. | Keep the example unattached. Authentication, sessions, request behavior and editable subroutine changes remain unverified. |
 | 21 | swg | URL filter | **Paired** detached APM filter with a description on all three platforms. | Provision SWG and test categories, fallback and restoration of the assigned filter. |
 | 22 | swg | Access profile | The APM original rejected both standalone and linked profiles. | Confirm SWG allocation, associations and authentication. Restore the previous gateway binding. |

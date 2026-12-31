@@ -408,6 +408,8 @@ def walkthrough(args, token, additional, modules):
                 direct.add(("asm", "WAF policy"))
             if args.wafgraph_files:
                 direct.add(("asm", "Policy attachment"))
+            if args.ldap_files:
+                direct.add(("apm", "AAA server"))
             if args.wafsig_files:
                 direct.add(("asm", "Signature settings"))
             fixed.update(direct)
@@ -415,7 +417,7 @@ def walkthrough(args, token, additional, modules):
             for module, label, task, _ in tasks:
                 if (module, task) not in fixed:
                     continue
-                if (module, task) == ("apm", "Per-request policy"):
+                if module == "apm" and task in ("Per-request policy", "AAA server"):
                     flow.get_by_text("Load module inventory from list sys provision", exact=True).click()
                     flow.get_by_placeholder("Paste list sys provision output only").fill(
                         "sys provision apm { level nominal }\nsys provision ltm { level nominal }\n")
@@ -468,6 +470,11 @@ def walkthrough(args, token, additional, modules):
                     assert sha256(declaration.encode()).hexdigest() == "4f7ffb2833054bd6e3ffc3dc3f06e20ff9470f1bd7b39e0ddc1b6cc29070f82e"
                     assert sha256(undo.encode()).hexdigest() == "a848dab907282d2ac1af0bb6760011241b421f3dd4f89219e9992cbf6b8389ac"
                     expect(example).to_contain_text("Studio checks the transparent policy before attaching the service")
+                elif (module, task) == ("apm", "AAA server"):
+                    declaration = example.locator("pre").first.text_content()
+                    assert "Detached LDAP test server /Common/qa_ldap" in declaration
+                    assert "admin-encrypted-password" not in declaration
+                    assert undo == "delete apm aaa ldap /Common/qa_ldap"
                 elif (module, task) == ("asm", "Signature settings"):
                     declaration = example.locator("pre").first.text_content()
                     assert sha256(declaration.encode()).hexdigest() == "e4d336eef243a5eed8b23736c1d746a11c6f67caec7e73dd99495c3a0221fb55"
@@ -518,6 +525,11 @@ def walkthrough(args, token, additional, modules):
                         assert flow.locator("#flowContent > pre").first.text_content() == declaration
                         assert flow.locator("#flowContent > pre").last.text_content() == undo
                         expect(flow).not_to_contain_text("studio-waf107-attachment")
+                    elif (module, task) == ("apm", "AAA server"):
+                        expect(flow).to_contain_text("only APM and LTM nominal")
+                        assert flow.locator("#flowContent > pre").first.text_content() == declaration
+                        assert flow.locator("#flowContent > pre").last.text_content() == undo
+                        expect(flow).not_to_contain_text("studio-apm107-ldap")
                     elif (module, task) == ("asm", "Signature settings"):
                         expect(flow).to_contain_text("only ASM and LTM nominal")
                         expect(flow).to_contain_text("Signature 200104718 is enabled with staging off")
@@ -592,6 +604,7 @@ def main():
     parser.add_argument("--udp-files", action="store_true", help="Require the fixed UDP listener")
     parser.add_argument("--waft-files", action="store_true", help="Require the fixed unattached transparent WAF policy")
     parser.add_argument("--wafgraph-files", action="store_true", help="Require the fixed transparent WAF policy and service attachment")
+    parser.add_argument("--ldap-files", action="store_true", help="Require the fixed detached AAA server")
     parser.add_argument("--wafsig-files", action="store_true", help="Require the fixed new signature policy")
     parser.add_argument("--link-files", action="store_true", help="Require the fixed data center and Link Controller link pair")
     parser.add_argument("--request-files", action="store_true", help="Require the fixed detached APM reject-only policy")
@@ -606,8 +619,8 @@ def main():
     args = parser.parse_args()
     if args.attachment and not args.ve107:
         parser.error("--attachment requires --ve107")
-    if (args.udp_files or args.waft_files or args.wafgraph_files or args.wafsig_files) and not args.ve107:
-        parser.error("--udp-files, --waft-files, --wafgraph-files and --wafsig-files require --ve107")
+    if (args.udp_files or args.waft_files or args.wafgraph_files or args.wafsig_files or args.ldap_files) and not args.ve107:
+        parser.error("--udp-files, --waft-files, --wafgraph-files and --wafsig-files or --ldap-files require --ve107")
     if args.link_files and not args.paired_files:
         parser.error("--link-files requires --paired-files")
     if args.request_files and not args.paired_files:

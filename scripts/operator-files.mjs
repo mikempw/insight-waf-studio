@@ -1,6 +1,6 @@
 // Include only release inputs. Never package a controller home, target or journal.
 import {readdirSync} from 'node:fs';
-import {pairedWafGraphGroup107,pairedWafSignatureGroup107} from './paired-groups107.mjs';
+import {pairedLdapGroup107,pairedWafGraphGroup107,pairedWafSignatureGroup107} from './paired-groups107.mjs';
 import {binaryName,sqlName} from '../delivery/binary.mjs';
 import {operatorAssets} from './rc88-offline-build.mjs';
 import {extendedSamples,additionalSamples,moduleSamples} from '../public/extended-operations.mjs';
@@ -14,6 +14,7 @@ if(!pairedGroups107().verified)throw Error('Check the seven fixed VE proposals, 
 const fileCheck=pairedFiles107();
 if(fileCheck.status==='HOLD')throw Error('Check the fixed file selections, VE profiles and paired rollback evidence before packaging');
 if(!pairedWaftGroup107().verified)throw Error('Check both direct transparent policy receipts before packaging');
+if(pairedLdapGroup107().status==='HOLD')throw Error('Check both LDAP receipts before packaging');
 if(pairedWafSignatureGroup107().status==='HOLD')throw Error('Check both signature policy receipts before packaging');
 if(pairedWafGraphGroup107().status==='HOLD')throw Error('Check both projected attachment receipts before packaging');
 const udpCheck=pairedUdpGroup107();
@@ -21,6 +22,8 @@ if(udpCheck.status==='HOLD')throw Error('Check both UDP listener receipts before
 const attachmentCheck=pairedAttachmentGroup107();
 if(attachmentCheck.status==='HOLD')throw Error('Check the fixed attachment selection and paired rollback evidence before packaging');
 const files=`
+ lib/ldap107-qualification.mjs lib/ldap107-guest.sh lib/ldap107-private.py lib/ldap107-read.py
+ ${pairedLdapGroup107().verified?'evidence/ldap-107-1.json evidence/ldap-107-2.json':''}
  lib/wafsig107-qualification.mjs lib/wafsig107-guest.sh lib/wafsig107-inventory.sh lib/wafsig107-export.sh
  ${pairedWafSignatureGroup107().verified?'evidence/waf-107-signature-1.json evidence/waf-107-signature-2.json':''}
  lib/wafgraph107-qualification.mjs lib/wafgraph107-guest.sh lib/wafgraph107-projection.sh

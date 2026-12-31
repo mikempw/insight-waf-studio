@@ -1,6 +1,6 @@
 // An authenticated administrator can enroll one target. Deployment requests
 // never carry SSH credentials, device addresses or a client-provided inverse.
-import {attachment107,wafGraph107,wafSignature107,ve107Command,ve107Proposal} from './ve-scope107.mjs';
+import {attachment107,ldap107,wafGraph107,wafSignature107,ve107Command,ve107Proposal} from './ve-scope107.mjs';
 import {file107Dispatch} from './file-scope107.mjs';
 
 const fileToken=value=>typeof value==='string'&&value.trimStart().startsWith('studio-file107-');
@@ -150,6 +150,7 @@ export function planActions(parent,api,change,current=()=>true,target=null,selec
  function show(r){
   const {receipt,status,delivery}=r;
   const file=file107Dispatch(r.change);
+  const ldap=r.change===ldap107.change;
   const sig=r.change===wafSignature107.change;
   const graph=r.change===wafGraph107.change;
   const link=file?.family==='link';
@@ -179,7 +180,8 @@ export function planActions(parent,api,change,current=()=>true,target=null,selec
    add('h3',status==='DISPATCHING'?'Deployment unconfirmed':'Rollback unconfirmed');
    add('p','BIG-IP '+r.management+' · Journal stage '+status);
    add('p','The journal cannot confirm which changes are currently active.');
-   if(sig){add('strong','Reviewed signature settings');add('pre',wafSignature107.preview)}
+   if(ldap){add('strong','Detached LDAP test');add('pre',ldap107.preview)}
+   else if(sig){add('strong','Reviewed signature settings');add('pre',wafSignature107.preview)}
    else if(graph){add('strong','Reviewed policy and service');add('pre',wafGraph107.preview)}
    else if(file){add('strong','Reviewed configuration file');add('pre',file.merge)}
    else if(fileToken(r.change))add('p','Unrecognized configuration file. Check the controller version.');
@@ -196,6 +198,7 @@ export function planActions(parent,api,change,current=()=>true,target=null,selec
   }
   const fixed=ve107Command(change);
   if((status==='REVIEWED'&&fixed&&r.undo!==fixed.undo)||
+    (status==='RETAINED'&&ldap&&r.undo!==ldap107.undo)||
     (status==='RETAINED'&&sig&&r.undo!==wafSignature107.undo)||
     (status==='RETAINED'&&graph&&r.undo!==wafGraph107.undo)||
     (status==='RETAINED'&&r.change===attachment107.change&&r.undo!==attachment107.undo)||
@@ -208,12 +211,13 @@ export function planActions(parent,api,change,current=()=>true,target=null,selec
    RECOVERED_FAILURE:'Deployment failed and was rolled back'})[status]||'Unconfirmed deployment');
   add('p','BIG-IP '+r.management+' · HTTP service '+r.service);
   if(status==='REVIEWED'||status==='RETAINED'){
-   add('strong',file?'Configuration file':'Change');add('pre',sig?wafSignature107.preview:graph?wafGraph107.preview:file?.merge??r.change);
+   add('strong',file?'Configuration file':'Change');add('pre',ldap?ldap107.preview:sig?wafSignature107.preview:graph?wafGraph107.preview:file?.merge??r.change);
    add('strong','Rollback');add('pre',r.undo);
    if(status==='REVIEWED'&&target&&target!==r.management){
     add('p','This controller is enrolled for a different BIG-IP. Return to Targets and check the management address.');
    }else if(status==='REVIEWED'&&r.change===change){
-    add('p',link?
+    add('p',ldap?
+     'MCPD checked the fixed declaration on this device. Creation uses a fresh synthetic value. Studio validates deletion against the resulting state before retention. This does not check sign-in.':link?
      'MCPD validated the merge file. Studio must check both new objects and validate deletion of the link before its data center.':
      request?
      'MCPD validated the merge file. Studio must check the detached policy, both items, ending agent and generated customization objects before validating the four rollback commands. Leave the policy unattached.':
@@ -231,12 +235,13 @@ export function planActions(parent,api,change,current=()=>true,target=null,selec
      'Studio checked the selected fields and their inverse. MCPD validated the change and combined rollback. The configured service probe passed.':
      'Strict Rust and WebAssembly checks passed. MCPD validated the change and combined rollback. The service is healthy.');
     for(const risk of r.risks)add('p',risk.reason);
-    const effect=sig?'This imports a new policy. Rollback removes the entire policy.':link?'GTM automatically saves both objects to bigip_gtm.conf.':'This changes the running configuration only.';
+    const effect=ldap?'The test uses a private temporary file on the appliance. The encrypted value remains in the running configuration until rollback.':sig?'This imports a new policy. Rollback removes the entire policy.':link?'GTM automatically saves both objects to bigip_gtm.conf.':'This changes the running configuration only.';
     add('p','Approval expires in five minutes. '+effect+' Confirm the target, maintenance window and '+(r.probeChanges?'expected service response change.':'expected service response.'));
     if(!delivery||delivery.state==='READY')action('Approve and deploy to '+r.management,'deploy',{receipt},
      {receipt,change,undo:r.undo,management:r.management,service:r.service});
    }else if(status==='RETAINED'){
-    add('p',link?
+    add('p',ldap?
+     'Studio verified an encrypted field and checked deletion of the new test server. Keep the server unattached. The service probe does not test LDAP.':link?
      'GTM saved both objects in bigip_gtm.conf. Rollback must restore the original file and running configuration. The service check does not test the gateway.':
      sig?
      'Studio confirmed signature 200104718 enabled with staging off and validated deletion. Leave the policy unattached. The service check does not verify traffic enforcement.':
@@ -252,6 +257,11 @@ export function planActions(parent,api,change,current=()=>true,target=null,selec
  }
  // A raw verifier input must never select a file by pasting its lookup ID.
  // Keep journal access available independently of new review eligibility.
+ if(typeof change==='string'&&change.trim()===ldap107.change&&
+    (selection!==ldap107||ve107Command(change)!==selection||ve107Proposal(selection.rows)!==selection)){
+  add('p','Use the fixed AAA server selection in the wizard for the detached LDAP test.');
+  change=null;
+ }
  if(typeof change==='string'&&change.trim()===wafSignature107.change&&
     (selection!==wafSignature107||ve107Command(change)!==selection||ve107Proposal(selection.rows)!==selection)){
   add('p','Use the fixed Signature settings selection in the wizard to review this change.');

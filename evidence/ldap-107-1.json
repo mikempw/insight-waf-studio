@@ -1,0 +1,42 @@
+{
+  "version": "1.07",
+  "source": "a2bd867d359967b317cff501d85378e55969c220",
+  "slot": 1,
+  "grant": "ccdf2565ef3ed14574c4bfcfa3abb368578cae8bc6d51b2e2d8967b07c6d892d",
+  "trial": "7310760ff8f427d13d6d020b7ce429a37cf4de6c2d41ce1ca26dd5809afe84b9",
+  "started": 1798726972363,
+  "guards": [
+    1798726978294,
+    1798726991310,
+    1798727016630,
+    1798727053578
+  ],
+  "finished": 1798727060879,
+  "grantClosed": true,
+  "managementRestored": true,
+  "baselineMatched": true,
+  "result": {
+    "result": "OBSERVED",
+    "status": "RESTORED",
+    "scope": "b941180b897ad981f1ef8ecc3121f06bd10215c6273e8fe490e5fe2ed44f1004",
+    "version": "17.5.1.6",
+    "build": "0.0.25",
+    "modules": "apm,ltm",
+    "family": "ldap-copy",
+    "method": "tmsh-merge",
+    "template": "b35e398a099b1ddb3bc44e65ccd6a9cbfb82a55bdec3326e238125e0e9307a90",
+    "inverse": "634e4aa3d927a9c14a54db5de7266aa47c972219e80d9c5f44f15ae4a3605071",
+    "postStateInverse": "CLEAN",
+    "missingBind": "REJECTED 01071176:3",
+    "encryptedMarkerObserved": true,
+    "cleanup": true,
+    "disposableCopy": true,
+    "applianceLoggingVerified": false,
+    "authenticationVerified": false,
+    "offlineRollbackVerified": false,
+    "serviceAttached": false,
+    "trafficVerified": false,
+    "productionApproved": false,
+    "deploymentEnabled": false
+  }
+}

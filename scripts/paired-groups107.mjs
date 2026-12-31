@@ -1,5 +1,5 @@
 import {udpRow107} from '../lib/udp107-qualification.mjs';
-import {pairedWafGraph107,wafGraph107,pairedWafSignature107,wafSignature107} from '../public/ve-scope107.mjs';
+import {pairedLdap107,ldap107,pairedWafGraph107,wafGraph107,pairedWafSignature107,wafSignature107} from '../public/ve-scope107.mjs';
 // Build-time cross-check. Each fixed proposal has historical VE evidence.
 // A group here is neither a new general-purpose operation nor a claim of
 // packaged deployment coverage on Windows, Linux and Docker.
@@ -49,7 +49,7 @@ function group(family,choices){
 }
 
 export function pairedGroups107(){
- const offered=catalog.flatMap(([module,,...tasks])=>tasks.filter(task=>ve107Form(module,task)&&!ve107Form(module,task).merge&&!['attach','udp','waft','wafgraph','wafsig'].includes(ve107Form(module,task).family)).map(task=>[module,task]));
+ const offered=catalog.flatMap(([module,,...tasks])=>tasks.filter(task=>ve107Form(module,task)&&!ve107Form(module,task).merge&&!['attach','udp','waft','wafgraph','wafsig','ldap'].includes(ve107Form(module,task).family)).map(task=>[module,task]));
  const groups=[];
  if(same(ve107Profile,active)&&offered.length===9){
   for(const [family,...choices] of selections){
@@ -215,6 +215,26 @@ export function pairedWafSignatureGroup107(){
     !changes[0].adapter.apply&&rows.length===1&&rows[0].id==='wafsig'&&
     same(inverseLines(rows,undo),undo.split('\n'))&&requireExtendedQualification(rows)===true);
    groups.push({family:'wafsig',tasks:[{module:'asm',task:'Signature settings'}],change,undo,scope});
+  }catch{/* New receipts and a matching operation are required. */}
+ }
+ const verified=groups.length===1;
+ return {enabled,verified,status:verified?'VERIFIED':!enabled&&!form?'DISABLED':'HOLD',
+  profiles,level:'nominal',rowCount:groups.length,groups};
+}
+export function pairedLdapGroup107(){
+ const enabled=pairedLdap107,groups=[],profiles=[['apm','ltm']];
+ const form=ve107Form('apm','AAA server');
+ if(enabled&&form===ldap107){
+  try{
+   const {change,undo,scope}=form;
+   check(ve107Proposal(form.rows)===form&&ve107Command(change)===form);
+   const rows=compileProposal(change);
+   const {changes,holds}=prepare(form.rows,new Map(profiles[0].map(name=>[name,'nominal'])));
+   check(holds.length===0&&changes.length===1&&changes[0].command===null&&changes[0].preview===form.preview&&
+    changes[0].rollbackPreview===undo&&same(changes[0].adapter.reviewDependencies,profiles[0])&&
+    !changes[0].adapter.apply&&rows.length===1&&rows[0].id==='ldap'&&
+    same(inverseLines(rows,undo),undo.split('\n'))&&requireExtendedQualification(rows)===true);
+   groups.push({family:'ldap',tasks:[{module:'apm',task:'AAA server'}],change,undo,scope});
   }catch{/* New receipts and a matching operation are required. */}
  }
  const verified=groups.length===1;

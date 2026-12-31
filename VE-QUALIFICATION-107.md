@@ -4,7 +4,7 @@ This is a development record for the [original 41 VE forms](VE-BACKLOG-106.md). 
 
 ## What passed
 
-**22 of 41 forms now have paired results for nineteen distinct fixed changes.** The table below covers the first seven configurations. The [detached file tests](#detached-file-tests) cover the iRule and template. The [CGNAT trials](#cgnat-provisioning-and-recovery) cover the two pool declarations. The [FPS profile](#fps-profile), [HTTP rule attachment](#existing-irule-attachment) and [detached GTM link](#detached-gtm-link) ran separately. The [detached per-request policy](#detached-per-request-policy) covers a separate APM example. The [status table](VE-STATUS-107.md) lists each remaining gap.
+**23 of 41 forms now have paired results for twenty distinct fixed changes.** The table below covers the first seven configurations. The [detached file tests](#detached-file-tests) cover the iRule and template. The [CGNAT trials](#cgnat-provisioning-and-recovery) cover the two pool declarations. The [FPS profile](#fps-profile), [HTTP rule attachment](#existing-irule-attachment) and [detached GTM link](#detached-gtm-link) ran separately. The [detached per-request policy](#detached-per-request-policy) covers a separate APM example. The [status table](VE-STATUS-107.md) lists each remaining gap.
 
 The same worker build (`9822dc0`) produced [six paired protection receipts](evidence/protection-107-live.json) and the controller produced [four DNS receipts](evidence/cache-107-live.json). The later [six controller receipts](evidence/detached-107-live.json) add the empty application service, DoS profile and linked access pair. In total **22 committed transactions across seven specific examples** restored their baselines. See the [41-row tracker](VE-STATUS-107.md) for remaining work. No larger configuration, combined change or production adapter inherits their results.
 
@@ -22,7 +22,9 @@ The two additional WAF examples use new objects on isolated copies with ASM and 
 
 For signature settings, the original example 200000001 was installed on VE 1 but absent from the selected policy collection. The corrected example uses 200104718. Studio matches its installed revision, reads every page of the policy collection and checks enabled and staging values against the export. The numeric filter returned a paginated result, so a filtered response alone cannot establish membership. The trial removes the entire new policy. It does not edit an existing policy or prove traffic enforcement. [See the paired records](VE-STATUS-107.md#task-tracker).
 
-The [41-row regression](test/ve107-matrix.test.mjs) checks the generator, local comparisons and refusal behavior. The wizard offers a separate fixed choice on 22 rows. Of the remaining 19, **one previews a configuration file, one previews a TMSH command and 17 compare inputs locally**. None of these 19 has paired evidence of committed deployment and rollback. The [original matrix](VE-BACKLOG-106.md) preserves the earlier classifications.
+For the detached LDAP example, the guest generates a temporary synthetic bind value on the isolated VE. The private file uses the root-owned shared spool. The first F5BIGIP2 import stopped at an unexpected encrypted marker and required disk recovery. The revised reader requires both components and rejects extra fields. Both fresh runs verified a missing-value rejection, the changed fields, an inverse on the changed state and an exact return to the initial inventory. No directory was contacted.
+
+The [41-row regression](test/ve107-matrix.test.mjs) checks the generator, local comparisons and refusal behavior. The wizard offers a separate fixed choice on 23 rows. Of the remaining 18, **one previews a configuration file, one previews a TMSH command and 16 compare inputs locally**. None of these 18 has paired evidence of committed deployment and rollback. The [original matrix](VE-BACKLOG-106.md) preserves the earlier classifications.
 
 ## Existing iRule attachment
 
