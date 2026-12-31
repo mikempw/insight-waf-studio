@@ -116,10 +116,10 @@ udp_read(){
 udp_vlan(){ [[ "$fault" != vlan && "$(<stage)" != EMPTY ]]; }
 interactive_check(){
  if [[ "$1" = "$vlan" && $# -gt 1 ]];then
-  [[ $# = 4 && "$2" = 'create net self /Common/qa_front address 198.18.77.1/29 vlan /Common/studio_client allow-service none' &&
-    "$3" = 'delete net self /Common/qa_front' && "$4" = "$unvlan" ]] || return 1
+  [[ $# = 2 && "$2" = "$unvlan" ]] || return 1
   if [[ $fault = fixture ]];then echo 'REJECTED 01020036:3';return;fi
  fi
+ if [[ "$1" = "create net vlan /Common/studio_client" ]];then echo CLEAN;return;fi
  if [[ "$1" = "$remove" ]];then
   if [[ -f live ]];then
    if [[ $fault = inverse ]];then echo INCONCLUSIVE;else echo CLEAN;fi

@@ -98,7 +98,9 @@ export async function udpLifecycle(guest,confirm,ref){
   check(typeof first==='string'&&/^PTY 17\.5\.1\.6 0\.0\.25 nominal Standalone(?: [a-f0-9]{64}){3}$/.test(first)&&
    first.split(' ')[5]===copy.running);
   for(const event of events){
-   check(await next()===event);
+   const value=await next();
+   if(event==='READY VLAN'&&typeof value==='string'&&/^CONTROL (?:CLEAN|REJECTED 01[0-9a-fA-F]{6}:3|SUBMIT_FAILURE|STAGE_[A-Z_]+@[1-4])(?: \/ (?:CLEAN|REJECTED 01[0-9a-fA-F]{6}:3|SUBMIT_FAILURE|STAGE_[A-Z_]+@[1-4])){3}$/.test(value))console.error('UDP',value);
+   check(value===event);
    if(event==='BASELINE'){
     const control=await next();
     check(typeof control==='string'&&/^MISSING REJECTED 01[0-9a-fA-F]{6}:3$/.test(control));

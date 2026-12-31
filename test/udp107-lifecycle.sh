@@ -86,10 +86,19 @@ fixture_check(){
  esac
 }
 fixture_check 130 "$vlan"
-# A bare VLAN create/delete was rejected in the same transaction.
-# Exercise the dependency and its inverse in a discarded validation only.
-# The test address never enters a submitted transaction.
-fixture_check 135 "$vlan" 'create net self /Common/qa_front address 198.18.77.1/29 vlan /Common/studio_client allow-service none' 'delete net self /Common/qa_front' "$unvlan"
+# Aggregate only normalized validation outcomes. Never submit a helper
+# self address or a VLAN with a different tag.
+pair=$(interactive_check "$vlan" "$unvlan") || exit 135
+if [[ "$pair" != CLEAN ]];then
+ before_delete=$(interactive_check "$unvlan") || exit 136
+ auto_pair=$(interactive_check 'create net vlan /Common/studio_client' "$unvlan") || exit 137
+ auto_self=$(interactive_check 'create net vlan /Common/studio_client' 'create net self /Common/qa_front address 198.18.77.1/29 vlan /Common/studio_client allow-service none' 'delete net self /Common/qa_front' "$unvlan") || exit 138
+ for decision in "$pair" "$before_delete" "$auto_pair" "$auto_self";do
+  [[ "$decision" =~ ^(CLEAN|REJECTED[[:space:]]01[[:xdigit:]]{6}:3|SUBMIT_FAILURE|STAGE_[A-Z_]+@[1-4])$ ]] || exit 139
+ done
+ echo "CONTROL $pair / $before_delete / $auto_pair / $auto_self"
+ exit 136
+fi
 state EMPTY || exit 103
 apply_udp VLAN || exit 104
 sleep 5 && with_vlan=$(snapshot) || exit 105
