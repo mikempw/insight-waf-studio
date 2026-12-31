@@ -22,12 +22,12 @@ const fixtureProposal='4005dae46eaba108a7e04d7b042d09574736dd89f8ebe8829fd799f57
 const fixtureInverse='82fd75928879cd2b174c815d25ff11a18e2f047626c3265f5ba6cd8711b145f0';
 const actions=['BEGIN','VLAN','CREATE','DELETE','UNVLAN','RESTORED'];
 
-function expected({missingDelete}){
+function expected({missingDnsProfile}){
  check(same(udpGuards,actions));
- check(typeof missingDelete==='string'&&/^REJECTED 01[0-9a-fA-F]{6}:3$/.test(missingDelete));
+ check(typeof missingDnsProfile==='string'&&/^REJECTED 01[0-9a-fA-F]{6}:3$/.test(missingDnsProfile));
  const scope=udpLifecycleFixture();
  return {result:'OBSERVED',status:'RESTORED',version:'17.5.1.6',build:'0.0.25',modules:'gtm,ltm',
-  family:'udp',scope,proposal,inverse,fixtureProposal,fixtureInverse,missingDelete,
+  family:'udp',scope,proposal,inverse,fixtureProposal,fixtureInverse,missingDnsProfile,
   events:['READY VLAN','BASELINE','READY CREATE','READBACK','INVERSE_VALIDATED',
    'READY DELETE','BASELINE_RESTORED','READY UNVLAN','RESTORED'],
   postStateInverse:'CLEAN',gtmSavedRestored:true,cleanup:true,disposableCopy:true,

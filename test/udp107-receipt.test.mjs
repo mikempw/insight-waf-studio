@@ -62,7 +62,7 @@ for(const side of ['1','2']){
    {proposal:hash(listenerVectors().at(-1).commands.join('\n'))},{inverse:hash(undo.join('\n'))},
    {fixtureProposal:hash(commands[1])},{fixtureInverse:hash(undo[0])},
    {events:result.events.toReversed()},{events:result.events.filter(x=>x!=='BASELINE_RESTORED')},
-   {missingDelete:'CLEAN'},{missingDelete:'REJECTED 01020036:3 text'},
+   {missingDnsProfile:'CLEAN'},{missingDnsProfile:'REJECTED 01020036:3 text'},
    {postStateInverse:'INCONCLUSIVE'},{status:'DISCARDED'},{gtmSavedRestored:false},{cleanup:false},
    {trafficVerified:true},{rollbackVerified:false},{productionApproved:true},{deploymentEnabled:true},{extra:true}]){
    edit(s,'result',entry=>{entry.value={...result,...patch}});
@@ -172,7 +172,7 @@ test('published summaries require independent, complete and chronological UDP co
   r=>r.trials[1].result.proposal=hash(commands[0]),r=>r.trials[0].private='unexpected',
   r=>r.trials[1].slot=1,r=>r.trials[0].result.modules='asm,ltm',r=>r.trials[0].result.family='lsn',
   r=>r.trials[1].result.scope=code,r=>r.trials[1].result.trafficVerified=true,
-  r=>r.trials[1].result.missingDelete='REJECTED 01020010:3',r=>r.trials[0].result.gtmSavedRestored=false,
+  r=>r.trials[1].result.missingDnsProfile='REJECTED 01020010:3',r=>r.trials[0].result.gtmSavedRestored=false,
   r=>r.trials[0].result.rollbackVerified=false,r=>r.trials[0].result.postStateInverse='SKIPPED',
   r=>r.trials[0].result.inverse=hash(undo.slice(1).join('\n'))
  ]){

@@ -160,7 +160,7 @@ export async function exercise(scope,host,sockets,anchor,step,side){
     record(key+'-guard-'+guards.length,{action,fixture});
     return true;
    },ref));
-  check(current()&&same(guards,udpGuards)&&same(result,udpObserved107(result.missingDelete)));
+  check(current()&&same(guards,udpGuards)&&same(result,udpObserved107(result.missingDnsProfile)));
   record(key+'-result',result);
   return result;
  }

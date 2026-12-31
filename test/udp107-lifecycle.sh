@@ -99,8 +99,11 @@ read -r _ _ _ _ base_running base_ltm base_net <<< "$with_vlan"
 expected=$with_vlan
 state BASE && clean "$unvlan" && sleep 2 && state BASE || exit 106
 echo BASELINE || exit 106
-missing=$(interactive_check "$remove") &&
- [[ "$missing" =~ ^REJECTED[[:space:]]01[[:xdigit:]]{6}:3$ ]] && state BASE || exit 107
+# A validation-only missing profile control must give the recorded rejection.
+# Check listener absence by inventory and deletion only on the retained object.
+missing=$(interactive_check 'create gtm listener /Common/studio_dns_udp address 192.0.2.53 port 53 ip-protocol udp profiles add { /Common/qa_missing { } /Common/udp { } } vlans add { /Common/studio_client } vlans-enabled') || exit 107
+[[ "$missing" = 'REJECTED 01020036:3' ]] || exit 118
+state BASE || exit 119
 echo "MISSING $missing" || exit 107
 clean "$change" && state BASE || exit 108
 apply_udp CREATE || exit 109

@@ -25,6 +25,7 @@ export const udpGuards=Object.freeze(['BEGIN','VLAN','CREATE','DELETE','UNVLAN',
 export function udpLifecycleFixture(){
  check(!arguments.length&&hash(JSON.stringify(trial))==='159ecb253216be62d6ac658416f818252317606c42b6496b9d4ded2b8e3256fd'&&
   same(trial,{id:'wizard',commands:[vlan+' tag 71',change],undo:[undo,unvlan]})&&
+  body.includes(listenerVectors().find(row=>row.id==='missing-dns-profile').commands[1])&&
   submit.includes('commit_udp() (\n  (( $# == 1 ))')&&
   submit.includes('guard_submission "$@" && send_line \'submit cli transaction\''));
  return hash(JSON.stringify(['107/udp-lifecycle','gtm,ltm',trial,listenerFixture(),udpGuards,
@@ -61,11 +62,11 @@ function identity(args){
  return [info.dev,info.ino];
 }
 
-export function udpObserved107(missingDelete){
- check(arguments.length===1&&typeof missingDelete==='string'&&/^REJECTED 01[0-9a-fA-F]{6}:3$/.test(missingDelete));
+export function udpObserved107(missingDnsProfile){
+ check(arguments.length===1&&typeof missingDnsProfile==='string'&&/^REJECTED 01[0-9a-fA-F]{6}:3$/.test(missingDnsProfile));
  return {result:'OBSERVED',status:'RESTORED',version:'17.5.1.6',build:'0.0.25',modules:'gtm,ltm',
   family:'udp',scope:udpLifecycleFixture(),proposal:hash(change),inverse:hash(undo),
-  fixtureProposal:hash(vlan),fixtureInverse:hash(unvlan),missingDelete,events:[...events],
+  fixtureProposal:hash(vlan),fixtureInverse:hash(unvlan),missingDnsProfile,events:[...events],
   postStateInverse:'CLEAN',gtmSavedRestored:true,cleanup:true,disposableCopy:true,
   trafficVerified:false,rollbackVerified:true,productionApproved:false,deploymentEnabled:false};
 }
@@ -92,7 +93,7 @@ export async function udpLifecycle(guest,confirm,ref){
  const closed=once(child,'close');
  const lines=createInterface({input:child.stdout,crlfDelay:Infinity})[Symbol.asyncIterator]();
  const next=async()=>(await lines.next()).value;
- let complete=false,missingDelete;
+ let complete=false,missingDnsProfile;
  try{
   const first=await next();
   check(typeof first==='string'&&/^PTY 17\.5\.1\.6 0\.0\.25 nominal Standalone(?: [a-f0-9]{64}){3}$/.test(first)&&
@@ -102,7 +103,7 @@ export async function udpLifecycle(guest,confirm,ref){
    if(event==='BASELINE'){
     const control=await next();
     check(typeof control==='string'&&/^MISSING REJECTED 01[0-9a-fA-F]{6}:3$/.test(control));
-    missingDelete=control.slice(8);
+    missingDnsProfile=control.slice(8);
    }
    if(event.startsWith('READY ')){
     const action=event.slice(6);
@@ -114,7 +115,7 @@ export async function udpLifecycle(guest,confirm,ref){
   check((await lines.next()).done&&(await closed)[0]===0);
   await permit('RESTORED');
   check(same(guards,udpGuards));
-  const result=udpObserved107(missingDelete);
+  const result=udpObserved107(missingDnsProfile);
   complete=true;
   return result;
  }finally{
