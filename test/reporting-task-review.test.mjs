@@ -118,3 +118,43 @@ test('alerts require the intended receiver, redaction, labeled event counts and 
   p=>p.probe.receiver=p.before.receiver,p=>p.probe.receivedAlerts=0,p=>p.probe.receivedAlerts=2])block(alerts,edit);
  for(const edit of [p=>p.probe.source='ve',p=>p.probe.cleanRequests=0,p=>p.probe.payload='sensitive'])assert.throws(()=>review(alerts,edit));
 });
+
+test('both direct report readbacks bind the six-hour example only and never imply delivery',()=>{
+ const pins=[
+  "3d8bec641af6b541db38126b776ed469dd402ae4e23a73e101c4dc4783fdcf69",
+  "d57a45b5bff82261030e28686753f45031bf766c9369b5760278496a5cab2aa0",
+  "bec543f034d829373724a9b27c666c516d5518ed5e5d9f080d68fb1d2eef189e",
+  "a887b555ad891afbb2a7afc052b6b79362027686cb83e9db98273ac28ee42f09"
+];
+ const rows=['report-survey-107-1','report-survey-107-2','report-107-1','report-107-2'].map((name,i)=>{
+  const raw=readFileSync(new URL('../evidence/'+name+'.json',import.meta.url),'utf8').replaceAll('\r\n','\n');
+  assert.equal(createHash('sha256').update(raw).digest('hex'),pins[i]);
+  const row=JSON.parse(raw);
+  assert.equal(row.source,'561ee49d87f7db2d52a6683057f6b96cb3839727');
+  assert.equal(row.slot,i%2+1);
+  assert.equal(row.row,42);
+  assert.ok(row.baselineMatched&&row.managementRestored&&row.grantClosed&&row.result.cleanup);
+  assert.equal(row.result.deliveryVerified,false);
+  assert.equal(row.result.deploymentEnabled,false);
+  assert.equal(row.result.rollbackVerified,i>=2);
+  return row;
+ });
+ assert.equal(new Set(rows.map(v=>v.grant)).size,4);
+ for(const i of [0,1]){
+  const {checks}=rows[i].result;
+  assert.equal(rows[i].result.status,'DISCARDED');
+  assert.deepEqual(checks.map(c=>c.verdict),['CLEAN','REJECTED 01071523:3','CLEAN','CLEAN','REJECTED 01020066:3','CLEAN','CLEAN','CLEAN']);
+  const {result,started}=rows[i+2];
+  assert.ok(started>rows[i].finished);
+  assert.equal(result.status,'RESTORED');
+  assert.equal(result.postStateInverse,'CLEAN');
+  assert.deepEqual(result.controls,{MISSING:checks[1].verdict,DUPLICATE:checks[4].verdict});
+  for(const [field,h] of [['proposal',6],['inverse',24]])
+   assert.equal(result[field],createHash('sha256').update('modify analytics http scheduled-report /Common/studio_http frequency every-'+h+'-hours').digest('hex'));
+ }
+ const seen=r=>r.warnings.some(w=>w.includes('Both lab VEs'));
+ assert.ok(seen(review(reports)));
+ assert.ok(!seen(review(reports,p=>p.after.frequency='every-12-hours')));
+ assert.ok(!seen(review(reports,p=>p.after.includeTotal=false)));
+ assert.ok(!seen(block(reports,p=>p.smtpProfiles=[])));
+});

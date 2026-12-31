@@ -4,7 +4,7 @@ This is a development record for the [original 41 VE forms](VE-BACKLOG-106.md). 
 
 ## What passed
 
-**23 of 41 forms now have paired results for twenty distinct fixed changes.** The table below covers the first seven configurations. The [detached file tests](#detached-file-tests) cover the iRule and template. The [CGNAT trials](#cgnat-provisioning-and-recovery) cover the two pool declarations. The [FPS profile](#fps-profile), [HTTP rule attachment](#existing-irule-attachment) and [detached GTM link](#detached-gtm-link) ran separately. The [detached per-request policy](#detached-per-request-policy) covers a separate APM example. The [status table](VE-STATUS-107.md) lists each remaining gap.
+**23 of 41 forms now have paired results for twenty distinct fixed changes available in the wizard.** The separate report test brings the total with paired lab evidence to 24. The table below covers the first seven configurations. The [detached file tests](#detached-file-tests) cover the iRule and template. The [CGNAT trials](#cgnat-provisioning-and-recovery) cover the two pool declarations. The [FPS profile](#fps-profile), [HTTP rule attachment](#existing-irule-attachment) and [detached GTM link](#detached-gtm-link) ran separately. The [detached per-request policy](#detached-per-request-policy) covers a separate APM example. The [status table](VE-STATUS-107.md) lists each remaining gap.
 
 The same worker build (`9822dc0`) produced [six paired protection receipts](evidence/protection-107-live.json) and the controller produced [four DNS receipts](evidence/cache-107-live.json). The later [six controller receipts](evidence/detached-107-live.json) add the empty application service, DoS profile and linked access pair. In total **22 committed transactions across seven specific examples** restored their baselines. See the [41-row tracker](VE-STATUS-107.md) for remaining work. No larger configuration, combined change or production adapter inherits their results.
 
@@ -24,7 +24,11 @@ For signature settings, the original example 200000001 was installed on VE 1 but
 
 For the detached LDAP example, the guest generates a temporary synthetic bind value on the isolated VE. The private file uses the root-owned shared spool. The first F5BIGIP2 import stopped at an unexpected encrypted marker and required disk recovery. The revised reader requires both components and rejects extra fields. Both fresh runs verified a missing-value rejection, the changed fields, an inverse on the changed state and an exact return to the initial inventory. No directory was contacted.
 
-The [41-row regression](test/ve107-matrix.test.mjs) checks the generator, local comparisons and refusal behavior. The wizard offers a separate fixed choice on 23 rows. Of the remaining 18, **one previews a configuration file, one previews a TMSH command and 16 compare inputs locally**. None of these 18 has paired evidence of committed deployment and rollback. The [original matrix](VE-BACKLOG-106.md) preserves the earlier classifications.
+### Scheduled report interval
+
+On both temporary copies the [first survey](evidence/report-survey-107-1.json) and [second survey](evidence/report-survey-107-2.json) returned 01071523:3 for missing mail and 01020066:3 for a duplicate report. The first committed attempt on F5BIGIP1 stopped because the recursive list omitted the scheduled report. Disk recovery discarded that attempt. The corrected test checked the direct report listing and recursive configuration independently. Each VE changed an isolated schedule from 24 to 6 hours and back. Each restored the exact original listing, deleted the report and loopback SMTP entry and matched the baseline. The receiver was closed. No delivery, retention across a scheduler boundary or traffic measurements were tested.
+
+The [41-row regression](test/ve107-matrix.test.mjs) checks the generator, local comparisons and refusal behavior. The wizard offers a separate fixed choice on 23 rows. Of the remaining 18, **one previews a configuration file, one previews a TMSH command and 16 compare inputs locally**. The reporting example has paired lab evidence. The other 17 await paired change and rollback. The [original matrix](VE-BACKLOG-106.md) preserves the earlier classifications.
 
 ## Existing iRule attachment
 

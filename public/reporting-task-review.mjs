@@ -99,7 +99,7 @@ const reports=task('avr','Reporting settings',{
  smtpProfiles:['/Common/mail'],retentionHours:48,samplePeriodSeconds:60,
  before:{smtp:'/Common/mail',frequency:'every-24-hours',includeTotal:true},
  after:{smtp:'/Common/mail',frequency:'every-6-hours',includeTotal:true}
-},'The VE exposed HTTP report frequencies and accepted a profile inheriting analytics defaults. Studio has no report delivery receipt.',
+},'Check the scheduled report directly. The recursive configuration can omit it. Studio has no report delivery receipt.',
 (p,r)=>{
  exact(p,'smtpProfiles retentionHours samplePeriodSeconds before after');
  inventory(p.smtpProfiles);
@@ -114,6 +114,9 @@ const reports=task('avr','Reporting settings',{
   if(p.samplePeriodSeconds>(monthly?672:hours[s.frequency])*3600)
    r.blockers.push('The sampling period can leave a '+phase+' reporting interval empty.');
  });
+ if(!r.blockers.length&&p.before.frequency==='every-24-hours'&&p.after.frequency==='every-6-hours'&&
+  [p.before,p.after].every(v=>v.smtp==='/Common/mail'&&v.includeTotal))
+  r.warnings.push('Both lab VEs restored the 24-hour schedule after a 6-hour interval test. The test ended before delivery and did not check your report.');
  if([p.before.frequency,p.after.frequency].includes('every-month'))
   r.warnings.push('The calendar-month check uses 28 days for sampling and 31 days for retention.');
  if(hours[p.after.frequency]<hours[p.before.frequency])r.warnings.push('More frequent delivery increases receiver load. Check quotas and scheduling.');
