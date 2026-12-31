@@ -30,6 +30,7 @@ const check=ok=>{if(!ok)throw Error('Attended exercise unconfirmed')};
 const root=userInfo().homedir+'/.local/state/insight-studio';
 export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
+  'level107-boot-probe.mjs','level107-preboot.mjs','original107-comparison.mjs','original107-diagnostic.mjs',
   'level107-second.mjs','level107-prerequisite.mjs',
   'level107-lifecycle.mjs','level107-lifecycle.sh','level107-inventory.py','rc94-ve-check-original.json',
   'report107-lifecycle.mjs','report107-lifecycle.sh','report107-inventory.mjs',
@@ -197,7 +198,9 @@ export async function exercise(scope,host,sockets,anchor,step,side){
  if(step==='level-lifecycle'&&side==='2'){
   check(scope==='workflow94'&&current()&&grant.expires>Date.now()+1050000);
   const {secondLevelFixture107,secondLevelLifecycle107,levelGuards}=await import('./level107-second.mjs');
-  const {priorLevel107}=await import('./level107-prerequisite.mjs');
+  const priorLevel107=Object.hasOwn(grant,'asmBootProof')?
+   (await import('./level107-preboot.mjs')).priorPrebootLevel107:
+   (await import('./level107-prerequisite.mjs')).priorLevel107;
   const fixture=secondLevelFixture107(),key=step+side;
   const ref=priorLevel107(grant,side,step,fixture,root);
   const bound=()=>current()&&same(priorLevel107(grant,side,step,fixture,root),ref);
