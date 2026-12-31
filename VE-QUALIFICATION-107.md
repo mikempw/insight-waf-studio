@@ -24,6 +24,12 @@ For signature settings, the original example 200000001 was installed on VE 1 but
 
 For the detached LDAP example, the guest generates a temporary synthetic bind value on the isolated VE. The private file uses the root-owned shared spool. The first F5BIGIP2 import stopped at an unexpected encrypted marker and required disk recovery. The revised reader requires both components and rejects extra fields. Both fresh runs verified a missing-value rejection, the changed fields, an inverse on the changed state and an exact return to the initial inventory. No directory was contacted.
 
+### ASM provisioning level
+
+[F5BIGIP1](evidence/level-107-1.json) passed the nominal to minimum to nominal test with the same boot and exact original configuration. The test waits for two Active readings. It retries only if the initial interactive prompt is unavailable before entering a transaction.
+
+[Two F5BIGIP2 attempts](evidence/level-107-2-hold.json) reached minimum. The first required a reboot. A fresh copy restarted after initial ASM provisioning and before the second trial. Four observations confirmed the prepared profile across that restart. The second trial reached Active with ASM running, but accounting for the level edit still left a difference in the SSL key section. The comparison that excludes protected fields matched. This diagnostic cannot prove the underlying value stayed the same. Neither attempt issued an inverse on the unexpected state. Both ended by returning the original disk and removing the temporary disk.
+
 ### Scheduled report interval
 
 On both temporary copies the [first survey](evidence/report-survey-107-1.json) and [second survey](evidence/report-survey-107-2.json) returned 01071523:3 for missing mail and 01020066:3 for a duplicate report. The first committed attempt on F5BIGIP1 stopped because the recursive list omitted the scheduled report. Disk recovery discarded that attempt. The corrected test checked the direct report listing and recursive configuration independently. Each VE changed an isolated schedule from 24 to 6 hours and back. Each restored the exact original listing, deleted the report and loopback SMTP entry and matched the baseline. The receiver was closed. No delivery, retention across a scheduler boundary or traffic measurements were tested.

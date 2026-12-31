@@ -85,6 +85,14 @@ test('saved drift is never rounded away and only a literal existing nominal stan
  assert.notEqual(project('minimum',lower(root),startup,root,startup,lower(root),startup.map(lower)),0);
 });
 
+test('an Active prompt cannot erase a second protected-field edit during an ASM change',()=>{
+ const before=root+'sys file ssl-key /Common/test.key {\n    passphrase synthetic-a\n}\n';
+ const minimum=lower(before);
+ assert.equal(project('minimum',minimum,startup,before),0);
+ assert.notEqual(project('minimum',minimum.replace('synthetic-a','synthetic-b'),startup,before),0);
+ assert.notEqual(project('nominal',before.replace('synthetic-a','synthetic-b'),startup,before),0);
+});
+
 const stub=String.raw`
 set -uo pipefail
 exec 3<&0 4>&1 </dev/null
