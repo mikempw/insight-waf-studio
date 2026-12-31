@@ -47,7 +47,8 @@ test('synthetic selected-field parser checks every service edge and stops on mal
  function parse(input){
   const r=spawnSync(py,['-I','-S','-B','-c',source],{input,encoding:'utf8',windowsHide:true,timeout:10000});
   assert.ifError(r.error);
-  assert.equal(r.stdout,'');
+  if(r.status===0)assert.equal(r.stdout.trimEnd(),'GRAPH_OK');
+  else assert.match(r.stdout,/^(?:GRAPH_CHECK [0-9]{1,3} [0-9]{1,3}\r?\n)?$/);
   return r.status;
  }
  const shape=service.change.replaceAll('/Common/','').replaceAll(':8443',':pcsync-https')

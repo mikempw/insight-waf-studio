@@ -190,7 +190,11 @@ export async function wafBindTrial(guest,confirm,reference){
    ['DETACH',['VERIFIED SERVICE GRAPH','TRANSPARENT ATTACHED','SERVICE INVERSE CLEAN']],
    ['REMOVE',['TRANSPARENT DETACHED','POLICY INVERSE CLEAN']]
   ]){
-   for(const message of events)check(await next()===message);
+   for(const message of events){
+    const observed=await next();
+    if(typeof observed==='string'&&/^GRAPH_CHECK [0-9]{1,3} [0-9]{1,3}$/.test(observed))console.error(observed);
+    check(observed===message);
+   }
    await permit(action);
    child.stdin.write(action+'\n');
   }

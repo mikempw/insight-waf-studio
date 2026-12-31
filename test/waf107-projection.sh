@@ -1,14 +1,16 @@
 # Positive readback for a new isolated split trial. No policy content,
 # arbitrary expressions, caller-supplied selectors or output from the VE.
 service_projection(){
- local cmd
+ local cmd marker
  cmd='list ltm profile server-ssl /Common/qa_guard_tls defaults-from; list ltm policy /Common/qa_enforce controls requires rules strategy; list ltm node /Common/qa_a address; list ltm node /Common/qa_b address; list ltm pool /Common/qa_pool members monitor load-balancing-mode; list ltm virtual /Common/qa_service destination ip-protocol pool profiles persist policies source-address-translation'
- (
+ marker=$(
   set -o pipefail
   timeout -k 2 35 tmsh -q -c "$cmd" </dev/null 2>&1 | timeout -k 2 40 python3 -I -S -B -c '
 import re,sys
 def need(ok):
- if not ok: sys.exit(1)
+ if not ok:
+  print("GRAPH_CHECK",sys._getframe(1).f_lineno,sys._getframe(2).f_lineno if sys._getframe(1).f_back else 0)
+  sys.exit(1)
 raw=sys.stdin.buffer.read(65537)
 need(len(raw)<=65536 and re.fullmatch(br"[A-Za-z0-9./:_{} \t\n-]+\n",raw))
 tokens=raw.decode("ascii").split()
@@ -91,6 +93,11 @@ need(profiles.pop("qa_guard_tls")=={"context":"serverside"})
 keys(profiles,"tcp","http","websecurity")
 need(all(v in ({},{"context":"all"}) for v in profiles.values()))
 need(not tokens)
+print("GRAPH_OK")
 ' 2>/dev/null
- )
+ ) || {
+  if [[ $marker =~ ^GRAPH_CHECK[[:space:]][0-9]{1,3}[[:space:]][0-9]{1,3}$ ]];then echo "$marker";fi
+  return 1
+ }
+ [[ $marker = GRAPH_OK ]]
 }
