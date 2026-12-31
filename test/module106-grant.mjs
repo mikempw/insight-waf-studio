@@ -12,7 +12,7 @@ export function moduleScope(side,step,ref,fixtures){
  return hash(JSON.stringify(['106/module-copy',side,step,ref,qualifiedProfile,fixtures]));
 }
 export function moduleTarget(grant,side,step,fixtures){
- check(['1','2'].includes(side)&&['module-provision','module-survey'].includes(step)&&digest(fixtures)&&
+ check(['1','2'].includes(side)&&['module-provision','module-survey','report-survey'].includes(step)&&digest(fixtures)&&
   !Object.hasOwn(grant,'moduleWorker'));
  return target(grant,side,step,moduleScope(side,step,grant.moduleTrial,fixtures));
 }

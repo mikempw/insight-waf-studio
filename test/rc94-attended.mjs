@@ -30,6 +30,7 @@ const check=ok=>{if(!ok)throw Error('Attended exercise unconfirmed')};
 const root=userInfo().homedir+'/.local/state/insight-studio';
 export function trialCode(){
  return sha(JSON.stringify([recoveryCode(),poolImplementation(),...['rc94-attended.mjs','rc51-pair.mjs',
+  'report107-survey.mjs','rc30-topics.json','../evidence/module-106-live.json',
   'udp107-inventory.mjs','udp107-lifecycle.mjs','udp107-lifecycle.sh',
   'listener107-survey.mjs','rc29-dns-lab.mjs','listener107-lifecycle.mjs','listener107-lifecycle.sh','listener107-dns.mjs',
   'waf107-bind.mjs','waf107-bind.sh','waf107-policy.mjs','waf107-policy.sh',
@@ -185,6 +186,25 @@ export async function exercise(scope,host,sockets,anchor,step,side){
    result.postStateInverse==='CLEAN'&&result.gtmSavedRestored===true&&result.rollbackVerified===true&&
    result.trafficVerified===true&&same(result.samples,['SILENT','A'.repeat(16),'SILENT'])&&
    result.productionApproved===false&&result.deploymentEnabled===false);
+  record(key+'-result',result);
+  return result;
+ }
+ if(step==='report-survey'){
+  check(scope==='workflow94'&&current()&&grant.expires>Date.now()+1050000);
+  const {reportFixture,reportSurvey,reportVectors}=await import('./report107-survey.mjs');
+  const fixture=reportFixture(),key=step+side;
+  const ref=moduleTarget(grant,side,step,fixture);
+  record(key+'-intent',{side,step,fixture:grant.wizardFixture});
+  let seq=0;
+  const result=await isolatedModule(links[index],index,ref,'guard',async(guest,client,confirm)=>
+   reportSurvey(guest,async action=>{
+    check(current());await confirm();check(current());
+    record(key+'-guard-'+(++seq),{action,fixture});
+    return true;
+   },ref));
+  check(current()&&seq===2+reportVectors().length&&result.scope===fixture&&result.cleanup===true&&
+   result.status==='DISCARDED'&&result.validationOnly===true&&result.rollbackVerified===false&&
+   result.deliveryVerified===false&&result.productionApproved===false&&result.deploymentEnabled===false);
   record(key+'-result',result);
   return result;
  }
