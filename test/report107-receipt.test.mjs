@@ -3,7 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {moduleScope,levelScope107} from './module106-grant.mjs';
+import {secondLevelScope107} from './level107-prerequisite.mjs';
+import {secondLevelFixture107} from './level107-second.mjs';
+import {asmFixture,asmCommands} from './module106-provision.mjs';
+import {asmScope,moduleScope,levelScope107} from './module106-grant.mjs';
 import {reportFixture,reportVectors} from './report107-survey.mjs';
 import {reportLifecycleFixture,reportGuards} from './report107-lifecycle.mjs';
 import {levelFixture107,levelGuards} from './level107-lifecycle.mjs';
@@ -58,13 +61,31 @@ function sample(step,side='1'){
  const moduleTrial={...references[slot-1],modules,disposableCopy:true,
   boot:hash('copy boot'),config:hash('copy disk'),point:hash('new point')};
  if(step!==L)Object.assign(moduleTrial,{running:hash('provisioned'),saved:hash('provisioned startup')});
- const scope=scopes[step];
+ const prepared=step===L&&side==='2';
+ const scope=prepared?secondLevelFixture107():scopes[step];
  const grant={scope:'workflow94',schema:1,issued:started-10,expires:started+1200000,disposableCopies:false,
   service:'qa_origin/priority/5-15-5',deploymentEnabled:false,code,binding,references,moduleTrial,
-  wizardFixture:(step===L?levelScope107:moduleScope)(side,step,moduleTrial,scope)};
+  wizardFixture:prepared?null:(step===L?levelScope107:moduleScope)(side,step,moduleTrial,scope)};
+ let asm;
+ if(prepared){
+  const copy={...moduleTrial,modules:'apm,ltm'};
+  const provision='asm-provision',issued=started-180000;
+  const prior={...grant,moduleTrial:copy,issued,expires:issued+1800000,
+   wizardFixture:asmScope(side,provision,copy,asmFixture(copy,provision))};
+  const {forward,inverse}=asmCommands(side,provision);
+  asm={closed:bytes(prior),intent:bytes({at:issued+2000,value:{step:provision,side,fixture:prior.wizardFixture}}),
+   result:bytes({at:issued+60000,value:{result:'REQUESTED',version,build,prior:'apm,ltm',requested:'asm,ltm',
+    forward:hash(forward.join('\n')),inverse:hash(inverse.join('\n')),validatedAndDiscarded:3,
+    provisioningVerified:false,rollbackVerified:false,productionApproved:false,deploymentEnabled:false}})};
+  moduleTrial.running=hash('prepared');
+  grant.asmIssued=issued;
+  grant.asmRequest=hash(asm.closed);
+  grant.wizardFixture=secondLevelScope107(side,step,moduleTrial,scope,grant.asmRequest);
+ }
  const guards=actions[step].map((_,i)=>started+(i+1)*(step===L?55000:18000)),finished=guards.at(-1)+3500;
  const proof={source,closure:bytes(grant),before:{...moduleTrial},after:{...moduleTrial}};
  const result=syntheticResult(step,modules,scope);
+ if(prepared){proof.asm=asm;result.slot=2;}
  const files={
   [key+'-intent']:bytes({at:started,value:{side,step,fixture:grant.wizardFixture}}),
   ...Object.fromEntries(guards.map((at,i)=>[key+'-guard-'+(i+1),bytes({at,value:{action:actions[step][i],fixture:scope}})])),
@@ -80,7 +101,7 @@ function edit(s,suffix,fn){
  fn(frame);
  s.files[name]=bytes(frame);
 }
-for(const step of [S,R,L])for(const side of step===L?['1']:['1','2']){
+for(const step of [S,R,L])for(const side of ['1','2']){
  test(step+' slot '+side+' preserves a distinct sanitized result with no deployment or cross-step reuse',()=>{
   const s=sample(step,side);
   const actual=readers[step](...args(s));
