@@ -167,7 +167,12 @@ test('read-only metadata join requires exactly the selected installed vendor and
  };
  const after=['after','/usr/bin/restcurl'];
  for(const view of ['before','after'])assert.equal(local(source,feed(),[view,after[1]]).stdout.trim(),'VENDOR 3');
+ const page=d=>d['/tm/asm/policies/policy_1/signatures'];
+ const sibling=(v,p,r,d)=>{const t=page(d);t.totalItems++;t.items.unshift({signatureReference:{link:'/mgmt/tm/asm/signatures/neighbor'}})};
+ assert.equal(local(source,feed(sibling),after).stdout.trim(),'VENDOR 3');
  for(const alter of [
+  (v,p,r,d)=>{sibling(v,p,r,d);page(d).items[0]=r},
+  (v,p,r,d)=>{page(d).nextLink='https://example.invalid'},
   v=>v.isUserDefined=true,v=>delete v.revision,v=>v.signatureId=200000002,(v,p)=>p.id='other/target',
   (v,p)=>p.virtualServers=['listener'],(v,p)=>p.name='other',(v,p,r)=>r.performStaging=true,
   (v,p,r)=>r.inPolicy='false',(v,p,r)=>r.signatureId=200000002,(v,p,r)=>r.revision='2',

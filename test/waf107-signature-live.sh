@@ -19,7 +19,7 @@ print("SUPPORTED")
 sig_inventory(){
  local view=$1 marker
  [[ $view = before || $view = after ]] || return 1
- marker=$(timeout -k 2 50 python3 -I -S -B -c '
+ marker=$(timeout -k 2 145 python3 -I -S -B -c '
 import json,re,subprocess,sys
 helper=sys.argv[2]
 if helper not in ("/usr/bin/restcurl","/bin/restcurl","/usr/local/bin/restcurl"): sys.exit(1)
@@ -33,12 +33,16 @@ def unique(pairs):
   need(k not in out)
   out[k]=v
  return out
-def one(path):
+def page_at(path):
  # Fixed local read helper only. Never use credentials, links or paths from JSON.
  data=subprocess.check_output([helper,"-X","GET",path],timeout=12,stderr=subprocess.DEVNULL)
- need(0<len(data)<=262144)
+ need(0<len(data)<=4194304)
  page=json.loads(data.decode("utf-8"),object_pairs_hook=unique)
- need(type(page) is dict and not page.get("error") and not page.get("nextLink"))
+ need(type(page) is dict and not page.get("error"))
+ return page
+def one(path):
+ page=page_at(path)
+ need(not page.get("nextLink"))
  need(type(page.get("totalItems")) is int and page["totalItems"]==1)
  rows=page["items"]
  need(type(rows) is list and len(rows)==1 and type(rows[0]) is dict)
@@ -59,7 +63,30 @@ if sys.argv[1]=="after":
  need(row["enforcementMode"]=="blocking")
  for label in ("virtualServers","manualVirtualServers"):
   need(row.get(label,[])==[])
- rule=one("/tm/asm/policies/"+key+"/signatures?$filter=signatureId%20eq%20200000001&$top=2")
+ # This VE does not reliably filter policy rules by the numeric vendor ID.
+ # Enumerate the fixed local collection. Never follow a returned URL.
+ found=[]
+ seen=set()
+ total=None
+ for n in range(80):
+  page=page_at("/tm/asm/policies/"+key+"/signatures?$top=1000&$skip="+str(len(seen)))
+  count=page.get("totalItems")
+  need(type(count) is int and 0<count<=80000)
+  if total is None: total=count
+  rows=page.get("items")
+  need(total==count and type(rows) is list and 0<len(rows)<=1000)
+  for item in rows:
+   need(type(item) is dict)
+   ref=item.get("signatureReference",{})
+   need(type(ref) is dict)
+   m=re.fullmatch(r"(?:https://localhost)?/mgmt/tm/asm/signatures/([a-zA-Z0-9_-]{1,160})(?:\?ver=[0-9.]+)?",ref.get("link",""))
+   need(m and m.group(1) not in seen)
+   seen.add(m.group(1))
+   if m.group(1)==vendor: found.append(item)
+  need(len(seen)<=total and bool(page.get("nextLink"))==(len(seen)<total))
+  if len(seen)==total: break
+ need(len(seen)==total and len(found)==1)
+ rule=found[0]
  need(rule.get("inPolicy") is True or rule.get("inPolicy")=="true")
  need(rule["performStaging"] is False and rule.get("enabled") is True)
  if "revision" in rule: need(str(rule["revision"])==rev)
