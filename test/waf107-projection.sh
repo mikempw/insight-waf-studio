@@ -8,11 +8,13 @@ service_projection(){
   timeout -k 2 35 tmsh -q -c "$cmd" </dev/null 2>&1 | timeout -k 2 40 python3 -I -S -B -c '
 import re,sys
 def shape():
- vocab=set("ltm profile server-ssl qa_guard_tls { defaults-from serverssl } policy qa_enforce controls asm requires http rules qa_default actions 0 enable qa_guard strategy first-match node qa_a address 192.0.2.81 qa_b 192.0.2.82 pool qa_pool members qa_a:8443 qa_b:8443 monitor https load-balancing-mode round-robin virtual qa_service destination 198.51.100.91:80 ip-protocol tcp profiles websecurity context serverside persist cookie default yes policies source-address-translation type automap qa_a:pcsync-https qa_b:pcsync-https 198.51.100.91:http ordinal 1 session monitor-enabled monitor-disabled state up down unchecked checking all Syntax Error unexpected argument property unknown command invalid was not found invalid-property request http-request asm-enabled asm-disabled asm-auto-policy asm-policy is-internal internal external creation-time last-modified-time last-modified status published legacy draft description vs-index mask 255.255.255.255 translate-address translate-port enabled source 0.0.0.0/0 partition Common policies cmp-enabled".split())
+ vocab=set("ltm profile server-ssl qa_guard_tls { defaults-from serverssl } policy qa_enforce controls asm requires http rules qa_default actions 0 enable qa_guard strategy first-match node qa_a address 192.0.2.81 qa_b 192.0.2.82 pool qa_pool members qa_a:8443 qa_b:8443 monitor https load-balancing-mode round-robin virtual qa_service destination 198.51.100.91:80 ip-protocol tcp profiles websecurity context serverside persist cookie default yes policies source-address-translation type automap qa_a:pcsync-https qa_b:pcsync-https 198.51.100.91:http ordinal 1 session monitor-enabled monitor-disabled state up down unchecked checking all Syntax Error unexpected argument property unknown command invalid was not found invalid-property request http-request asm-enabled asm-disabled asm-auto-policy asm-policy is-internal internal external creation-time last-modified-time last-modified status published legacy draft description vs-index mask 255.255.255.255 translate-address translate-port enabled source 0.0.0.0/0 partition Common policies cmp-enabled rate-class rate-limit rate-limit-mode rate-limit-dst rate-limit-src related-rules reject rules security-nat-policy serverssl-use-sni service-down-immediate-action service-policy snat snatpool ASM_qa_guard ASM_qa_enforce ASM_qa_service asm ASM asm-policy bot-defense webacceleration web-security oneconnect httpcompression http2 asm-auto-policy protocol-inspection security-log-profiles security-nat-policy profile-associations disabled none tcp-wan-optimized tcp-lan-optimized classification analytics request-log stream fix dns statistics default persist local-traffic policies".split())
  def safe(t):
   if t.startswith("/Common/"): t=t[8:]
   if t in vocab: return t
   if t.startswith(chr(34)) and t.endswith(chr(34)) and t.strip(chr(34)).replace("/Common/","") in vocab: return "Q"+t.strip(chr(34)).replace("/Common/","")
+  if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}:[0-9]{2}:[0-9]{2}:[0-9]{2}",t): return "DATE"
+  if re.fullmatch(r"[0-9]+",t): return "NUMBER"
   return "X"
  return " ".join(safe(t) for t in raw.decode("ascii","replace").split()[:320])
 def need(ok):
@@ -60,6 +62,9 @@ profile=obj("ltm profile server-ssl","qa_guard_tls")
 keys(profile,"defaults-from")
 ref(profile,"defaults-from","serverssl")
 policy=obj("ltm policy","qa_enforce")
+if "last-modified" in policy:
+ need(re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}:[0-9]{2}:[0-9]{2}:[0-9]{2}",policy.pop("last-modified")))
+need(policy.pop("status","published")=="published")
 keys(policy,"controls","requires","rules","strategy")
 need(policy["controls"]=={"asm":True} and policy["requires"]=={"http":True})
 ref(policy,"strategy","first-match")
@@ -98,6 +103,8 @@ if "vs-index" in vip: need(re.fullmatch(r"[1-9][0-9]{0,9}",vip.pop("vs-index")))
 need(vip.pop("mask","255.255.255.255")=="255.255.255.255")
 need(vip.pop("source","0.0.0.0/0")=="0.0.0.0/0")
 for key in ("translate-address","translate-port"): need(vip.pop(key,"enabled")=="enabled")
+need(vip.pop("serverssl-use-sni","disabled")=="disabled")
+need(vip.pop("security-nat-policy","none")=="none")
 keys(vip,"destination","ip-protocol","pool","profiles","persist","policies","source-address-translation")
 need(name(vip["destination"]) in ("198.51.100.91:http","198.51.100.91:80"))
 need(vip["ip-protocol"]=="tcp" and vip["source-address-translation"]=={"type":"automap"})
@@ -106,6 +113,7 @@ need(refs(vip["persist"])=={"cookie":{"default":"yes"}})
 need(refs(vip["policies"])=={"qa_enforce":{}})
 profiles=refs(vip["profiles"])
 need(profiles.pop("qa_guard_tls")=={"context":"serverside"})
+need(profiles.pop("ASM_qa_guard",{})=={})
 keys(profiles,"tcp","http","websecurity")
 need(all(v in ({},{"context":"all"}) for v in profiles.values()))
 need(not tokens)

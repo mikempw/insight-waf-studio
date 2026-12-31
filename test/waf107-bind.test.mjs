@@ -57,6 +57,9 @@ test('synthetic selected-field parser checks every service edge and stops on mal
   .replace('address 192.0.2.81 } qa_b','address 192.0.2.81 session monitor-enabled state down } qa_b');
  assert.equal(parse(serviceView),0);
  assert.equal(parse(shape),0);
+ const published=shape.replace("controls {","status published last-modified 2026-12-01:11:00:17 controls {").replace("profiles {","profiles { ASM_qa_guard { }");
+ assert.equal(parse(published),0);
+ for(const bad of [published.replace("ASM_qa_guard","ASM_other"),published.replace("published","draft"),published.replace("2026-12-01:11:00:17","bad")])assert.notEqual(parse(bad),0);
  assert.equal(parse(shape.replace("asm enable","asm request enable").replace("ip-protocol tcp","ip-protocol tcp vs-index 3 creation-time 2026-12-01:11:00:17")),0);
  for(const [from,to] of [
   ['ip-protocol tcp','ip-protocol tcp translate-port disabled'],['serverssl','other'],['asm enable','asm disable'],['policy qa_guard','policy different'],
