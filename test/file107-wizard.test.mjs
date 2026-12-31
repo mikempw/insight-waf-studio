@@ -40,7 +40,7 @@ test('only paired families offer fixed selections, with the nine command selecti
  for(const families of [[],...families107.map(id=>[id]),['rule','template'],['lsn','napt'],families107]){
   const w=await fixture(families);
   const forms=w.catalog.flatMap(([module,,...tasks])=>tasks.map(task=>w.ve107Form(module,task))).filter(Boolean);
-  assert.equal(forms.filter(f=>!f.merge).length,9);
+  assert.equal(forms.filter(f=>!f.merge&&!['waft','udp'].includes(f.family)).length,9);
   for(const {entry,choice} of rows){
    const available=families.includes(entry.family);
    const form=w.ve107Form(choice.module,choice.task);

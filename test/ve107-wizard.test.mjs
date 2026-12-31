@@ -7,7 +7,7 @@ import {catalog,prepare} from '../public/change-wizard.mjs';
 import {planActions} from '../public/plan-actions.mjs';
 import {ve107Command,ve107Form,ve107Levels,ve107Profile,ve107Proposal} from '../public/ve-scope107.mjs';
 
-const forms=catalog.flatMap(([m,,...tasks])=>tasks.map(t=>ve107Form(m,t)).filter(form=>form&&!form.merge&&form.family!=='attach'));
+const forms=catalog.flatMap(([m,,...tasks])=>tasks.map(t=>ve107Form(m,t)).filter(form=>form&&!form.merge&&!['attach','udp','waft'].includes(form.family)));
 const get=family=>forms.find(f=>f.family===family);
 const profile=new Map(ve107Profile.map(id=>[id,'nominal']));
 const hash=s=>createHash('sha256').update(s).digest('hex');

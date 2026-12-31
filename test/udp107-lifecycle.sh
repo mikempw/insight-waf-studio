@@ -72,7 +72,22 @@ apply_udp(){
 read -r _ _ _ _ prior_running prior_ltm prior_net <<< "$first"
 [[ "$prior_running" = "$running" && "$prior_ltm" =~ ^[a-f0-9]{64}$ && "$prior_net" =~ ^[a-f0-9]{64}$ ]] || exit 101
 udp_original=$(udp_gtm) && listener_inputs && state EMPTY && sleep 15 && state EMPTY || exit 102
-clean "$vlan" && clean "$vlan" "$unvlan" && state EMPTY || exit 103
+# Keep transport errors, CLI diagnostics and a changed preimage distinct.
+fixture_check(){
+ local base=$1 verdict
+ shift
+ verdict=$(interactive_check "$@") || exit "$base"
+ case "$verdict" in
+  CLEAN) ;;
+  REJECTED*) exit "$((base+1))" ;;
+  STAGE_*) exit "$((base+2))" ;;
+  SUBMIT_FAILURE) exit "$((base+3))" ;;
+  *) exit "$((base+4))" ;;
+ esac
+}
+fixture_check 130 "$vlan"
+fixture_check 135 "$vlan" "$unvlan"
+state EMPTY || exit 103
 apply_udp VLAN || exit 104
 sleep 5 && with_vlan=$(snapshot) || exit 105
 read -r _ _ _ _ base_running base_ltm base_net <<< "$with_vlan"
