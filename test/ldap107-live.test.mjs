@@ -107,12 +107,12 @@ ctypes.CDLL=lambda _:types.SimpleNamespace(mlockall=lambda x:-1 if fault=="swap"
 os.geteuid=lambda:0
 os.getpid=lambda:123
 os.fsync=lambda n:None
-os.path.realpath=lambda p:p if fault!="disk" else "/other"
+os.path.realpath=lambda p:"/shared/tmp" if fault!="disk" else "/other"
 os.urandom=lambda n:b"Y"*n
 File.name="/var/tmp/studio-ldap-synthetic.conf"
 tempfile.NamedTemporaryFile=lambda **k:File()
 os.path.lexists=lambda _:fault=="apply-residue"
-os.lstat=lambda name:types.SimpleNamespace(st_mode=stat.S_IFDIR|0o1777,st_uid=0) if name=="/var/tmp" else os.fstat(11)
+os.lstat=lambda name:types.SimpleNamespace(st_mode=stat.S_IFDIR|(0o1777 if name.endswith("tmp") else 0o755),st_uid=0) if name in ("/var","/shared","/shared/tmp","/var/tmp") else os.fstat(11)
 os.fstat=lambda fd:types.SimpleNamespace(st_mode=stat.S_IFREG|0o600,st_uid=0,st_nlink=1+int(fault=="linked"))
 os.stat=lambda f:os.fstat(11)
 os.path.samestat=lambda *a:True

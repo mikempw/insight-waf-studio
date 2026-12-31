@@ -7,7 +7,15 @@ def private():
  resource.setrlimit(resource.RLIMIT_CORE,(0,0))
  os.umask(0o077)
  need(os.geteuid()==0)
- need(os.path.realpath("/var/tmp")=="/var/tmp")
+ # TMOS aliases /var/tmp to /shared/tmp on this VE. Both the link and
+ # target must be root-owned, with no writable intermediate directory.
+ path=os.path.realpath("/var/tmp")
+ need(path in ("/var/tmp","/shared/tmp"))
+ need(os.lstat("/var/tmp").st_uid==0)
+ for parent in {"/var",os.path.dirname(path)}:
+  meta=os.lstat(parent)
+  need(stat.S_ISDIR(meta.st_mode) and meta.st_uid==0 and not meta.st_mode&0o022)
+ need(os.path.samestat(os.stat("/var/tmp"),os.lstat(path)))
  # The entire helper (including the mapping below) must stay resident on a
  # host with swap. Never alter the appliance's memory or swap configuration.
  with open("/proc/swaps","rb") as f:
@@ -18,7 +26,7 @@ def private():
 def run():
  import mmap
  private()
- folder=os.lstat("/var/tmp")
+ folder=os.lstat(os.path.realpath("/var/tmp"))
  need(stat.S_ISDIR(folder.st_mode) and folder.st_uid==0 and folder.st_mode & stat.S_ISVTX)
  with tempfile.NamedTemporaryFile(dir="/var/tmp",prefix="studio-ldap-",suffix=".conf",mode="w+b") as f:
   meta=os.fstat(f.fileno())
@@ -42,7 +50,7 @@ def run():
   # Classify only the static negative control, before generating a value.
   if r.returncode!=1: sys.exit(121 if r.returncode==0 else 122)
   if b"01071176:3:" not in r.stdout:
-   if re.search(br"(?i)file|permission|directory|open|path",r.stdout): sys.exit(123)
+   if re.search(br"(?i)permission|does not exist|cannot open|no such file|not found",r.stdout): sys.exit(123)
    if re.search(br"(?m)^01[0-9a-fA-F]{6}:3:",r.stdout): sys.exit(124)
    sys.exit(125)
   need(r.returncode==1 and re.findall(br"(?m)^([0-9a-fA-F]{8}:[0-9]+):",r.stdout)==[b"01071176:3"] and b"warning" not in r.stdout.lower())
