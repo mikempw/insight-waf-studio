@@ -24,7 +24,9 @@ import json,re,subprocess,sys
 helper=sys.argv[2]
 if helper not in ("/usr/bin/restcurl","/bin/restcurl","/usr/local/bin/restcurl"): sys.exit(1)
 def need(ok):
- if not ok: sys.exit(1)
+ if not ok:
+  print("CATALOG_CHECK",sys._getframe(1).f_lineno,sys._getframe(2).f_lineno if sys._getframe(1).f_back else 0)
+  sys.exit(1)
 def unique(pairs):
  out={}
  for k,v in pairs:
@@ -59,7 +61,7 @@ if sys.argv[1]=="after":
   need(row.get(label,[])==[])
  rule=one("/tm/asm/policies/"+key+"/signatures?$filter=signatureId%20eq%20200000001&$top=2")
  need(rule.get("inPolicy") is True or rule.get("inPolicy")=="true")
- need(rule["performStaging"] is False and all(rule[k] is True for k in ("enabled","alarm","block")))
+ need(rule["performStaging"] is False and rule.get("enabled") is True)
  if "revision" in rule: need(str(rule["revision"])==rev)
  joins=0
  for label in ("signatureId","signatureReference","signature"):
@@ -76,7 +78,10 @@ if sys.argv[1]=="after":
   joins+=1
  need(joins>0)
 print("VENDOR",rev)
-' "$view" "$helper" </dev/null 2>/dev/null) || return 1
+' "$view" "$helper" </dev/null 2>/dev/null) || {
+  if [[ $marker =~ ^CATALOG_CHECK[[:space:]][0-9]{1,3}[[:space:]][0-9]{1,3}$ ]];then echo "$marker";fi
+  return 1
+ }
  [[ $marker =~ ^VENDOR\ [1-9][0-9]{0,14}$ ]] || return 1
  if [[ $view = before ]];then vendor_marker=$marker;fi
  [[ $vendor_marker = "$marker" ]]

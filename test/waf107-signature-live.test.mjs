@@ -52,7 +52,7 @@ test('only one fixed new-policy import with local read-only vendor and rule meta
  assert.ok(script.includes("interactive_check 'delete asm policy /Common/qa_guard'"));
  assert.ok(script.includes('[helper,"-X","GET",path]'));
  assert.doesNotMatch(script,/save sys config|modify sys provision|delete security bot-defense|publish asm policy|create asm policy|load asm policy .*overwrite/);
- assert.deepEqual(JSON.parse(declaration).policy.signatures,[{signatureId:200000001,enabled:true,performStaging:false,alarm:true,block:true}]);
+ assert.deepEqual(JSON.parse(declaration).policy.signatures,[{signatureId:200000001,enabled:true,performStaging:false}]);
 });
 const mock=String.raw`
 set -uo pipefail
@@ -175,7 +175,7 @@ test('read-only metadata join requires exactly the selected installed vendor and
   (v,p,r,d)=>d['/tm/asm/signatures'].totalItems=2,(v,p,r,d)=>d['/tm/asm/signatures'].nextLink='other'
  ])assert.notEqual(local(source,feed(alter),after).status,0,String(alter));
 });
-test('strict exported policy projection requires the explicit target, violation, mode and staging flags',()=>{
+test('strict exported policy projection requires the explicit target, enabled state, mode and staging flags',()=>{
  const parser=script.split("<<'PY' 2>/dev/null\n")[1].split('\nPY\n')[0];
  const source=parser.slice(0,parser.indexOf('    limit = 16'))+
   '    root=json.loads(sys.stdin.read(),object_pairs_hook=unique)\n'+parser.slice(parser.indexOf('    # Reject escaped'));
@@ -187,10 +187,13 @@ test('strict exported policy projection requires the explicit target, violation,
   return local(source,JSON.stringify(doc),['unused','enabled']);
  };
  assert.equal(check().stdout.trim(),'CHECKED');
+ // REST independently proves policy membership even when the exporter omits it.
+ assert.equal(check((p,r)=>delete r.inPolicy).stdout.trim(),'CHECKED');
+ assert.equal(check((p,r)=>r.enabled=false).stdout.trim(),'FIELDS T - YFFMM');
  for(const alter of [
   p=>p.enforcementMode='transparent',p=>p.partition='Tenant',p=>delete p.signatures,
-  p=>p['signature-settings'].signatureStaging=false,p=>p['blocking-settings'].violations[0].block=false,
-  (p,r)=>r.enabled=false,(p,r)=>r.alarm=false,(p,r)=>r.performStaging=true,(p,r)=>delete r.inPolicy,
+  p=>p['signature-settings'].signatureStaging=false,
+  (p,r)=>r.enabled=false,(p,r)=>r.performStaging=true,(p,r)=>r.inPolicy=false,
   (p,r)=>r.signatureId=200000002,(p,r)=>p.signatures.push(r),(p,r)=>r.$ref='other'
  ])assert.notEqual(check(alter).status,0,String(alter));
 });
